@@ -4,6 +4,7 @@ import math
 
 import pytest
 
+from commonlibrary import service
 from test_browser import library_url, outside, playwright, room, until  # noqa: F401  (fixtures)
 from test_stacks_room import browser, shelves, tab  # noqa: F401  (fixtures)
 
@@ -307,3 +308,21 @@ def test_the_wheel_brings_things_nearer_in_steps_and_shows_more_of_them(tab):
     for _ in range(3):
         tab.keyboard.press("-")
     until(tab, f"Math.abs({zoom} * 1.5 - 1) < 1e-6", 6)
+
+
+def test_a_screenshot_is_the_view_alone_as_large_as_on_the_screen(tab, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "SCREENSHOTS", tmp_path / "screenshots")
+    tab.focus("#scene")
+    tab.wait_for_timeout(1500)
+    tab.keyboard.press("p")
+    until(tab, "document.querySelector('#said').textContent.startsWith('Saved: screenshots/')", 10)
+    (file,) = (tmp_path / "screenshots").iterdir()
+    assert f"screenshots/{file.name}" in tab.inner_text("#said")
+    png = file.read_bytes()
+    assert [int.from_bytes(png[k:k + 4], "big") for k in (16, 20)] == tab.evaluate("[document.querySelector('#scene').width, document.querySelector('#scene').height]")
+    assert len(png) > 300_000                               # an empty canvas would make a far smaller file
+    tab.click("#enquire")
+    tab.fill("#t-words", "")
+    tab.type("#t-words", "epic poem")
+    tab.wait_for_timeout(500)
+    assert len(list((tmp_path / "screenshots").iterdir())) == 1      # a letter that is typed is only a letter

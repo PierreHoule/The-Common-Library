@@ -8,11 +8,13 @@ import functools
 import sys
 import threading
 import webbrowser
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
 import requests
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -21,12 +23,14 @@ from .library import BadAddress, Library, tidy_address
 from .mind import Silent
 from .net import Blocked
 from .stacks import NoPlan
-from .storage import Lock, StorageRefused, data_dir
+from .storage import ROOT, Lock, StorageRefused, data_dir
 from .workrooms import add_routes
 from .works import Works
 
 WEB = Path(__file__).resolve().parent / "web"
 ROOM = Path(__file__).resolve().parent.parent / "web" / "dist"            # the 3D room, built by Vite
+SCREENSHOTS = ROOT / "screenshots"
+LARGEST = 150_000_000                      # bytes of one screenshot: more than any screen gives
 FILES = {"/plain": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
 
 TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css"}
@@ -140,6 +144,21 @@ class Shelf(BaseModel):
     topic: str | None = Field(None, max_length=100)
 
 
+def keep_screenshot(png, now=None):
+    """Write a picture of the room to a file of its own, named after the moment. Nothing is ever overwritten."""
+    SCREENSHOTS.mkdir(exist_ok=True)
+    name = f"{now or datetime.now():%Y-%m-%d %H.%M.%S}"
+    for n in range(1, 1000):
+        path = SCREENSHOTS / (f"{name}.png" if n == 1 else f"{name} ({n}).png")
+        try:
+            with path.open("xb") as f:
+                f.write(png)
+            return path
+        except FileExistsError:
+            continue
+    raise OSError("There are too many screenshots from one second.")
+
+
 def create_app(library, port, works=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     librarian = functools.cache(lambda folder: Librarian(library))      # another one if the data has moved
@@ -199,6 +218,22 @@ def create_app(library, port, works=None):
                           include_in_schema=False, response_class=FileResponse)
     front = ROOM / "index.html" if built else WEB / "index.html"
     app.add_api_route("/", lambda: FileResponse(front), include_in_schema=False, response_class=FileResponse)
+
+    @app.post("/api/screenshot")
+    async def screenshot(request: Request):
+        png = bytearray()
+        async for part in request.stream():
+            png += part
+            if len(png) > LARGEST:
+                return JSONResponse({"error": "This picture is too large."}, 413)
+        if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+            return JSONResponse({"error": "This is not a picture."}, 400)
+        try:
+            path = await run_in_threadpool(keep_screenshot, bytes(png))
+        except OSError as e:
+            print(f"screenshot not saved: {e!r}", file=sys.stderr)
+            return JSONResponse({"error": "The screenshot could not be saved. Is the disk full?"}, 507)
+        return {"file": f"{path.parent.name}/{path.name}"}
 
     @app.get("/api/shelves")
     def shelves():

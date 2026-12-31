@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from commonlibrary import service
 from commonlibrary.library import Library, choose, tidy_address
 from commonlibrary.net import Blocked
 from commonlibrary.service import create_app
@@ -95,3 +96,19 @@ def test_the_stacks_answer_plainly_when_there_is_no_plan_or_no_such_place(tmp_pa
     assert c.post("/api/volume", json={"address": "a.org", "captured": "yesterday"}).status_code == 422
     assert c.post("/api/stacks/rows", json=bay, headers={"origin": "https://evil.example"}).status_code == 403
     library.close()
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"some picture"
+
+
+def test_a_screenshot_gets_a_file_of_its_own_and_nothing_else_is_written(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "SCREENSHOTS", tmp_path / "screenshots")
+    send = lambda body, **h: client.post("/api/screenshot", content=body, headers={"content-type": "image/png", **h})  # noqa: E731
+    assert send(b"<html>").status_code == 400 and send(PNG, origin="https://evil.example").status_code == 403
+    monkeypatch.setattr(service, "LARGEST", 100)
+    assert send(PNG + b"0" * 100).status_code == 413
+    assert not (tmp_path / "screenshots").exists()
+    names = {send(PNG).json()["file"] for _ in range(3)}
+    files = sorted((tmp_path / "screenshots").iterdir())
+    assert len(names) == len(files) == 3 and {f"screenshots/{f.name}" for f in files} == names
+    assert all(f.read_bytes() == PNG for f in files)

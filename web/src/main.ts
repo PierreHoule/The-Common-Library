@@ -800,6 +800,16 @@ function beside(from: Point | null) {
 /** Whoever sat in the drone is taken somewhere else all at once. */
 function eject() { if (visitor.flying) { const reached = !!beside(null); visitor.flying = false; visitor.air = null; outside.drone.release(reached); } }
 const HOW = "W, A, S and D to fly, ↑ and ↓ to rise and sink, Shift to go faster. F switches the headlights and V hides the drone. Press H to land on the nearest pad.";
+/** Keep a picture of what is in view, without the buttons and words that lie over it. The service writes it to a file. */
+let developing = false;
+async function photograph() {
+  if (developing) return; developing = true;
+  try {
+    draw(); const png = await new Promise<Blob | null>((f) => canvas.toBlob(f, "image/png")); if (!png) throw new Error("The picture could not be taken.");          // at once after drawing, or there is nothing left on the canvas
+    const reply = await fetch("/api/screenshot", { method: "POST", headers: { "Content-Type": "image/png" }, body: png }).catch(() => { throw new Error("The library service is not answering. Is it still running?"); }), answer = await reply.json().catch(() => ({})) as { file?: string; error?: string };
+    if (!reply.ok) throw new Error(answer.error ?? "The screenshot could not be saved."); whisper(`Saved: ${answer.file}`, 4000);
+  } catch (e) { whisper((e as Error).message, 6000); } finally { developing = false; }
+}
 /** Two switches for whoever sits in the drone. They are kept until the page is closed, and count only on board. */
 function headlights() { outside.drone.lit = !outside.drone.lit; offer(); }
 function vanish() { outside.drone.shown = !outside.drone.shown; offer(); }
@@ -991,6 +1001,7 @@ function controls() {
     if (e.code === "Escape" && compare.open) return compare.hide();
     if (e.code === "Escape" && (cards.open || talk.open || panels.some((p) => p.open))) { hidePanels(); return canvas.focus({ preventScroll: true }); }
     if (e.code === "KeyL" && !target.closest("input,textarea,select") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); document.exitPointerLock(); alone(talk); return talk.show(); }
+    if (e.code === "KeyP" && !e.repeat && !target.closest("input,textarea,select") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return void photograph(); }
     if (reader.seated && !target.closest("#cards,#talk,.panel,#compare")) { if (reader.key(e)) e.preventDefault(); return; }
     if (e.code === "Escape") { if (visitor.flying && outside.drone.at.landed && !chosen && !spine) return void disembark(); if (outing && !travelling) leave(); if (reader.busy) void reader.close(); else if (!$("slip").hidden) reader.slip(null); else if (!$("settings").hidden) toggle(false); else if (chosen || spine || listed) dismiss(); else { if (visitor.rail?.auto) leave(); homing = homing && leaping; done(); } return canvas.focus({ preventScroll: true }); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;

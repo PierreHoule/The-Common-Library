@@ -139,7 +139,8 @@ Back-ups are kept in `data/backups`. Copy one elsewhere now and then: a back-up 
 ## The room
 
 The wheel is a lens, on foot and in the drone: three steps in, up to three times nearer, and three steps out, five on a screen that is not very wide. So are + and −, and 0 goes back to the plain view. Through it one sees
-as much detail as from that much closer. Over an open book, and from the bench before the aquarium, the wheel goes closer to the page or to the fish instead.
+as much detail as from that much closer. P saves a picture of what is in view, without the buttons, in the folder `screenshots`. With the picture quality on High it is as large as on the screen, otherwise smaller.
+Over an open book, and from the bench before the aquarium, the wheel goes closer to the page or to the fish instead.
 Walk with W, A, S, D or the up and down arrows. Turn by dragging or with the left and right arrows. Click the floor to go
 there, or a book to see its card. To use a stair, walk up to it and keep walking, or click it; let go to stop. Look down at a low shelf from close by and you
 bend down to read it (X does so by hand). H, or the button at the lower right, walks you back to the start.
