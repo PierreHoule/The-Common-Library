@@ -9,7 +9,7 @@ import {
 import { dice } from "./build.ts";
 import { foliage, grow, HABITS, wood, type Habit } from "./grow.ts";
 import { AIR, GARDEN_LIGHT, SUNLIGHT } from "./outshade.ts";
-import type { Kind, Tree } from "./ring.ts";
+import { WATER, type Kind, type Tree } from "./ring.ts";
 import { NOISE } from "./shaders.ts";
 import { put, scene, tex, TOPS, U } from "./stage.ts";
 
@@ -19,9 +19,19 @@ const TAU = Math.PI * 2;
 
 /** One way of drawing something, between two distances. */
 export interface Level { parts: { geometry: BufferGeometry; material: ShaderMaterial }[]; from: number; to: number }
+/** Through a long lens one sees little to the sides, and what stands there is left out. `half`: half the view from corner to corner, or nothing to leave nothing out. `whole`: pictures from other places are being taken, which need all of them. */
+export const gaze = { half: 0, whole: false, eye: new Vector3(), look: new Vector3() };
+/** How far a plant may reach from its middle, and by how much the eye may turn before they are sorted again. */
+const BROAD = 15, SLACK = 0.12;
+/** Whether something as large as a tree can be seen from there, by itself or in the lake. */
+function inGaze(x: number, y: number, z: number) {
+  const { eye: e, look: l, half } = gaze, a = x - e.x, c = z - e.z, s = Math.sin(half + SLACK), k = Math.cos(half + SLACK);
+  for (const h of [y + 7, 2 * WATER - y - 7]) { const b = h - e.y, on = a * l.x + b * l.y + c * l.z; if (Math.sqrt(Math.max(0, a * a + b * b + c * c - on * on)) * k - on * s < BROAD) return true; }
+  return false;
+}
 /** Things of one sort, each with a place, a size, a turn and a tint. Those near by are drawn whole and the others simpler. */
 export class Stand {
-  private data: Float32Array; private n: number; private levels: { buffer: InstancedInterleavedBuffer; geometry: InstancedBufferGeometry[]; from: number; to: number; meshes: Mesh[] }[] = []; private x = NaN; private z = NaN;
+  private data: Float32Array; private n: number; private levels: { buffer: InstancedInterleavedBuffer; geometry: InstancedBufferGeometry[]; from: number; to: number; meshes: Mesh[] }[] = []; private x = NaN; private z = NaN; private near = 1; private half = 0; private y = 0; private look = new Vector3();
   readonly meshes: Mesh[] = [];
   /** `data`: eight numbers each: x, y, z, size, cosine and sine of the turn, tint, chance. */
   constructor(data: Float32Array, levels: Level[], layer: number, to = scene) {
@@ -39,10 +49,10 @@ export class Stand {
   again() { this.x = NaN; }
   /** Sort them by distance again, once the eye has moved a little. */
   update(x: number, z: number, by = 1.2) {
-    if (Math.abs(x - this.x) < by && Math.abs(z - this.z) < by) return; this.x = x; this.z = z;
+    const lens = U.uLens.value as number; if (Math.abs(x - this.x) < by && Math.abs(z - this.z) < by && lens === this.near && gaze.half === this.half && (!gaze.half || (Math.abs(gaze.eye.y - this.y) < by && gaze.look.dot(this.look) > Math.cos(SLACK * 0.8)))) return; this.x = x; this.z = z; this.near = lens; this.half = gaze.half; this.y = gaze.eye.y; this.look.copy(gaze.look);
     for (const l of this.levels) {
       const a = l.buffer.array as Float32Array, near = l.from * (1 - BAND) - by * 1.5, far = l.to * (1 + BAND) + by * 1.5; let c = 0;
-      for (let k = 0; k < this.n; k++) { const o = k * 8, d = Math.hypot(this.data[o] - x, this.data[o + 2] - z); if (d < far && d >= near) { for (let e = 0; e < 8; e++) a[c * 8 + e] = this.data[o + e]; c++; } }
+      for (let k = 0; k < this.n; k++) { const o = k * 8, d = Math.hypot(this.data[o] - x, this.data[o + 2] - z) * lens; if (d < far && d >= near && (!gaze.half || inGaze(this.data[o], this.data[o + 1], this.data[o + 2]))) { for (let e = 0; e < 8; e++) a[c * 8 + e] = this.data[o + e]; c++; } }
       l.buffer.clearUpdateRanges(); l.buffer.addUpdateRange(0, c * 8); if (c) l.buffer.needsUpdate = true; for (const g of l.geometry) g.instanceCount = c; for (const m of l.meshes) m.visible = c > 0;
     }
   }
@@ -53,8 +63,8 @@ export const span = (from: number, to: number, band = BAND) => ({ value: [from ?
 
 /** What every plant's corners go through: its place and size, its form's share of the pixels, and the wind. `data`: how open it stands, chance, how much it sways, and what it is. */
 export const PLANT_VERTEX = (own = "") => /* glsl */ `
-in vec4 data; in vec4 iPlace, iLook; out vec3 vP; out vec3 vN; out vec2 vU; flat out vec4 vD; flat out vec4 vI; out vec2 vShare; out float vAo; uniform vec4 uSpan; uniform vec3 uEye; uniform float uTime, uWind;
-void main(){ mat3 turn = mat3(iLook.x,0.,-iLook.y, 0.,1.,0., iLook.y,0.,iLook.x); vec3 q = turn*position*iPlace.w; float d = distance(uEye.xz, iPlace.xz); vShare = vec2(smoothstep(uSpan.x,uSpan.y,d), smoothstep(uSpan.z,uSpan.w,d));
+in vec4 data; in vec4 iPlace, iLook; out vec3 vP; out vec3 vN; out vec2 vU; flat out vec4 vD; flat out vec4 vI; out vec2 vShare; out float vAo; uniform vec4 uSpan; uniform vec3 uEye; uniform float uTime, uWind, uLens;
+void main(){ mat3 turn = mat3(iLook.x,0.,-iLook.y, 0.,1.,0., iLook.y,0.,iLook.x); vec3 q = turn*position*iPlace.w; float d = distance(uEye.xz, iPlace.xz)*uLens; vShare = vec2(smoothstep(uSpan.x,uSpan.y,d), smoothstep(uSpan.z,uSpan.w,d));
   vec3 w = q+iPlace.xyz; float gust = .55+.45*sin(uTime*.31+w.x*.021+w.z*.013), a = uTime*1.15+iPlace.x*.7+iPlace.z*.4; float up = max(q.y,0.);
   q.xz += vec2(sin(a)+.6*sin(a*1.9+w.y*.4), cos(a*.83)+.5*sin(a*2.3))*uWind*gust*data.z*up*.0045; q += vec3(sin(uTime*3.1+data.y*60.+w.x),.6*sin(uTime*3.7+data.y*47.),cos(uTime*2.9+data.y*53.+w.z))*uWind*gust*data.z*.011; ${own}
   vP = q+iPlace.xyz; vN = turn*normal; vU = uv; vD = data; vAo = data.x; vI = iLook; gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -157,8 +167,8 @@ const BAKE = (wooden: boolean) => /* glsl */ `precision highp float; in vec3 vN;
 void main(){ ${wooden ? "float light = texture(uTex, vU*vec2(.28,.7)).z, a = 1.; float kind = 1.; vec3 n = normalize(vN);" : "vec4 t = texture(uLeaf, vU); float light = t.x*(.86+.28*fract(vD.y*17.)), a = clamp((t.a-.45)/max(fwidth(t.a),.06)+.5,0.,1.); if(a < .3) discard; float kind = vD.w > .5 ? .5 : 0.; vec3 n = normalize(vN);"}
   oA = vec4(light, vAo, kind, 1.); oB = vec4(n*.5+.5, clamp((vZ+uFar)/uSize+.5,0.,1.)); }`;
 const FAR_VERTEX = /* glsl */ `
-in vec4 iPlace, iLook; out vec3 vP; out vec2 vU; out vec2 vShare; flat out vec4 vI; flat out vec4 vCell; flat out vec3 vSide, vUp, vBack; flat out float vMix; uniform vec4 uSpan; uniform vec3 uEye; uniform float uSize, uHigh;
-void main(){ float s = iPlace.w; vec3 mid = iPlace.xyz+vec3(0.,uHigh*.5*s,0.), d = uEye-mid; float far = distance(uEye.xz,iPlace.xz); vShare = vec2(smoothstep(uSpan.x,uSpan.y,far), smoothstep(uSpan.z,uSpan.w,far)); d = normalize(d);
+in vec4 iPlace, iLook; out vec3 vP; out vec2 vU; out vec2 vShare; flat out vec4 vI; flat out vec4 vCell; flat out vec3 vSide, vUp, vBack; flat out float vMix; uniform vec4 uSpan; uniform vec3 uEye; uniform float uSize, uHigh, uLens;
+void main(){ float s = iPlace.w; vec3 mid = iPlace.xyz+vec3(0.,uHigh*.5*s,0.), d = uEye-mid; float far = distance(uEye.xz,iPlace.xz)*uLens; vShare = vec2(smoothstep(uSpan.x,uSpan.y,far), smoothstep(uSpan.z,uSpan.w,far)); d = normalize(d);
   // The picture that was taken from the side on which the eye is, and its neighbour.
   float yaw = atan(iLook.y,iLook.x), a = (atan(d.z,d.x)+yaw)/6.2831853*${ROUND}., b = floor(a); vMix = a-b; float e = asin(clamp(d.y,-1.,1.)), row = step(${((TILT[0] + TILT[1]) / 2).toFixed(3)}, e+(fract(iLook.w*31.)-.5)*.12); vCell = vec4(mod(b,${ROUND}.), mod(b+1.,${ROUND}.), row, yaw);
   vBack = d; vSide = normalize(cross(vec3(0.,1.,0.),d)); vUp = cross(d,vSide); vec2 q = position.xy; vU = q*.5+.5; vI = iLook; vP = mid+(vSide*q.x+vUp*q.y)*uSize*.5*s; gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.); }`;

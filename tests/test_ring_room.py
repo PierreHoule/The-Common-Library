@@ -271,3 +271,39 @@ def test_whoever_is_called_away_in_the_air_is_in_the_library_and_the_drone_on_it
     assert tab.evaluate(START)
     assert not tab.evaluate("room.visitor.flying || !!room.visitor.air")
     assert tab.evaluate(f"{CRAFT}.landed && Math.abs({CRAFT}.x + 19.6) < 0.1 && Math.abs({CRAFT}.y - 5.93) < 0.1")
+
+
+def test_two_switches_in_the_drone_count_only_on_board(tab):
+    seen = "room.drone.craft.meshes.still.every(m => m.visible)"
+    tab.focus("#scene")
+    tab.keyboard.press("v")
+    assert tab.evaluate(seen) and tab.is_hidden("#craft") and tab.is_hidden("#lamps")
+    aboard(tab)
+    until(tab, "!document.querySelector('#craft').hidden", 5)
+    assert tab.inner_text("#craft") == "Drone: shown" and tab.inner_text("#lamps") == "Headlights: on"
+    tab.keyboard.press("v")
+    tab.click("#lamps")
+    until(tab, f"!({seen}) && room.drone.craft.lamp < 0.02", 8)
+    assert tab.inner_text("#craft") == "Drone: hidden" and tab.inner_text("#lamps") == "Headlights: off"
+    tab.keyboard.press("h")
+    until(tab, f"!room.visitor.flying && !room.visitor.air && {seen}", 12)      # whoever stands beside it sees it
+    assert tab.is_hidden("#craft") and not tab.evaluate("room.drone.craft.shown")
+
+
+def test_the_wheel_brings_things_nearer_in_steps_and_shows_more_of_them(tab):
+    zoom = "room.visitor.zoom"
+    tab.mouse.move(640, 300)
+    for _ in range(5):
+        tab.mouse.wheel(0, -100)
+        tab.wait_for_timeout(60)
+    until(tab, f"{zoom} === 3", 6)                          # there are three steps in, and the wheel goes no farther
+    assert tab.inner_text("#zoom") == "3.0×"
+    until(tab, "document.querySelector('#zoom').hidden", 5)
+    yaw = tab.evaluate("room.visitor.yaw")
+    tab.mouse.down(); tab.mouse.move(740, 300, steps=4); tab.mouse.up()  # noqa: E702
+    assert abs(tab.evaluate("room.visitor.yaw") - yaw) == pytest.approx(0.08, abs=0.01)      # the head turns three times more slowly
+    tab.keyboard.press("0")
+    until(tab, f"{zoom} === 1", 6)
+    for _ in range(3):
+        tab.keyboard.press("-")
+    until(tab, f"Math.abs({zoom} * 1.5 - 1) < 1e-6", 6)

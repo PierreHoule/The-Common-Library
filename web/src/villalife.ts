@@ -169,7 +169,7 @@ export class Villa {
   private shown = true;
   show(on: boolean) { if (on === this.shown) return; this.shown = on; for (const m of this.extras) m.visible = on; if (!on) for (const h of this.heads) h.near.visible = h.far.visible = false; }
   update(x: number, y: number, z: number) {
-    if (!this.shown) return; for (const h of this.heads) { const near = Math.hypot(h.at.x - x, h.at.y - y, h.at.z - z) < 7; h.near.visible = near; h.far.visible = !near; }
+    if (!this.shown) return; for (const h of this.heads) { const near = Math.hypot(h.at.x - x, h.at.y - y, h.at.z - z) * (U.uLens.value as number) < 7; h.near.visible = near; h.far.visible = !near; }
     if (this.since) { const t = (U.uTime.value as number) - this.since, k = motion.still ? 0 : t < 15 ? smooth(t / 15) : t < 17 ? 1 : 1 - smooth((t - 17) / 6); if (t > 23 || motion.still) this.since = 0; this.set(this.since ? k : 0); }
   }
   /** Take the two pictures of the rooms. While that is done nothing is polished. */

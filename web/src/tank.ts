@@ -10,6 +10,7 @@ import fish from "./aquarium/fish.js";
 import shoal from "./aquarium/shoal.js";
 import world from "./aquarium/world.js";
 import { CABINET as C } from "./cabinetplan.ts";
+import { U as LIBRARY } from "./stage.ts";
 
 const { U, TANK } = A; let S = A.scape, W = A.world, sim = A.sim;
 /** From the room's measure to the tank's: ten times as large, and turned so that its front looks at the Rotunda. */
@@ -57,13 +58,13 @@ export class Tank {
   get stock() { return Object.keys(WHO).filter((k) => sim.kinds[k] && sim.count(k)).map((k) => `${sim.count(k)} ${WHO[k]}`); }
   /** Before a picture: is it in sight, and what has to be ready for it. `near`: whether the winter garden is drawn at all. */
   prepare(camera: PerspectiveCamera, near: boolean, dt: number, height: number) {
-    this.away = camera.position.distanceTo(this.round.center); this.shown = near && this.away < 34 && this.seen.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(this.round); if (!this.shown) return;
+    this.away = camera.position.distanceTo(this.round.center); const lens = LIBRARY.uLens.value as number; this.shown = near && this.away * lens < 34 && this.seen.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(this.round); if (!this.shown) return;
     const c = this.camera, gl = this.gl, was = gl.getRenderTarget(); if (dt > 0) this.step(Math.min(dt, 0.05)); into(camera.position, c.position); c.quaternion.copy(TURN).multiply(camera.quaternion); c.updateMatrixWorld(); c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrix.elements[14] *= 10; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); W.px.value = (height * c.projectionMatrix.elements[5]) / 2;
     // The lawn is thinner where one could not count its blades, and from close by, where it fills the picture.
-    const d = this.away, n = this.grade * (d < 1.6 ? 0.62 : d < 3 ? 0.8 : d < 6 ? 0.55 : d < 12 ? 0.3 : 0.16); for (const m of S.carpet) m.geometry.instanceCount = Math.round(m.userData.full * n);
+    const d = this.away * lens, n = this.grade * (d < 1.6 ? 0.62 : d < 3 ? 0.8 : d < 6 ? 0.55 : d < 12 ? 0.3 : 0.16); for (const m of S.carpet) m.geometry.instanceCount = Math.round(m.userData.full * n);
     if (this.frame++ % (d < 6 ? 1 : 3) === 0) { this.ripples.uniforms.t.value = this.time * 0.42 + 23; gl.setRenderTarget(this.caustics); gl.render(this.screen, this.eye); gl.setRenderTarget(this.moving); gl.clear(); gl.render(this.fish, this.sun); }
     // From below, the surface is a mirror.
-    W.shafts.visible = d < 7; const low = c.position.y < TANK.surf && d < 7; W.mirOn.value = low ? 1 : 0; if (low) {
+    W.shafts.visible = d < 7; const low = c.position.y < TANK.surf && this.away < 7; W.mirOn.value = low ? 1 : 0; if (low) {
       const v = this.under, y = TANK.surf, f = c.getWorldDirection(new Vector3()), up = new Vector3(0, 1, 0).applyQuaternion(c.quaternion), t = c.position.clone().add(f); v.position.set(c.position.x, 2 * y - c.position.y, c.position.z); v.up.set(up.x, -up.y, up.z); v.lookAt(t.x, 2 * y - t.y, t.z); v.projectionMatrix.copy(c.projectionMatrix); v.projectionMatrixInverse.copy(c.projectionMatrixInverse); v.updateMatrixWorld(); W.mirM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
       for (const m of S.carpet) m.visible = false; S.maple.visible = false; W.mirU.value = null; U.uClip.value.set(-1, TANK.surf); gl.setRenderTarget(this.mirror); gl.getClearColor(BLACK); const a = gl.getClearAlpha(); gl.setClearColor(0, 0); gl.clear(); gl.setClearColor(BLACK, a); gl.render(this.solid, v); U.uClip.value.set(0, 0); W.mirU.value = this.mirror.texture; for (const m of S.carpet) m.visible = true; S.maple.visible = true;
     }

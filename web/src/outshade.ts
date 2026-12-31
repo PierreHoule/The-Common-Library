@@ -19,17 +19,17 @@ export const NEAR_SUN = { half: 47, deep: 285, back: 95, size: 4096 }, WIDE_SUN 
 const f = (v: number) => v.toFixed(4), G = AROUND;
 
 export const AIR = /* glsl */ `
-uniform samplerCube uSky; uniform vec4 uAir[3]; uniform vec3 uSun, uSunColour, uOverhead, uSkirt, uEye; uniform float uTime, uDark, uThick, uClouded;
+uniform samplerCube uSky; uniform vec4 uAir[3]; uniform vec3 uSun, uSunColour, uOverhead, uSkirt, uEye; uniform float uLens, uTime, uDark, uThick, uClouded;
 // What lies between the eye and a place far off takes on the colour of the sky behind it.
 vec3 far_(vec3 c, vec3 p){ vec3 d = p-uEye; float l = length(d); if(l < 12.) return c; d /= l; vec3 h = textureLod(uSky, vec3(d.x, max(d.y,.02)+.05, d.z), 4.5).rgb; float low = exp(-max(p.y+2.,0.)*.022); return mix(c, h*.92, 1.-exp(-(l-12.)*uThick*mix(.55,1.,low))); }
 `;
 /** The shadow of the drone, which moves, so that it is in none of the pictures the sun takes: its hull and its four rings, sharper the lower it flies. */
 const DRONE_SHADE = /* glsl */ `uniform vec4 uDrone, uDroneRun;
-float droned(vec3 p){ if(uDrone.w < 1. || uSun.y < .04) return 1.; float h = uDrone.y+${f(DRONE.fans.y)}-p.y; if(h < .02) return 1.; vec2 d = p.xz+uSun.xz*h/uSun.y-uDrone.xz; if(dot(d,d) > 9.) return 1.;
+float droned(vec3 p){ if(uDrone.w < 1. || uDroneRun.z > .5 || uSun.y < .04) return 1.; float h = uDrone.y+${f(DRONE.fans.y)}-p.y; if(h < .02) return 1.; vec2 d = p.xz+uSun.xz*h/uSun.y-uDrone.xz; if(dot(d,d) > 9.) return 1.;
   float a = uDrone.w-10., c = cos(a), s = sin(a), w = .012+.006*h/uSun.y; d = vec2(c*d.x+s*d.y, -s*d.x+c*d.y); float hull = length(d*vec2(${f(1 / DRONE.hull.wide)}, ${f(1 / 1.46)}))-1., v = smoothstep(w,-w,hull*.42);
   vec2 q = vec2(abs(d.x)-${f(DRONE.fans.x)}, d.y < 0. ? d.y-(${f(DRONE.fans.front)}) : d.y-${f(DRONE.fans.back)}); float r = length(q); v = max(v, smoothstep(w,-w,abs(r-${f(DRONE.fans.r + 0.033)})-.036)); v = max(v, smoothstep(w,-w,r-.07)); v = max(v, .34*smoothstep(w,-w,r-${f(DRONE.fans.r)})); return 1.-v; }
 /** Under it the sky is hidden too. */
-float overshadowed(vec3 p){ float h = uDrone.y+.3-p.y; if(uDrone.w < 1. || h < .22 || h > 5.) return 1.; vec2 d = p.xz-uDrone.xz; return 1.-.5*exp(-h*.9)*smoothstep(1.9,.25,length(d)); }`;
+float overshadowed(vec3 p){ float h = uDrone.y+.3-p.y; if(uDrone.w < 1. || uDroneRun.z > .5 || h < .22 || h > 5.) return 1.; vec2 d = p.xz-uDrone.xz; return 1.-.5*exp(-h*.9)*smoothstep(1.9,.25,length(d)); }`;
 export const SUNLIGHT = /* glsl */ `${DRONE_SHADE}
 uniform highp sampler2DShadow uCloseSun, uWideSun; uniform mat4 uCloseMatrix, uWideMatrix;
 const vec2 DISC[12] = vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.092,.05));

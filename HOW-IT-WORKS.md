@@ -71,7 +71,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 
 `main.ts` joins it all. `stage.ts` holds what every part shares, and `build.ts` the small tools that shapes are made with. The files with measures are plain arithmetic without drawing, so they are tested without a browser.
 
-**Moving about.** `walk.ts` says where one can stand in the Rotunda and `ring.ts` where in the ring and the garden. `visitor.ts` moves the visitor, `route.ts` and `trek.ts` find ways, `ways.ts` holds the stairs, `lift.ts` the lift.
+**Moving about.** `walk.ts` says where one can stand in the Rotunda and `ring.ts` where in the ring and the garden. `visitor.ts` moves the visitor, `route.ts` and `trek.ts` find ways, `ways.ts` holds the stairs, `lift.ts` the lift. `zoom.ts` has the steps of the wheel's lens. Whatever is drawn more simply from afar measures its distance times `uLens`, so that a long lens shows as much detail as walking up.
 
 **Light.** Lamps and hours of the day are in `light.ts`. The sun and the lamps are added while drawing. The light that bounces from wall to wall is calculated in advance (`web/bake`). After moving walls or lamps:
 

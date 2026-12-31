@@ -50,12 +50,14 @@ import { Upkeep } from "./upkeep.ts";
 import { Workshop } from "./workshop.ts";
 import { Stacks } from "./stacks.ts";
 import { GB, share, under, Wire, type Status } from "./wire.ts";
-import { advance, direction, eyes, face, follow, glide, keys, KEYS, leave, look, seat, steer, TURNS, visitor, unturned } from "./visitor.ts";
+import { advance, direction, eyes, face, follow, glide, keys, KEYS, leave, look, seat, steady, steer, TURNS, visitor, unturned } from "./visitor.ts";
 import { onStair, pointed, toLift, toShelf, under as deepPlan, wholeWay, Way } from "./ways.ts";
 import { floor, world } from "./walk.ts";
 import { Outside } from "./outside.ts";
+import { gaze } from "./flora.ts";
 import { abroad as beyond, BENCHES, DECK, DESKS, land, LOBBY, neighbours, outlook, type Pad, PADS, part as partOf, PARTING, TEMPLE, templeFloor } from "./ring.ts";
 import { DRONE, FLIGHT } from "./droneplan.ts";
+import { held as bounded, Notches, viewAt, written as times, zoomAt } from "./zoom.ts";
 import { cut, Film } from "./film.ts";
 import { homewards, trek } from "./trek.ts";
 import { ROOMS } from "./wings.ts";
@@ -277,6 +279,7 @@ function offer() {
   const text = offers(), b = $("home"), n = travelling && down && visitor.riding ? `Floor ${Math.max(1, level(lift.y) + 1)} of ${below!.plan.length}` : "";
   if (b.textContent !== text) { const had = document.activeElement === b; b.textContent = text; b.hidden = !text; if (had && !text) canvas.focus({ preventScroll: true }); }
   const o = onward(), c = $("onto"); if (c.textContent !== (o?.says ?? "")) { const had = document.activeElement === c; c.textContent = o?.says ?? ""; c.hidden = !o; if (had && !o) canvas.focus({ preventScroll: true }); }
+  for (const [id, says] of [["lamps", `Headlights: ${outside.drone.lit ? "on" : "off"}`], ["craft", `Drone: ${outside.drone.shown ? "shown" : "hidden"}`]] as const) { const s = $(id); if (s.textContent !== says) s.textContent = says; if (s.hidden === visitor.flying) { if (document.activeElement === s) canvas.focus({ preventScroll: true }); s.hidden = !visitor.flying; } }
   if ($("passing").textContent !== n) $("passing").textContent = n;
 }
 /** Whoever is wanted in the library is there after a dip of the lights: in the passage, before the lift, or where everybody comes in. */
@@ -439,7 +442,7 @@ async function setHour(name: string) {
   const size = 12.6, sun = new OrthographicCamera(-size, size, size, -size, 1, 45);
   sun.position.copy(U.uSun.value).multiplyScalar(22).add(new Vector3(0, 6.6, 0)); sun.lookAt(0, 6.6, 0); sun.updateMatrixWorld();
   U.uSunMatrix.value.makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5).multiply(sun.projectionMatrix).multiply(sun.matrixWorldInverse);
-  await outside.hour(hour);
+  gaze.whole = true; gaze.half = 0; try { await outside.hour(hour); } finally { gaze.whole = false; }
   U.uShadow.value = null; gl.setRenderTarget(shadow); gl.clear(); gl.render(casters, sun); U.uShadow.value = shadow.depthTexture;
   U.uEnvOn.value = 0; U.uEnv.value = U.uEnv2.value = U.uEnv3.value = null;
   const eye = new CubeCamera(0.05, 60, reflections);
@@ -496,19 +499,37 @@ function adapt(dt: number) {
   U.uIndoors.value += ((at === "room" || down ? 1 : 0) - U.uIndoors.value) * (1 - Math.exp(-dt * 1.6));          // the haze of the Rotunda is left behind as slowly as its light
   U.uExposure.value = exposure * abroad_ * mix(1 + 0.6 * adapted, reading, seat.amount);
 }
+/** The visitor's lens. `step` is where the wheel has put it, and `now` how far it has got. */
+const glass = {
+  step: 0, from: 1, faded: 0,
+  get still() { return visitor.zoom === zoomAt(this.step); },
+  turn(by: number) {
+    const to = bounded(this.step + by, camera.aspect); if (to !== this.step) { this.from = visitor.zoom; this.step = to; }
+    const s = $("zoom"); s.textContent = times(this.step); s.hidden = false; clearTimeout(this.faded); this.faded = window.setTimeout(() => { s.hidden = true; }, 1100);
+  },
+  update(dt: number) {
+    const s = bounded(this.step, camera.aspect); if (s !== this.step) this.step = s; const to = zoomAt(s), k = motion.still ? 1 : 1 - Math.exp(-dt * 9), z = Math.exp(mix(Math.log(visitor.zoom), Math.log(to), k)); visitor.zoom = Math.abs(z / to - 1) < 0.001 ? to : z;
+  },
+  /** Plants are drawn as finely as they look large: at once on the way in, and only at the end of the way out. */
+  get near() { return 1 / Math.max(1, zoomAt(this.step), this.still ? 1 : this.from); },
+};
+/** The books whose titles may be read from here, through the lens as well. */
+const lettered = (ms?: number) => { const z = pose || cut.on ? 1 : Math.max(1, visitor.zoom); return titles.update(camera.position, facing, ms, z, cone(z)); };
+/** The cosine of the angle from the middle of the view to its corners, and a little more, through a long lens. */
+const cone = (z: number) => { const t = Math.tan((camera.fov * Math.PI) / 360); return z > 1 ? Math.min(0.97, 0.95 / Math.hypot(1, t, t * camera.aspect)) : undefined; };
 function aim() {
-  let fov = 62;
+  let fov = 62; U.uLens.value = cut.on || pose ? 1 : glass.near;
   if (cut.on) { camera.position.copy(cut.eye); camera.quaternion.copy(cut.turn); fov = cut.fov; }
   else if (pose) { camera.position.copy(pose[0]); camera.lookAt(pose[1]); fov = pose[2]; }
   else {
     if (visitor.air) { camera.position.copy(visitor.air); camera.position.y -= visitor.bend; } else camera.position.copy(eyes());
-    camera.lookAt(camera.position.clone().add(direction(visitor.yaw, visitor.pitch)));
+    camera.lookAt(camera.position.clone().add(direction(visitor.yaw, visitor.pitch))); fov = viewAt(visitor.zoom);
   }
   if (lens.amount > 0 && !pose) { const k = lens.amount; camera.position.lerp(lens.eye, k); camera.quaternion.slerp(lens.turn, k); fov = mix(fov, lens.fov, k); }
   if (seat.amount > 0) { const s = lectern.seat(camera.aspect, seat.zoom, seat.pan, seat.aside); camera.position.lerp(s.eye, seat.amount); camera.quaternion.slerp(s.turn, seat.amount); fov = mix(fov, s.fov, seat.amount); }
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  if (down) { eye.copy(camera.position); below!.move(eye); below!.shift(camera.position); lift.draw(); }
-  camera.updateMatrixWorld(); camera.getWorldDirection(facing); U.uEye.value.copy(camera.position); if (down) camera.layers.enableAll(); else sight();
+  if (down) { const z = cut.on || pose || !glass.still ? 1 : Math.max(1, visitor.zoom); below!.through(z, cone(z) ?? 0.4, camera.getWorldDirection(facing)); eye.copy(camera.position); below!.move(eye); below!.shift(camera.position); lift.draw(); }
+  camera.updateMatrixWorld(); camera.getWorldDirection(facing); U.uEye.value.copy(camera.position); gaze.half = (U.uLens.value as number) < 1 && glass.still && !gaze.whole ? Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect)) : 0; gaze.eye.copy(camera.position); gaze.look.copy(facing); if (down) camera.layers.enableAll(); else sight();
 }
 const seen = new Frustum();
 /** Draw only the parts that can be seen from here. The rooms meet at doorways, and their doors are often shut. */
@@ -778,7 +799,10 @@ function beside(from: Point | null) {
 }
 /** Whoever sat in the drone is taken somewhere else all at once. */
 function eject() { if (visitor.flying) { const reached = !!beside(null); visitor.flying = false; visitor.air = null; outside.drone.release(reached); } }
-const HOW = "W, A, S and D to fly, ↑ and ↓ to rise and sink, Shift to go faster. Press H to land on the nearest pad.";
+const HOW = "W, A, S and D to fly, ↑ and ↓ to rise and sink, Shift to go faster. F switches the headlights and V hides the drone. Press H to land on the nearest pad.";
+/** Two switches for whoever sits in the drone. They are kept until the page is closed, and count only on board. */
+function headlights() { outside.drone.lit = !outside.drone.lit; offer(); }
+function vanish() { outside.drone.shown = !outside.drone.shown; offer(); }
 async function embark() {
   if (landing || visitor.flying || travelling || outside.drone.bound) return; const at = beside(feet()), craft = outside.drone; if (!at) return whisper("One cannot get in from here.", 4000);
   landing = true; try {
@@ -926,7 +950,7 @@ async function descend() { try { await dig(); } catch { return void go("grille",
 
 function controls() {
   let from: [number, number] | null = null, travelled = 0;
-  const turn = (dx: number, dy: number) => look(dx * 0.0024, -dy * 0.0024);
+  const turn = (dx: number, dy: number) => look(dx * 0.0024 * steady(), -dy * 0.0024 * steady()), notches = new Notches();
   const at = (e: MouseEvent) => mouse.set((e.offsetX / canvas.clientWidth) * 2 - 1, 1 - (e.offsetY / canvas.clientHeight) * 2);
   canvas.addEventListener("pointerdown", (e) => { if (e.button) return; canvas.focus({ preventScroll: true }); from = [e.clientX, e.clientY]; travelled = 0; byKeys = false; at(e); if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
@@ -959,7 +983,7 @@ function controls() {
     leave();
     if (settings.still) { visitor.x = p.x; visitor.z = p.z; } else visitor.goal = p;
   });
-  canvas.addEventListener("wheel", (e) => { if (lens.on && !reader.seated) { e.preventDefault(); at(e); return lens.zoom(Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0016), ray()); } if (!reader.seated) return; e.preventDefault(); at(e); reader.wheel(e.deltaY * (e.deltaMode ? 30 : 1), mouse.x, mouse.y); }, { passive: false });
+  canvas.addEventListener("wheel", (e) => { if (lens.on && !reader.seated) { e.preventDefault(); at(e); return lens.zoom(Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0016), ray()); } if (!reader.seated) { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); at(e); const n = notches.turn(e.deltaY * (e.deltaMode ? 30 : 1), e.timeStamp); if (n) glass.turn(n); return; } e.preventDefault(); at(e); reader.wheel(e.deltaY * (e.deltaMode ? 30 : 1), mouse.x, mouse.y); }, { passive: false });
   canvas.addEventListener("pointerleave", () => mouse.set(9, 9));
   const dismiss = () => { show(null); below?.mark(null); if (proud && !guide.burning) done(); };
   addEventListener("keydown", (e) => {
@@ -976,6 +1000,8 @@ function controls() {
     if (e.key === "/" || e.code === "KeyC") { e.preventDefault(); document.exitPointerLock(); alone(cards); return cards.show("look"); }
     for (const [code, p] of [["KeyO", office], ["KeyB", workshop], ["KeyU", upkeep], ["KeyK", stacks]] as const) if (e.code === code) { e.preventDefault(); document.exitPointerLock(); alone(p); return p.show(); }
     if (e.code === "Enter" && !e.repeat) { byKeys = true; aim(); const met = meet(ray()); met?.act(); if (met?.book || (met?.spine && !$("read").hidden)) $("read").focus(); return; }
+    if (visitor.flying && !e.repeat && (e.code === "KeyF" || e.code === "KeyV")) { e.preventDefault(); return e.code === "KeyF" ? headlights() : vanish(); }
+    if (["+", "=", "-", "0"].includes(e.key) && !lens.on) { e.preventDefault(); return glass.turn(e.key === "0" ? -glass.step : e.key === "-" ? -1 : 1); }
     if (e.code === "KeyX" && !e.repeat) { visitor.crouched = !visitor.crouched && !visitor.rail && !visitor.riding && !visitor.flying; return; }
     if (e.code === "KeyH" && !e.repeat) { e.preventDefault(); if (visitor.flying) void disembark(); else if (homing || outing) skip(); else if (offers() === "Back to the start") void homeward(); return; }
     if (KEYS[e.code] && homing && !leaping && visitor.riding) homing = false;          // they stay in the lift when it has come up
@@ -988,6 +1014,7 @@ function controls() {
   addEventListener("blur", () => keys.clear());
   $("reader").addEventListener("click", (e) => { if ((e.target as HTMLElement).ariaExpanded) hidePanels(); });          // its panels take the same place
   $("home").addEventListener("click", () => { if (visitor.flying) { void disembark(); canvas.focus({ preventScroll: true }); } else if (homing || travelling || outing) skip(); else void homeward(); });
+  for (const [id, act] of [["lamps", headlights], ["craft", vanish]] as const) $(id).addEventListener("click", () => { act(); canvas.focus({ preventScroll: true }); });
   $("onto").addEventListener("click", () => { const o = onward(); if (o) { const was = sought; void venture(o.w).then(() => { if (o.w !== was) sought = was; }); } });
   $("back").addEventListener("click", () => { dismiss(); canvas.focus(); });
   $("read").addEventListener("click", () => { if (chosen) void reader.order({ id: chosen.id }); else if (spine) { const v = spine; void open_(v, v.known).catch((e) => tell((e as Error).message)); } });
@@ -1109,11 +1136,11 @@ async function open() {
     if (!digging && !posing && visitor.z > 7.4 && visitor.y < 1 && !far()) void dig().catch(() => {});          // on the way to the lift, so that it need not be waited for
     world(dt);
     visitor.hold = byKeys || Math.abs(mouse.x) > 1 || document.pointerLockElement === canvas ? [0, 0] : [mouse.x * camera.aspect, mouse.y];
-    if (!reader.seated) advance(dt, Number(settings.speed)); if (!down) soar(dt); lens.update(dt);
+    if (!reader.seated) advance(dt, Number(settings.speed)); if (!down) soar(dt); lens.update(dt); glass.update(dt);
     guide.update(dt, down ? AWAY : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.eye - EYE, z: camera.position.z }); aim();
     if (down) { attended(); below!.update(eye, facing, Math.min(20, Math.max(2.5, dt * 400))); }      // the slower the card, the longer this has nothing else to do
-    else { adapt(dt); titles.update(camera.position, facing); }
-    if (!down && cart.here && inHall(camera.position.x, camera.position.z) && !far()) cart.letter(camera.position, facing, 1);
+    else { adapt(dt); lettered(); }
+    if (!down && cart.here && inHall(camera.position.x, camera.position.z) && !far()) cart.letter(camera.position, facing, 1, Math.max(1, visitor.zoom));
     if (stale && !sorting && now - stale > 1500 && quiet()) void reshelve();
     if (!posing && now - looked > 90) {
       looked = now; offer();
@@ -1137,7 +1164,7 @@ async function open() {
   Object.assign(window, { room: {
     get film() { return filming(); },
     /** Draw once with the visitor as they are, without waiting for the clock. */
-    now() { aim(); adapt(1e3); while (titles.update(camera.position, facing, 40)); draw(); },
+    now() { aim(); adapt(1e3); while (lettered(40)); draw(); }, glass,
     view(name: string) { if (!stand(name)) throw new Error(name); aim(); while (titles.update(camera.position, facing, 40)); draw(); },
     /** Doors at once open or shut, for a picture. */
     doors(open: boolean) { for (const g of gates) { g.held = open; g.update(9, { x: 0, z: 0, y: 0 }); } aim(); draw(); }, gates, hoist, choose, sit, feet, far, ashore, ground: land,

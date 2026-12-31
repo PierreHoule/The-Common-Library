@@ -138,11 +138,14 @@ Back-ups are kept in `data/backups`. Copy one elsewhere now and then: a back-up 
 
 ## The room
 
+The wheel is a lens, on foot and in the drone: three steps in, up to three times nearer, and three steps out, five on a screen that is not very wide. So are + and −, and 0 goes back to the plain view. Through it one sees
+as much detail as from that much closer. Over an open book, and from the bench before the aquarium, the wheel goes closer to the page or to the fish instead.
 Walk with W, A, S, D or the up and down arrows. Turn by dragging or with the left and right arrows. Click the floor to go
 there, or a book to see its card. To use a stair, walk up to it and keep walking, or click it; let go to stop. Look down at a low shelf from close by and you
 bend down to read it (X does so by hand). H, or the button at the lower right, walks you back to the start.
 The lift goes up to the sun room and down to the Closed Stacks. A stair also leads from the gallery to the sun room, over the arch across from the lift. The front door is in the west wing. It opens by itself, and so do the doors of the turrets. Click a bench or a reading desk to sit down, and walk on to get up. From the bench before the aquarium, the wheel zooms and dragging looks from another side.
 A drone stands on the terrace, over the lobby. Click it to get in. W, A, S and D fly where you look, the up and down arrows rise and sink, and Shift goes faster. Let go and it glides to rest. It keeps clear of walls, trees and water by itself. Click an empty landing pad, on the terrace or in the garden, to call it there.
+F switches its headlights, which one sees at dusk and at night, and V hides the drone itself, with its shadow, for a clear view. Both count only while you sit in it.
 Press H to land on the nearest pad, and H again to get out. It can also land on level lawn, and it stays where you leave it.
 All four wings are finished. The lobby is in the west. Its shelves hold the General Catalogue: 1,577 volumes, one for each aisle of the Closed Stacks. Click one to see which sites it lists and to go down to them.
 The Cabinet of the Ordinary Web, in the east, is a winter garden. Every page of the library has a butterfly there: click one to see its page. The seed cabinet has a drawer for each language, and the slice of the great tree a ring for each crawl. A small bridge crosses the lily pool; click it to stand on it and watch the koi. Point at a plant from close by to see its name, and click for more.

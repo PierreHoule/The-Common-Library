@@ -25,7 +25,7 @@ export class Drone {
   /** Where it is and how it moves. */
   at: State;
   /** Whether somebody sits in it, and the pad it is bringing itself to. */
-  aboard = false; bound: Pad | null = null; /** Whether somebody stands where it means to land. */ taken = false; private seen: Parameters<typeof soften>[0] = { x: [0, 0], y: [0, 0], z: [0, 0] };
+  aboard = false; /** What whoever sits in it has chosen: whether its lamps burn, and whether it is seen at all. Both count only while they are aboard. */ lit = true; shown = true; bound: Pad | null = null; /** Whether somebody stands where it means to land. */ taken = false; private seen: Parameters<typeof soften>[0] = { x: [0, 0], y: [0, 0], z: [0, 0] };
   private meshes: Record<"still" | "left" | "right", Mesh[]>; private blades: Mesh[]; private needle = { value: U.uDroneRun.value.clone() }; private turned = 0; /** How much it sways on the air. */ private afloat = 0; private m = new Matrix4(); private survey: Survey | null = null; private look_: () => Survey; private lamp = 0;
   /** `skin`: a surface of the garden. `near`, `wide`: what throws a shadow, the first without the ground and the second with it. */
   constructor(gl: WebGLRenderer, skin: (kind: string, own?: Record<string, { value: unknown }>) => ShaderMaterial, near: Scene, wide: Scene) {
@@ -56,7 +56,7 @@ export class Drone {
   update(dt: number, wish: Wish | null) {
     const d = this.at, was = d.landed;
     if ((this.aboard || this.bound) && dt > 0) { const w = this.bound ? (this.aboard ? homing(d, this.bound, this.ground) : coming(d, this.bound, this.ground, this.taken)) : wish; if (w) for (let k = 0, n = Math.max(1, Math.ceil(dt / 0.017)); k < n; k++) fly(d, w, dt / n, this.ground); if (d.landed && !was) { this.bound = null; this.keep(); } } else rest(d, dt);
-    this.lamp += ((this.aboard || !d.landed ? 1 : 0) - this.lamp) * (1 - Math.exp(-dt * 2)); this.turned += dt * d.run * d.run * 41; soften(this.seen, d, dt); this.afloat += ((d.landed ? 0 : 1) - this.afloat) * (1 - Math.exp(-dt * 3)); this.draw();
+    this.lamp += (((this.aboard ? this.lit : !d.landed) ? 1 : 0) - this.lamp) * (1 - Math.exp(-dt * 2)); this.turned += dt * d.run * d.run * 41; soften(this.seen, d, dt); this.afloat += ((d.landed ? 0 : 1) - this.afloat) * (1 - Math.exp(-dt * 3)); this.draw();
   }
   private draw() {
     const d = this.at, { x: [, X], y: [, Y], z: [, Z] } = this.seen, bob = motion.still ? 0 : 0.012 * Math.sin((U.uTime.value as number) * 1.7) * Math.min(1, d.run) * this.afloat;
@@ -64,8 +64,8 @@ export class Drone {
     for (const q of this.meshes.still) place(q, this.m); const { x, front, back, y } = DRONE.fans;
     // Neighbours turn against each other, so that the hull does not turn itself.
     for (const [list, s, places] of [[this.meshes.left, 1, [[-x, front], [x, back]]], [this.meshes.right, -1, [[x, front], [-x, back]]]] as const) list.forEach((q, k) => { const [a, b] = places[k % 2]; place(q, this.m.clone().multiply(move(a, y, b)).multiply(rotY(-s * this.turned + k % 2))); });
-    for (const q of this.blades) q.visible = d.run < 0.72;               // faster than that they are only a haze
-    Object.assign(way, { x: d.x, y: d.y, z: d.z, yaw: d.yaw, here: !this.aboard }); (U.uDrone.value as { set(...v: number[]): void }).set(X, Y + bob, Z, (((d.yaw % 6.2831853) + 6.2831853) % 6.2831853) + 10); (U.uDroneRun.value as { set(...v: number[]): void }).set(d.run, this.lamp * (U.uDark.value as number), 0, 0);
+    const gone = this.aboard && !this.shown; for (const m of Object.values(this.meshes)) for (const q of m) q.visible = !gone; if (!gone) for (const q of this.blades) q.visible = d.run < 0.72;               // faster than that they are only a haze
+    Object.assign(way, { x: d.x, y: d.y, z: d.z, yaw: d.yaw, here: !this.aboard }); (U.uDrone.value as { set(...v: number[]): void }).set(X, Y + bob, Z, (((d.yaw % 6.2831853) + 6.2831853) % 6.2831853) + 10); (U.uDroneRun.value as { set(...v: number[]): void }).set(d.run, this.lamp * (U.uDark.value as number), gone ? 1 : 0, 0);
     const turn = (v: number, most: number) => (Math.min(1.02, Math.max(0, v / most)) - 0.5) * SWEEP; this.needle.value.set(turn(d.y - LOW, HIGH), d.yaw, turn(Math.hypot(d.vx, d.vz) * 3.6, FAST), 0);
   }
 }

@@ -107,7 +107,7 @@ const HALL = [...SHINES.slice(...shines("sorting")), ...SHINES.slice(...shines("
 const LIGHTING = /* glsl */ `
 uniform highp sampler3D uR, uG, uB; uniform highp sampler2DShadow uShadow; uniform mat4 uSunMatrix; uniform vec3 uSun, uSunColour, uZenith, uHorizon;
 uniform vec4 uRing[${RINGS}]; uniform vec4 uRingColour[${RINGS}]; uniform int uRingMask[${RINGS}];
-uniform samplerCube uEnv, uEnv2; uniform float uEnvOn, uTime, uPower, uShuffle; uniform vec3 uEye; uniform int uWayCount; uniform vec4 uWay[${WAY}];
+uniform samplerCube uEnv, uEnv2; uniform float uLens, uEnvOn, uTime, uPower, uShuffle; uniform vec3 uEye; uniform int uWayCount; uniform vec4 uWay[${WAY}];
 uniform vec4 uBeam[${STAFF}], uBeamWay[${STAFF}], uFigure[${STAFF}]; uniform vec4 uTray; uniform float uFigureUp;
 // The Sorting Hall and the androids' room lie in the ring, which has probes, lamps and a picture of the sun's shadows of its own: see outshade.ts. What moves about in them is lit here.
 uniform highp sampler3D uR2, uG2, uB2; uniform float uDark; uniform highp sampler2DShadow uCloseSun; uniform mat4 uCloseMatrix;
@@ -199,7 +199,7 @@ float line(float x, float w){ float f = fwidth(x)*.7; return 1.-smoothstep(w-f, 
 
 export const BODY: Record<string, string> = {
   oak: /* glsl */ `
-    vec4 t = texture(uTex, vU*vec2(.8,1.7)); float tone = t.z + (vD.y-.5)*.22, close = smoothstep(1.1,.35,distance(uEye,vP)); if(close > 0.) tone += (texture(uTex, vU*vec2(3.1,7.3)+.37).z-.5)*.32*close;
+    vec4 t = texture(uTex, vU*vec2(.8,1.7)); float tone = t.z + (vD.y-.5)*.22, close = smoothstep(1.1,.35,distance(uEye,vP)*uLens); if(close > 0.) tone += (texture(uTex, vU*vec2(3.1,7.3)+.37).z-.5)*.32*close;
     albedo = ramp(vec3(.032,.015,.0078), vec3(.15,.074,.035), vec3(.31,.17,.083), tone);
     float away = clamp(length(fwidth(vU))*70.,0.,1.); rough = clamp(mix(t.w,.6,away*.7) + .03 + (vD.y-.5)*.1, .3, .9); n = bumped(n, vU, (t.xy*2.-1.)*.5*(1.-away*.8)); ao = vD.x;
     if(vP.y > .99 && vP.y < 1.075 && length(vP.xz) < 2.6) rough *= .75;

@@ -16,7 +16,7 @@ import { tex, U } from "./stage.ts";
 export type Row = [url: string | null, captured: string | null, mime: string | null, languages: string | null, bytes: number, cut: boolean];
 export interface Plan { ready: boolean; crawl: string; download: number; volumes: number; floors: Listed }
 
-const GAP = BAY * LAMP, SPAN = BAY * CROSS, OWN = 9, NEXT = 5, BLOCKS = 100, SHEETS = 44, SHARP = 256, SIGNS = 128, CHUNK = EACH * 4;
+const GAP = BAY * LAMP, SPAN = BAY * CROSS, OWN = 9, NEXT = 5, BLOCKS = 140, SHEETS = 44, SHARP = 256, SIGNS = 128, CHUNK = EACH * 4;
 export const D: Record<string, IUniform> = {
   uFloor: { value: 0 }, uFloors: { value: 1 }, uBright: { value: 1 }, uOrigin: { value: { x: 0, y: 0, isVector2: true } }, uWing: { value: Array.from({ length: SIDES }, () => new Vector4()) }, uPhase: { value: new Float32Array(SIDES) }, uPlan: { value: null },
   /** How many metres off things have sunk into the dusk for the most part. A film may want to see farther. */ uClear: { value: 105 },
@@ -74,6 +74,11 @@ export class Below {
   keen = false;
   /** How many bays on either side show every volume. Farther off they are painted, and at a run one sees them change from the one to the other, so a film may want more. */
   spread = OWN;
+  /** Through a long lens the visitor sees volumes as large as if they stood so many times nearer, so what is near reaches farther, but only where they look. `cone`: how far to the side of the middle still counts. */
+  private lens = { zoom: 1, cone: 0.4, look: new Vector3(0, 0, -1) };
+  through(zoom: number, cone: number, look: Vector3) { this.lens.zoom = zoom; this.lens.cone = cone; this.lens.look.copy(look); }
+  /** Which way along an aisle a lens looks: 1 out, -1 back, 0 neither, or without one. */
+  private along(w: number) { const { zoom, look } = this.lens; if (zoom === 1) return 0; const on = look.x * Math.cos(heading(w)) + look.z * Math.sin(heading(w)); return Math.abs(on) < 0.63 ? 0 : Math.sign(on); }
   /** How many bays off a railing is still made of bars, for a film. Farther off it is painted on a strip. */
   private get fenced() { return Math.max(this.spread, this.far ? 40 : OWN); }
   /** Too fast for anybody to read a spine: none is lettered, and nothing is asked for, since every bay costs Common Crawl a few requests. The volumes keep the colours of their places. */ hasty = false;
@@ -83,7 +88,7 @@ export class Below {
 
   /** `far`: whether to have galleries and lamps for the whole depth and for more than a kilometre outwards, for a film in clearer air. */
   constructor(gl: WebGLRenderer, listed: Aisle[][], crawl: string, read: Below["read"], far = false) {
-    this.far = far; if (far) { this.most = BLOCKS * 3.2; } this.free = Array.from({ length: this.most }, (_, k) => k);
+    this.far = far; if (far) { this.most = 320; } this.free = Array.from({ length: this.most }, (_, k) => k);
     const plan = whole(listed); this.had = listed.map((f) => f.length);
     this.crawl = crawl; this.gl = gl; this.plan = plan; this.read = read;
     const floors = plan.length, table = new Float32Array(SIDES * floors * 4); this.ends = new Float32Array(SIDES);
@@ -91,7 +96,7 @@ export class Below {
     const sheet = new DataTexture(table, SIDES, floors, RGBAFormat, FloatType); Object.assign(sheet, { minFilter: NearestFilter, magFilter: NearestFilter, needsUpdate: true }); D.uPlan.value = sheet; D.uFloors.value = floors;
     D.uDigits.value = this.digits(); D.uWords.value = this.layers(1024, 256, SIGNS); D.uFar.value = this.layers(2048, 576, SHEETS); D.uNear.value = this.layers(1024, 96, SHARP);
     const s = this.scene, crowd = (kit: made.Kit, most: number) => new Crowd(s, kit, most), all = floors * SIDES;
-    this.crowds = { bay: crowd(made.bay(), far ? 420 : 180), bayT: crowd(made.bay(true), far ? 280 : 90), arch: crowd(made.arch(), 260), lamp: crowd(made.pendant(), far ? 300 : 90), rail: crowd(made.rail(), 90), rail0: crowd(made.rail0(), far ? 3000 : 420), bridge: crowd(made.bridge(true), 30), bridge0: crowd(made.bridge(false), 260), end: crowd(made.ending(), 8),
+    this.crowds = { bay: crowd(made.bay(), far ? 420 : 240), bayT: crowd(made.bay(true), far ? 280 : 130), arch: crowd(made.arch(), 260), lamp: crowd(made.pendant(), far ? 300 : 130), rail: crowd(made.rail(), 150), rail0: crowd(made.rail0(), far ? 3000 : 640), bridge: crowd(made.bridge(true), 30), bridge0: crowd(made.bridge(false), 260), end: crowd(made.ending(), 8),
       side0: crowd(made.side(true, false), 60), side1: crowd(made.side(true, true), 60), far0: crowd(made.side(false, false), all), far1: crowd(made.side(false, true), all), side0T: crowd(made.side(true, false, true), SIDES), side1T: crowd(made.side(true, true, true), SIDES), far0T: crowd(made.side(false, false, true), SIDES), far1T: crowd(made.side(false, true, true), SIDES), fence0: crowd(made.fences(false), all), fence1: crowd(made.fences(true), all),
       turret: crowd(made.turret(true), 48), turret0: crowd(made.turret(false), all), first: crowd(made.turret(true, "first"), SIDES), first0: crowd(made.turret(false, "first"), SIDES), last: crowd(made.turret(true, "last"), SIDES), last0: crowd(made.turret(false, "last"), SIDES), up: crowd(made.arrow(true), 60), down: crowd(made.arrow(false), 60), tower: crowd(made.tower(true), 12), tower0: crowd(made.tower(false), floors), cross: crowd(made.crossing(true), 24), cross0: crowd(made.crossing(false), floors * 2), vault: crowd(made.vault(), 1), pit: crowd(made.pit(), 1), car: crowd(made.car(), 1), gate: new Crowd(s, made.leaves(), 2, GATE_VERTEX), band: crowd(made.band(), SIDES * 30), motto: crowd(made.motto(), SIDES) };
     const un = new Matrix4(), back = new Mesh(new PlaneGeometry(2, 2), new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: DUSK_VERTEX, fragmentShader: DUSK_FRAGMENT, uniforms: { ...U, ...D, uUn: { value: un } }, depthWrite: false, depthTest: false }));
@@ -167,7 +172,7 @@ export class Below {
       for (let w = 0; w < SIDES; w++) { const c = Math.cos(heading(w)), s = Math.sin(heading(w)), away = step >= 0 && w === wing ? START + step * SPAN : x * c + z * s; D.uWing.value[w].set(c, s, away, step >= 0 && w === wing ? 0 : z * c - x * s); D.uPhase.value[w] = (((away - START) % SPAN) + SPAN) % SPAN; }
       this.arrange(); this.last = "";
     }
-    const own = `${floor} ${this.spread} ${Array.from({ length: SIDES }, (_, w) => { const [a, b] = within(w, eye.x, eye.z); return Math.floor((b - START) / BAY + Math.max(0, Math.abs(a) - 5) * -0.5); })}`;
+    const own = `${floor} ${this.spread} ${this.lens.zoom.toFixed(2)} ${Array.from({ length: SIDES }, (_, w) => this.along(w))} ${Array.from({ length: SIDES }, (_, w) => { const [a, b] = within(w, eye.x, eye.z); return Math.floor((b - START) / BAY + Math.max(0, Math.abs(a) - 5) * -0.5); })}`;
     if (own !== this.last) { this.last = own; this.gather(eye); }
   }
   /** The shaft and the bridges: what changes only from floor to floor. */
@@ -204,7 +209,7 @@ export class Below {
     for (const key of this.fixed) this.sign(key);            // wanted still, though nobody has asked for them since the last floor
     const F = this.origin.floor, cases: Place[] = [], highest: Place[] = [], lamps: Place[] = [], rails: Place[] = [], plain: Place[] = [], ends: Place[] = [], want = new Map<string, [number, number, -1 | 1, number, number]>();
     for (let w = 0; w < SIDES; w++) {
-      const [u, v] = within(w, eye.x, eye.z), aside = Math.max(0, Math.abs(u) - 4.2) * 0.55, here = Math.floor((v - START) / BAY), span = (r: number) => { const n = Math.floor(r - aside / BAY); return n < 0 ? [0, 0] : [Math.max(0, here - n), Math.max(0, here + n + 1)]; }, [a, b] = span(this.spread), [c, d] = span(this.spread > OWN ? 12 : NEXT), [ra, rb] = span(this.fenced);
+      const [u, v] = within(w, eye.x, eye.z), aside = Math.max(0, Math.abs(u) - 4.2) * 0.55, here = Math.floor((v - START) / BAY), way = this.along(w), span = (r: number) => { const n = Math.floor(r - aside / BAY), long = Math.ceil(r * this.lens.zoom - aside / BAY), short = Math.min(n, 2); if (way) return long < 0 ? [0, 0] : [Math.max(0, here - (way < 0 ? long : short)), Math.max(0, here + (way > 0 ? long : short) + 1)]; return n < 0 ? [0, 0] : [Math.max(0, here - n), Math.max(0, here + n + 1)]; }, [a, b] = span(this.spread), [c, d] = span(this.spread > OWN ? 12 : NEXT), [ra, rb] = span(this.fenced);
       D.uRail.value[w].set(START + ra * BAY, START + rb * BAY, 0, 0);
       D.uNearV.value[w].set(START + a * BAY, START + b * BAY, START + c * BAY, START + d * BAY);
       for (let y = -1; y <= 1; y++) {
@@ -215,14 +220,14 @@ export class Below {
           for (const side of [-1, 1] as const) {
             const angle = heading(w) + (side * Math.PI) / 2, at = this.put(f, ...level3(w, v0, side * FRONT));
             // The label of a bay farther off cannot be read, and would take the sheet of a sign that can.
-            if (inner) { const first = aisle && k < bays(aisle.rows) ? firstOf(aisle.rows, side, k) : Infinity; (f ? cases : highest).push([...at, angle, y === 0 && Math.abs(k - here) <= OWN && aisle && first < aisle.rows ? this.sign(`${f}-${w}-${first}`) : -1]); if (aisle && first < aisle.rows) want.set(`${f}-${w}-${side}-${k}`, [f, w, side, k, Math.hypot(v0 - v, side * FRONT - u, y * 6)]); }
+            if (inner) { const first = aisle && k < bays(aisle.rows) ? firstOf(aisle.rows, side, k) : Infinity; (f ? cases : highest).push([...at, angle, y === 0 && Math.abs(k - here) <= OWN * (way ? this.lens.zoom : 1) && aisle && first < aisle.rows ? this.sign(`${f}-${w}-${first}`) : -1]); if (aisle && first < aisle.rows) want.set(`${f}-${w}-${side}-${k}`, [f, w, side, k, Math.hypot(v0 - v, side * FRONT - u, y * 6)]); }
             if (!aisle) continue;
             if (k % LAMP === 1) lamps.push([...at, angle]);
           }
         }
         // No railing where a bridge begins.
         if (aisle) for (let k = ra; k < Math.min(rb, n); k++) for (const side of [-1, 1] as const) { const angle = heading(w) + (side * Math.PI) / 2, v0 = START + (k + 0.5) * BAY;
-          for (const s of [-1, 1]) { const edge = k + (s > 0 ? 1 : 0); if (!(edge % CROSS === 0 && edge > 0 && START + edge * BAY < START + n * BAY - BAY)) (rails.length < 90 && Math.hypot(v0 - v, side * LEDGE - u, y * LEVEL) < 5.5 ? rails : plain).push([...this.put(f, ...level3(w, v0 + (s * BAY) / 4, side * (LEDGE + 0.04))), angle]); } }
+          for (const s of [-1, 1]) { const edge = k + (s > 0 ? 1 : 0); if (!(edge % CROSS === 0 && edge > 0 && START + edge * BAY < START + n * BAY - BAY)) (rails.length < (way ? 150 : 90) && Math.hypot(v0 - v, side * LEDGE - u, y * LEVEL) < 5.5 * (way ? this.lens.zoom : 1) ? rails : plain).push([...this.put(f, ...level3(w, v0 + (s * BAY) / 4, side * (LEDGE + 0.04))), angle]); } }
         if (aisle && n >= a && n <= b) ends.push([...this.put(f, ...level3(w, START + n * BAY + 0.525)), heading(w), this.sign(`${f}-${w}-end`)]);
       }
     }
@@ -300,8 +305,8 @@ export class Below {
   private fetch(eye: Vector3, look: Vector3) {
     if (this.rushing || this.hasty || this.asking > 1 || performance.now() < this.failed) return; if (this.keen) return this.all();
     const wing = towards(eye.x, eye.z), [u, v] = within(wing, eye.x, eye.z), ahead = look.x * Math.cos(heading(wing)) + look.z * Math.sin(heading(wing)); if (v < START - 3.5 || Math.abs(u) > 5) return;
-    let best: ReturnType<Below["chunk"]> | null = null, near = 9.5, one: Block | null = null;
-    for (const b of this.blocks.values()) { if (b.floor !== this.origin.floor || b.wing !== wing || b.loaded) continue; const dv = START + (b.bay + 0.5) * BAY - v, d = Math.hypot(dv - Math.sign(ahead) * Math.min(1.5, Math.abs(ahead) * 2), (b.side * FRONT - u) * 0.6); if (d < near) { const c = this.chunk(b); if (!this.chunks.has(c.key)) { best = c; near = d; one = b; } } }
+    let best: ReturnType<Below["chunk"]> | null = null, near = 9.5, one: Block | null = null; const way = this.along(wing), nearer = way ? this.lens.zoom : 1;
+    for (const b of this.blocks.values()) { if (b.floor !== this.origin.floor || b.wing !== wing || b.loaded) continue; const dv = START + (b.bay + 0.5) * BAY - v, d = Math.hypot(dv - Math.sign(ahead) * Math.min(1.5, Math.abs(ahead) * 2), (b.side * FRONT - u) * 0.6) / nearer; if (way && dv * way < -2.5) continue; if (d < near) { const c = this.chunk(b); if (!this.chunks.has(c.key)) { best = c; near = d; one = b; } } }
     if (!best || !one) return;
     this.ask(best, one.floor, one.wing);
   }
@@ -319,7 +324,7 @@ export class Below {
   private ask({ key, first, rows }: { key: string; first: number; rows: number }, floor: number, aisle: number) {
     this.chunks.set(key, null); this.asking++;
     this.read(floor, aisle, first, Math.min(CHUNK, rows - first)).then((r) => {
-      this.chunks.delete(key); this.chunks.set(key, r); for (const [old, value] of this.chunks) { if (this.chunks.size <= (this.keen ? 240 : 28)) break; if (value) this.chunks.delete(old); }
+      this.chunks.delete(key); this.chunks.set(key, r); for (const [old, value] of this.chunks) { if (this.chunks.size <= (this.keen ? 240 : Math.round(28 * this.lens.zoom))) break; if (value) this.chunks.delete(old); }
       let any = false; for (const b of this.blocks.values()) if (!b.loaded && this.chunk(b).key === key) { this.fill(b); any = true; }
       if (any) for (const a of [this.books.size, this.books.place, this.books.tint, this.books.look, this.books.slot]) a.needsUpdate = true;
     }, (e) => { this.chunks.delete(key); this.failed = performance.now() + 8000; console.warn("The rows of a bay could not be read.", e); this.trouble?.(e); }).finally(() => { this.asking--; });
@@ -361,7 +366,7 @@ export class Below {
     const o = this.origin, e = new Vector3(eye.x - o.x, eye.y + o.floor * LEVEL, eye.z - o.z), near = [...this.blocks.values()].filter((b) => b.loaded && b.floor === o.floor).map((b) => ({ b, d: Math.hypot(place.getX(b.at * EACH + 20) - e.x, place.getZ(b.at * EACH + 20) - e.z) })).sort((x, y) => x.d - y.d);
     // The sharp ones first: those within reach, nearest to where the visitor looks.
     const want: [number, Block, number][] = [], v = new Vector3();
-    for (const { b, d } of near) { if (d > 4) break; for (let n = 0; n < EACH; n++) { if (!b.tall[n]) continue; const at = b.at * EACH + n; v.set(place.getX(at), place.getY(at), place.getZ(at)).sub(e); const l = v.length(), f = v.dot(look) / l; if (l < 3.2 && f > 0.4) want.push([l * (1.6 - f), b, n]); } }
+    for (const { b, d } of near) { if (d > 4 * this.lens.zoom) break; for (let n = 0; n < EACH; n++) { if (!b.tall[n]) continue; const at = b.at * EACH + n; v.set(place.getX(at), place.getY(at), place.getZ(at)).sub(e); const l = v.length(), f = v.dot(look) / l; if (l < 3.2 * this.lens.zoom && f > this.lens.cone) want.push([l * (1.6 - f), b, n]); } }
     want.sort((x, y) => x[0] - y[0]); want.length = Math.min(want.length, SHARP - 16);
     const keep = new Set(want.map(([, b, n]) => `${b.key} ${n}`));
     for (const [, b, n] of want) {

@@ -17,7 +17,7 @@ const PARKING = { top: 17, each: 3.12 };
 export const LIGHTS = { walk: [3.34, 2.3], pier: [6.2, 14.58, 2.06], globe: [0.86, 12.92, 1.42], tower: 2.5, stair: [0.98, 2.15] } as const;
 
 const COMMON = /* glsl */ `
-uniform vec3 uEye; uniform float uTime, uFloor, uFloors, uBright, uClear; uniform vec2 uOrigin; uniform vec4 uWing[6]; uniform float uPhase[6]; uniform highp sampler2D uPlan; uniform vec4 uCar; uniform vec4 uNearV[6]; uniform vec4 uRail[6]; uniform vec2 uNearY;
+uniform vec3 uEye; uniform float uLens, uTime, uFloor, uFloors, uBright, uClear; uniform vec2 uOrigin; uniform vec4 uWing[6]; uniform float uPhase[6]; uniform highp sampler2D uPlan; uniform vec4 uCar; uniform vec4 uNearV[6]; uniform vec4 uRail[6]; uniform vec2 uNearY;
 const float LEVEL = ${f(LEVEL)}, BAY = ${f(BAY)}, START = ${f(START)}, GAP = ${f(BAY * LAMP)}, FRONT = ${f(FRONT)}, LEDGE = ${f(LEDGE)}, WALLS = ${f(WALLS)}, RIM = ${f(RIM)}, BASE = ${f(BASE)}, PITCH = ${f(PITCH)}, WIDE = ${f(WIDE)};
 const vec3 WARM = vec3(1.,.735,.46); uniform vec3 uDay;
 #define COOL uDay

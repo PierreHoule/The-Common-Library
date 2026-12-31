@@ -10,7 +10,7 @@ import { floor, others, step } from "./walk.ts";
 export const visitor = { x: 0, y: 0, z: 6.2, yaw: 0, pitch: 0.09, eye: 0, vx: 0, vz: 0, goal: null as Vector3 | null, /** Set while being taken somewhere. */ air: null as Vector3 | null, /** In the car of the lift, where one can look round but not walk. */ riding: false,
   /** How far they bend down, whether they do so by themselves before a low shelf, whether they were told to, and what is under the pointer, which stays where it is. */ bend: 0, stoops: true, crouched: false, hold: [0, 0] as [number, number],
   /** Sitting: how far the eyes then are from where they would be if they stood. They stand before the seat. */ rest: null as Vector3 | null, sunk: new Vector3(),
-  /** Sitting in the drone, which goes where the keys say: see `steer`. */ flying: false,
+  /** Sitting in the drone, which goes where the keys say: see `steer`. */ flying: false, /** How many times larger things look than to the bare eye. */ zoom: 1,
   /** The way they are following. */ rail: null as Rail | null };
 /** A way that carries the visitor. `sense` is the direction in which "ahead" takes them along it. Without `auto` they go only while a key is held. */
 interface Rail { way: Way; s: number; v: number; sense: 1 | -1; auto: boolean; flight: Flight | null; /** How far they still are from the way itself. */ off: Point; /** Seconds since they last looked round by themselves. */ looked: number; held: boolean; blocked: number; /** From how far along the way one goes faster and faster, up to the pace of the lift: an aisle is ten kilometres long. */ quick: number; done: (arrived: boolean) => void }
@@ -23,6 +23,9 @@ const TAU = Math.PI * 2;
 
 /** Turn the head. Whoever does so on a stair goes on looking where they like. */
 export function look(yaw: number, pitch: number) { visitor.yaw += yaw; visitor.pitch = Math.max(-1.45, Math.min(1.45, visitor.pitch + pitch)); if (visitor.rail) visitor.rail.looked = 0; }
+
+/** Close up, the head turns more slowly, so that what one sees goes by at the same pace. */
+export const steady = () => 1 / Math.max(1, visitor.zoom);
 
 // ---- Being carried along a way ----
 
@@ -97,7 +100,7 @@ function stoop(dt: number, moving: boolean) {
   if (motion.still) { visitor.bend = want; sinking = 0; } else { sinking += (38 * (want - visitor.bend) - 12.4 * sinking) * dt; visitor.bend += sinking * dt; if (Math.abs(want - visitor.bend) < 1e-4 && Math.abs(sinking) < 1e-3) { visitor.bend = want; sinking = 0; } }
   const down = visitor.bend - was; if (!shelf || Math.abs(down) < 1e-7) return;
   // The place on the shelves that the pointer is on, seen from the old height and then from the new one.
-  const [mx, my] = visitor.hold, c = Math.cos(visitor.pitch), s = Math.sin(visitor.pitch), y = my * TALL, ahead = c - y * s, rise = s + y * c, rx = Math.cos(visitor.yaw), rz = Math.sin(visitor.yaw), fx = Math.sin(visitor.yaw), fz = -Math.cos(visitor.yaw), on = (fx * ahead + rx * mx * TALL) * shelf.nx + (fz * ahead + rz * mx * TALL) * shelf.nz;
+  const [mx, my] = visitor.hold.map((v) => v / visitor.zoom), c = Math.cos(visitor.pitch), s = Math.sin(visitor.pitch), y = my * TALL, ahead = c - y * s, rise = s + y * c, rx = Math.cos(visitor.yaw), rz = Math.sin(visitor.yaw), fx = Math.sin(visitor.yaw), fz = -Math.cos(visitor.yaw), on = (fx * ahead + rx * mx * TALL) * shelf.nx + (fz * ahead + rz * mx * TALL) * shelf.nz;
   const k = on > 0.2 && ahead > 0.1 ? shelf.near / on : 0, F = k ? k * ahead : shelf.far, H = k ? k * rise : shelf.far * Math.tan(visitor.pitch);
   visitor.pitch = Math.max(-1.45, Math.min(1.45, Math.atan2(H + down, F) - (k ? Math.atan(y) : 0)));
 }
@@ -108,14 +111,14 @@ export function steer() {
   return { side: on("KeyD", "KeyA"), ahead: on("KeyW", "KeyS"), up: on("ArrowUp", "ArrowDown"), look: visitor.yaw, fast: keys.has("ShiftLeft") || keys.has("ShiftRight") };
 }
 export function advance(dt: number, pace: number) {
-  if (visitor.flying) { for (const k of keys) if (TURNS[k]) look(TURNS[k][0] * dt * 1.5, TURNS[k][1] * dt); return; }
+  const by = dt * steady(); if (visitor.flying) { for (const k of keys) if (TURNS[k]) look(TURNS[k][0] * by * 1.5, TURNS[k][1] * by); return; }
   if (visitor.rest && (visitor.goal || visitor.rail || visitor.air || [...keys].some((k) => KEYS[k]))) visitor.rest = null;
   settle(dt);
   if (visitor.air && !visitor.riding) return;
   let side = 0, ahead = 0;
   for (const k of keys) {
     if (KEYS[k]) { side += KEYS[k][0]; ahead += KEYS[k][1]; }
-    if (TURNS[k]) { look(TURNS[k][0] * dt * 1.5, TURNS[k][1] * dt); }
+    if (TURNS[k]) { look(TURNS[k][0] * by * 1.5, TURNS[k][1] * by); }
   }
   if (visitor.air) return stoop(dt, false);
   let dx = Math.cos(visitor.yaw) * side + Math.sin(visitor.yaw) * ahead, dz = Math.sin(visitor.yaw) * side - Math.cos(visitor.yaw) * ahead;

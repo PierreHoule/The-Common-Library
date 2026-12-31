@@ -16,8 +16,8 @@ export const U: Record<string, IUniform> = {
   // What lies round the Rotunda: see outside.ts.
   uSky: { value: null }, uAir: { value: [new Vector4(), new Vector4(), new Vector4()] }, uDark: { value: 0 }, uClouded: { value: 0 }, uOverhead: { value: new Vector3() }, uSkirt: { value: new Vector3() }, uThick: { value: 0.0016 }, uCloseSun: { value: null }, uWideSun: { value: null }, uCloseMatrix: { value: new Matrix4() }, uWideMatrix: { value: new Matrix4() },
   uR2: { value: null }, uG2: { value: null }, uB2: { value: null }, uBaked: { value: 0 }, uStained: { value: null }, uLights: { value: [] }, uLightWay: { value: [] }, uLightCount: { value: 0 }, uPlan: { value: null },
-  /** The drone: where it is and which way it looks, plus ten so that nothing means that there is none. Then how fast its propellers turn, and how brightly its lamp burns. */
-  uDrone: { value: new Vector4() }, uDroneRun: { value: new Vector4() },
+  /** The drone: where it is and which way it looks, plus ten so that nothing means that there is none. Then how fast its propellers turn, how brightly its lamp burns, and whether it is left out of the picture. */
+  uDrone: { value: new Vector4() }, uDroneRun: { value: new Vector4() }, /** What a distance counts for when plants choose how finely they are drawn: less than one when things are seen through a long lens. */ uLens: { value: 1 },
   /** By how much the fixed patterns of dots are shifted. It stays at nothing, except in the film: see film.ts. */ uShuffle: { value: 0 },
   uWayCount: { value: 0 }, uWay: { value: Array.from({ length: WAY }, () => new Vector4()) },
 };

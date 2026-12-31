@@ -63,7 +63,7 @@ export const GROUND_VERTEX = /* glsl */ `out vec3 vP; out vec3 vN; void main(){ 
 export const groundFragment = (taps: number, light: string) => /* glsl */ `precision highp float; precision highp int;
 #define SUN_TAPS ${taps}
 in vec3 vP; in vec3 vN; out vec4 o; const vec2 vU = vec2(0.); const vec4 vD = vec4(1.,.5,0.,0.); ${NOISE} ${AIR} ${SUNLIGHT} ${light} ${SURFACE} ${READ_PLAN} ${SOILS} ${MEADOW}
-void main(){ V = normalize(uEye-vP); vec3 geo = normalize(vN), n = geo, albedo; vec2 p = vP.xz; vec4 k = plan(p); float far = distance(uEye,vP), r = length(p), rough, wild_ = wild(p,k);
+void main(){ V = normalize(uEye-vP); vec3 geo = normalize(vN), n = geo, albedo; vec2 p = vP.xz; vec4 k = plan(p); float far = distance(uEye,vP)*uLens, r = length(p), rough, wild_ = wild(p,k);
   // Turf at two sizes, so that its repeat does not show, and stripes from the mower on the lawns.
   vec4 a = texture(uTurf, p*.62), b = texture(uTurf, mat2(.8,.6,-.6,.8)*p*.23+.3), c = texture(uTurf, p*.037+.1); float near = smoothstep(26.,5.,far), tone = mix(b.z*.55+c.z*.5, a.z, .3+.5*near);
   float stripe = smoothstep(-.35,.35,sin(p.y*1.55+.6*sin(p.x*.05)))*2.-1.; albedo = GREEN(tone+stripe*.035*(1.-wild_)*smoothstep(1.,4.,r-28.), wild_, p); vec2 slope = (a.xy*2.-1.)*near*.8+(b.xy*2.-1.)*.4; rough = .9;
@@ -86,7 +86,7 @@ export const waterFragment = (taps: number, light: string) => /* glsl */ `precis
 #define SUN_TAPS ${taps}
 in vec3 vP; in float vDeep; out vec4 o; uniform sampler2D uMirror; uniform mat4 uMirrorMatrix; uniform float uMirrorOn; ${NOISE} ${AIR} ${SUNLIGHT} ${light}
 vec2 ripple(vec2 p, float t){ float e = .05; vec2 s = vec2(0.); float a = 1.; mat2 m = mat2(.8,.6,-.6,.8); for(int i=0;i<4;i++){ vec2 q = p+vec2(t*.23,t*.11)*(1.+float(i)*.4); float h = noise(q,vec2(4096.)); s += a*(vec2(noise(q+vec2(e,0.),vec2(4096.)),noise(q+vec2(0.,e),vec2(4096.)))-h)/e; p = m*p*2.1; a *= .55; } return s; }
-void main(){ if(vDeep < -.02) discard; V = normalize(uEye-vP); float far = distance(uEye,vP), calm = .35+.65*smoothstep(.35,.7,noise(vP.xz*.045+uTime*.012,vec2(4096.))); vec2 s = ripple(vP.xz*.75,uTime)*.022*calm*mix(1.,.45,smoothstep(20.,90.,far))*smoothstep(0.,.5,vDeep); vec3 n = normalize(vec3(-s.x,1.,-s.y)); float nv = max(dot(n,V),.02), F = .02+.98*pow(1.-nv,5.);
+void main(){ if(vDeep < -.02) discard; V = normalize(uEye-vP); float far = distance(uEye,vP)*uLens, calm = .35+.65*smoothstep(.35,.7,noise(vP.xz*.045+uTime*.012,vec2(4096.))); vec2 s = ripple(vP.xz*.75,uTime)*.022*calm*mix(1.,.45,smoothstep(20.,90.,far))*smoothstep(0.,.5,vDeep); vec3 n = normalize(vec3(-s.x,1.,-s.y)); float nv = max(dot(n,V),.02), F = .02+.98*pow(1.-nv,5.);
   vec3 R = reflect(-V,n), back = textureLod(uSky, vec3(R.x,abs(R.y)+.01,R.z), 1.5).rgb; if(uMirrorOn > .5){ vec4 q = uMirrorMatrix*vec4(vP,1.); vec2 u = q.xy/q.w+s*vec2(.9,2.2)*min(1.,6./far+.25); back = mix(back, textureLod(uMirror, clamp(u,.002,.998), 0.).rgb, .97); }
   gDiffuse = gSpec = vec3(0.); gA = .012; gF0 = vec3(.02); if(uSunColour.r > 0.) lit(n, uSun, uSunColour*sunlight(vP, vec3(0.,1.,0.))); lamps(vP,n);
   vec4 r,g,b; probes(vP+vec3(0.,.4,0.), r,g,b); vec3 sky_ = vec3(r.x+2.*r.z,g.x+2.*g.z,b.x+2.*b.z); float d = max(vDeep,0.); vec3 body = mix(vec3(.05,.047,.022), vec3(.008,.019,.013), 1.-exp(-d*1.6))*(sky_+uSunColour*max(uSun.y,0.)*.55);

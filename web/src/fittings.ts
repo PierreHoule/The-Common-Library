@@ -188,7 +188,7 @@ export class Cart {
     iPlace.needsUpdate = true;
     this.stops.forEach((o, k) => { const p = new Vector3((k ? 1 : -1) * 0.27, 0, 0).applyMatrix4(m); Object.assign(o, { x: p.x, y: 0, z: p.z, r: this.here ? 0.28 : 0 }); });
   }
-  letter(eye: Vector3, look: Vector3, ms?: number) { return this.here && this.books.length ? this.titles!.update(eye, look, ms) : 0; }
+  letter(eye: Vector3, look: Vector3, ms?: number, zoom = 1) { return this.here && this.books.length ? this.titles!.update(eye, look, ms, zoom) : 0; }
   pick(from: Vector3, dir: Vector3, far: number) { return this.here ? pick(this.books, from, dir, far) : null; }
   touch(from: Vector3, dir: Vector3) { return this.here ? hitBox(at(this.x, -this.low, this.z, this.turn), [-CART.w / 2, 0, -CART.d / 2], [CART.w / 2, CART.h, CART.d / 2], from, dir) : Infinity; }
 }

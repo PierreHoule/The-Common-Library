@@ -18,7 +18,8 @@
   <p><button type="button" id="read">Read it at the lectern</button> <button type="button" id="carry">Take it with you</button> <button type="button" id="place">Its place in the stacks</button> <button type="button" id="back">Leave it</button></p>
 </section>
 <section id="held" hidden aria-label="The book you carry"><p><span class="quiet">You are carrying</span> <span id="held-title" dir="auto"></span></p><button type="button" id="return">Send it back</button></section>
-<div id="onward"><span id="passing" aria-hidden="true"></span><button type="button" id="onto" hidden></button><button type="button" id="home" hidden></button></div>
+<p id="zoom" role="status" hidden></p>
+<div id="onward"><button type="button" id="lamps" title="Key F" hidden></button><button type="button" id="craft" title="Key V" hidden></button><span id="passing" aria-hidden="true"></span><button type="button" id="onto" hidden></button><button type="button" id="home" hidden></button></div>
 <nav>
   <button type="button" id="enquire" aria-expanded="false" aria-controls="talk">Librarian</button>
   <button type="button" id="catalogue" aria-expanded="false" aria-controls="cards">Card catalogue</button>
@@ -85,7 +86,7 @@
     <label class="wide">Model, if there are several <input type="text" id="m-model" autocomplete="off" spellcheck="false"></label>
     <button type="button" id="m-try">Try it</button>
     <span id="m-said" role="status"></span></fieldset>
-  <p>Walk with W, A, S, D, or with the up and down arrows. Turn with the left and right arrows, Page Up and Page Down, or by dragging. Hold Shift to hurry. Click the floor to go there, or a book to see its card. </p>
+  <p>Walk with W, A, S, D, or with the up and down arrows. Turn with the left and right arrows, Page Up and Page Down, or by dragging. Hold Shift to hurry. Click the floor to go there, or a book to see its card. The wheel brings things nearer or shows more of them, in steps; so do + and −, and 0 goes back to the plain view.</p>
   <p>The iron stair leads to the gallery. Walk up to its foot and keep walking: you are carried round it, and can look about as you go. Let go to stop. Or click it to be taken all the way; any walking key stops you. The stairs of the Closed Stacks work the same way.</p>
   <p>Look down at a low shelf from close by and you bend down to read it. X bends down and up again by hand. H, or the button at the right, walks you back to the start.</p>
   <p>You can carry one book, from the shelves or from the stacks: click it, then "Take it with you". Click the lectern to read it there.</p>

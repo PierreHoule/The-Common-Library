@@ -265,11 +265,11 @@ export class Titles {
     return t;
   }
   /** Give the nearest spines in view a sharp title, for about `ms` milliseconds a frame, so that walking stays smooth. */
-  update(eye: Vector3, look: Vector3, ms = 2.5) {
+  update(eye: Vector3, look: Vector3, ms = 2.5, zoom = 1, cone = 0.35) {
     const start = performance.now(), want: [number, number][] = [], v = new Vector3();
     this.books.forEach((b, k) => {
       const d = v.copy(b.centre).sub(eye).length();
-      if (d < 4.4 && (d < 0.7 || v.dot(look) / d > 0.35)) want.push([d, k]);
+      if (d < 4.4 * zoom && (d < 0.7 || v.dot(look) / d > cone)) want.push([d, k]);
     });
     want.sort((a, b) => a[0] - b[0]);
     want.length = Math.min(want.length, this.count);

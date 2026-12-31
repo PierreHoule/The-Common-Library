@@ -1,12 +1,12 @@
 // What is planted where: the borders against the house, the beds of the terrace, the wild flowers in the long grass, the reeds
 // and the lilies, and the palms of the sun room. And the grass itself, which grows round whoever stands in it.
 
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, GLSL3, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, RedFormat, ShaderMaterial, type Mesh, type Scene } from "three";
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, GLSL3, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, RedFormat, ShaderMaterial, Vector2, type Mesh, type Scene } from "three";
 import { dice } from "./build.ts";
-import { LEAF_LIGHT, PLANT_HEAD, PLANT_VERTEX, span, Stand } from "./flora.ts";
+import { gaze, LEAF_LIGHT, PLANT_HEAD, PLANT_VERTEX, span, Stand } from "./flora.ts";
 import { herb, HERBS, type Herbs } from "./herbs.ts";
 import { MEADOW, READ_PLAN } from "./land.ts";
-import { BEDS, BENCHES, border, DECK, land, offPath, OUT, PALM, PALMS, swing, TEMPLE, TREES, WATER } from "./ring.ts";
+import { BEDS, BENCHES, border, DECK, land, LOW, offPath, OUT, PALM, PALMS, swing, TEMPLE, TREES, WATER } from "./ring.ts";
 import { CROWN, OUTSIDE, put, scene, U } from "./stage.ts";
 
 const PI = Math.PI, D = PI / 180, TAU = PI * 2;
@@ -98,14 +98,14 @@ function tuft(blades: number, pieces: number, wide: number, spread: number) {
   return { p, w, index };
 }
 const GRASS_VERTEX = (long: boolean, L: number, reach: number) => /* glsl */ `precision highp float;
-in vec4 blade; in vec4 root; out vec3 vP; out vec3 vN; out float vT; out float vTone; flat out float vWild; uniform sampler2D uHigh; uniform vec3 uEye; uniform float uTime; float hash_(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+in vec4 blade; in vec4 root; out vec3 vP; out vec3 vN; out float vT; out float vTone; flat out float vWild; uniform sampler2D uHigh; uniform vec3 uEye; uniform vec2 uTile; uniform float uTime, uLens; float hash_(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p, vec2 m){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash_(i),hash_(i+vec2(1.,0.)),f.x),mix(hash_(i+vec2(0.,1.)),hash_(i+1.),f.x),f.y); }
 ${READ_PLAN}
-void main(){ vec2 c = root.xy+${L.toFixed(1)}*floor((uEye.xz-root.xy)/${L.toFixed(1)}+.5); vec4 k = plan(c); float r = length(c), d = distance(c,uEye.xz), away = distance(vec3(c.x,uEye.y,c.y),uEye);
+void main(){ vec2 c = root.xy+${L.toFixed(1)}*(uTile+floor((uEye.xz-root.xy)/${L.toFixed(1)}+.5)); vec4 k = plan(c); float r = length(c), d = distance(c,uEye.xz)*uLens;
   float n = noise(c*.055+40.,vec2(0.))*.7+noise(c*.17+9.,vec2(0.))*.3, wild = smoothstep(46.,60.,r+(n-.5)*26.)*smoothstep(1.4,2.6,k.x), here = smoothstep(${(reach * 0.98).toFixed(2)},${(reach * 0.72).toFixed(2)},d)*step(${(OUT + 0.4).toFixed(2)},r)*(1.-smoothstep(.2,.45,k.y));
   float high = textureLod(uHigh, c/${(2 * HIGH.half).toFixed(1)}+.5, 0.).r; here *= smoothstep(${(WATER + 0.12).toFixed(2)},${(WATER + 0.5).toFixed(2)},high);
   ${long ? "float h = (.2+.34*root.z)*(.55+.9*noise(c*.6,vec2(0.)))*smoothstep(.25,.8,wild)*(1.-.75*smoothstep(.25,.6,k.z));" : "float h = (.034+.03*root.z)*(1.-smoothstep(.4,.75,wild)*.2)*smoothstep(.0,.1,k.x+(root.w-.5)*.08)*(1.+1.1*(1.-smoothstep(.02,.2,k.x)))*(1.-.6*smoothstep(.3,.6,k.z));"}
-  h *= here*smoothstep(13.5,10.,uEye.y-high); if(h < .006 || abs(uEye.y-high) > 40.){ gl_Position = vec4(2.,2.,2.,1.); return; }
+  h *= here*smoothstep(13.5,10.,(uEye.y-high)*uLens); if(h < .006 || abs(uEye.y-high)*uLens > 40.){ gl_Position = vec4(2.,2.,2.,1.); return; }
   float a = root.w*6.2832, C = cos(a), S = sin(a); vec3 q = position; q.xz = mat2(C,S,-S,C)*q.xz*${long ? "vec2(1.)" : "vec2(1.)"}; vec2 side = mat2(C,S,-S,C)*vec2(-blade.w,blade.z);
   float gust = sin(uTime*1.3+c.x*.35+c.y*.21)+.6*sin(uTime*2.3+c.x*.8-c.y*.5); q.xz *= ${long ? "mix(.6,1.,h*2.)" : "1."}; q.y *= h; q.xz += vec2(.8,.45)*gust*blade.x*blade.x*h*${long ? ".16" : ".08"};
   vP = vec3(c.x+q.x, high-.008+q.y, c.y+q.z); vT = blade.x; vTone = fract(root.z*7.+blade.y*.3); vWild = wild; vN = normalize(vec3(side.y,2.2,-side.x)); vN = normalize(vN+vec3(blade.z,0.,blade.w)*.4*blade.x); gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -114,17 +114,24 @@ vec3 ramp(vec3 a, vec3 b, vec3 c, float t){ return t < .5 ? mix(a,b,clamp(t*2.,0
 ${MEADOW}
 in vec3 vP; in vec3 vN; in float vT; in float vTone; flat in float vWild;
 void main(){ V = normalize(uEye-vP); float ao = ${long ? "mix(.28,1.,vT)" : "mix(.5,1.,vT)"}; vec4 k = plan(vP.xz); vec3 c = GREEN(${long ? ".22+.5*vTone+.3*vT" : ".34+.34*vTone+.22*vT"}, ${long ? "1." : "vWild"}, vP.xz); ${long ? "c = mix(c, vec3(.3,.26,.13), smoothstep(.75,1.,vT)*step(.55,vTone));" : ""} vec3 l = leafLit(vP, normalize(vN), c, c*.7, ao*mix(.55,1.,k.w), .5); o = vec4(min(far_(l,vP),vec3(14.)),1.); }`;
-/** Blades of grass, a square of them that moves along with the eye. */
+/** Blades of grass, a square of them that moves along with the eye. Through a long lens the squares round it are drawn too, where they are in view: the same blades that would stand there if one walked up. */
 export class Grass {
-  readonly meshes: Mesh[] = [];
+  readonly meshes: Mesh[] = []; private tiles: { mesh: Mesh; x: number; z: number; L: number }[] = [];
   constructor(taps: number, grade = 1) {
     const high = { value: heights() };
     for (const [L, gap, blades, pieces, wide, spread, long] of [[20, 0.088 / Math.sqrt(grade), 8, 1, 0.0032, 0.062, false], [60, 0.36 / Math.sqrt(grade), 10, 3, 0.0052, 0.26, true]] as const) {
       const n = Math.floor(L / gap), t = tuft(blades, pieces, wide, spread), g = new InstancedBufferGeometry(), r = dice(n), root = new Float32Array(n * n * 4); for (let k = 0; k < n * n; k++) root.set([((k % n) + r()) * (L / n), (Math.floor(k / n) + r()) * (L / n), r(), r()], k * 4);
       g.setAttribute("position", new BufferAttribute(new Float32Array(t.p), 3)); g.setAttribute("blade", new BufferAttribute(new Float32Array(t.w), 4)); g.setAttribute("root", new InstancedBufferAttribute(root, 4)); g.setIndex(t.index); g.instanceCount = n * n;
-      this.meshes.push(put(g as BufferGeometry, new ShaderMaterial({ name: long ? "long grass" : "lawn", glslVersion: GLSL3, side: DoubleSide, vertexShader: GRASS_VERTEX(long, L, L / 2), fragmentShader: GRASS(Math.min(taps, 4), long), uniforms: { ...U, uHigh: high } }), scene, OUTSIDE));
+      for (const [x, z] of [0, 1, -1].flatMap((i) => [0, 1, -1].map((j) => [i, j]))) { const mesh = put(g as BufferGeometry, new ShaderMaterial({ name: long ? "long grass" : "lawn", glslVersion: GLSL3, side: DoubleSide, vertexShader: GRASS_VERTEX(long, L, L / 2), fragmentShader: GRASS(Math.min(taps, 4), long), uniforms: { ...U, uHigh: high, uTile: { value: new Vector2(x, z) } } }), scene, OUTSIDE); this.meshes.push(mesh); this.tiles.push({ mesh, x, z, L }); }
     }
   }
   /** Only for those who stand in it. */
-  update(y: number, far = false) { for (const m of this.meshes) m.visible = y < 14 && !far; }
+  update(y: number, far = false) {
+    const lens = U.uLens.value as number, on = y * lens < 14 && !far, { eye, look, half } = gaze;
+    for (const { mesh, x, z, L } of this.tiles) {
+      if (!x && !z) { mesh.visible = on; continue; } if (!on || lens === 1) { mesh.visible = false; continue; }
+      const a = x * L, b = LOW - eye.y, c = z * L, ahead = a * look.x + b * look.y + c * look.z, aside = Math.sqrt(Math.max(0, a * a + b * b + c * c - ahead * ahead)), h = (half || 0.9) + 0.03;
+      mesh.visible = aside * Math.cos(h) - ahead * Math.sin(h) < L * 0.72 && Math.hypot(Math.max(0, Math.abs(a) - L / 2), Math.max(0, Math.abs(c) - L / 2)) * lens < L / 2;
+    }
+  }
 }
