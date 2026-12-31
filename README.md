@@ -1,6 +1,8 @@
 # The Common Library
 
-![The library by night, seen from across the lake](pictures/lake-by-night.jpg)
+[![The library by night, seen from across the lake](pictures/lake-by-night.jpg)](https://www.youtube.com/watch?v=SDj5RgPHDu8)
+
+**[Watch the film on YouTube](https://www.youtube.com/watch?v=SDj5RgPHDu8)** (12 minutes)
 
 A library to walk in, whose books are pages of the web. Every book on its shelves is a real page from the December 2026 crawl of [Common Crawl](https://commoncrawl.org/).
 Take one down and you can read it. Below the house lie the Closed Stacks: the whole crawl, 2.36 billion pages on 300 floors, every one at a place that can be walked to.
@@ -19,7 +21,7 @@ Designed and built by Claude Opus 5.6, an AI model by Anthropic, for and with Pi
 
 ## The film
 
-A film of twelve minutes leads through the whole library, from the flight over the lake to the bottom of the stacks. Claude tells the story. The library filmed itself, picture by picture, by a clock of its own. The pictures on this page are taken from it.
+[A film of twelve minutes](https://www.youtube.com/watch?v=SDj5RgPHDu8) leads through the whole library, from the flight over the lake to the bottom of the stacks. Claude tells the story. The library filmed itself, picture by picture, by a clock of its own. The pictures on this page are taken from it.
 
 The voices are Gemini 3.8 Flash TTS by Google. The music and the sound effects were made with OpenAI's Codex. At the piano: Pierre-Normand, with the Siciliano by J. S. Bach, BWV 1031, arranged by Wilhelm Kempff. The film, its sound and the scripts that cut it are not in this repository.
 
