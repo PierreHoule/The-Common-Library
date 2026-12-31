@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Common Library</title>
+<link rel="stylesheet" href="/src/room.css">
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="The Rotunda. Walk with W, A, S and D, or the up and down arrows. Turn with the left and right arrows, or drag. Enter uses what is in front of you. Press L for the librarian, C for the card catalogue, O for acquisitions and B for cataloguing, both in the Sorting Hall, U for upkeep or K for the Closed Stacks; none needs any walking."></canvas>
+<p id="message" role="status">Lighting the lamps…</p>
+<p id="said" role="status"></p>
+<p id="caption" aria-live="polite"></p>
+<section id="card" hidden aria-label="Book">
+  <h2></h2>
+  <dl></dl>
+  <p><button type="button" id="read">Read it at the lectern</button> <button type="button" id="carry">Take it with you</button> <button type="button" id="place">Its place in the stacks</button> <button type="button" id="back">Leave it</button></p>
+</section>
+<section id="held" hidden aria-label="The book you carry"><p><span class="quiet">You are carrying</span> <span id="held-title" dir="auto"></span></p><button type="button" id="return">Send it back</button></section>
+<div id="onward"><span id="passing" aria-hidden="true"></span><button type="button" id="onto" hidden></button><button type="button" id="home" hidden></button></div>
+<nav>
+  <button type="button" id="enquire" aria-expanded="false" aria-controls="talk">Librarian</button>
+  <button type="button" id="catalogue" aria-expanded="false" aria-controls="cards">Card catalogue</button>
+  <button type="button" id="orders" aria-expanded="false" aria-controls="office">Acquisitions</button>
+  <button type="button" id="cataloguing" aria-expanded="false" aria-controls="workshop">Cataloguing</button>
+  <button type="button" id="deep" aria-expanded="false" aria-controls="stacks">Closed Stacks</button>
+  <button type="button" id="keeping" aria-expanded="false" aria-controls="upkeep">Upkeep</button>
+  <a href="/plain" target="_blank" rel="noopener">Plain catalogue</a>
+  <button type="button" id="open" aria-expanded="false" aria-controls="settings">Settings</button>
+</nav>
+<section id="cards" hidden aria-label="Card catalogue">
+  <p class="tabs"><button type="button" id="c-look" aria-pressed="true">Card catalogue</button> <button type="button" id="c-read" aria-pressed="false">Your reading</button> <button type="button" id="c-close">Close</button></p>
+  <form id="asking" role="search">
+    <p class="row"><input id="c-query" type="search" autocomplete="off" spellcheck="false" maxlength="2000" aria-label="A subject, a question, a title or a web address" placeholder="A subject, a question or a web address"> <button>Look up</button></p>
+    <p class="row where"><label><input type="radio" name="where" value="" checked> All books</label> <label><input type="radio" name="where" value="S"> Selected Collection</label> <label><input type="radio" name="where" value="C"> Cabinet</label></p>
+  </form>
+  <div id="c-found"><p id="c-said" role="status"></p><ol id="c-list"></ol></div>
+  <div id="c-log" hidden></div>
+</section>
+<section id="talk" hidden aria-label="The reference librarian">
+  <p class="tabs"><strong>Reference librarian</strong> <button type="button" id="t-close">Close</button></p>
+  <div id="t-log" role="log" tabindex="0" aria-label="What was said"></div>
+  <form id="t-form">
+    <p class="row"><input id="t-words" type="text" autocomplete="off" maxlength="500" aria-label="Say something to the librarian" placeholder="Ask, in English or in French"> <button>Say</button></p>
+    <p class="row"><button type="button" id="t-any">Surprise me</button> <button type="button" id="t-help">What can you do?</button></p>
+  </form>
+</section>
+<section id="compare" hidden aria-label="Two texts compared"></section>
+<section id="flat" hidden tabindex="0" aria-label="The volume as a plain page"></section>
+<aside id="side" hidden><p class="tabs"><strong id="side-title"></strong> <button type="button" id="side-close">Close</button></p><div id="side-body"></div></aside>
+<section id="slip" hidden role="status" aria-label="A slip from the stacks"></section>
+<section id="reader" hidden aria-label="Reading">
+  <button type="button" id="r-back">Previous volume</button>
+  <span class="group"><button type="button" id="r-prev" aria-label="Turn back">‹</button> <form id="r-goto"><label>Page <input id="r-page" inputmode="numeric" autocomplete="off" size="7"></label> <span id="r-count"></span></form> <button type="button" id="r-next" aria-label="Turn over">›</button></span>
+  <span class="group"><button type="button" id="r-small" aria-label="Smaller">A−</button> <button type="button" id="r-large" aria-label="Larger">A+</button></span>
+  <button type="button" id="r-find" aria-expanded="false">Find</button>
+  <button type="button" id="r-mark" aria-pressed="false">Bookmark</button>
+  <button type="button" id="r-notes" aria-expanded="false">Notes</button>
+  <button type="button" id="r-about" aria-expanded="false">About</button>
+  <button type="button" id="r-form">Show the pages</button>
+  <button type="button" id="r-flat" aria-pressed="false">Flat view</button>
+  <button type="button" id="r-take">Take it with you</button>
+  <button type="button" id="r-close">Put back</button>
+</section>
+<form id="settings" hidden>
+  <fieldset><legend>Hour</legend>
+    <label><input type="radio" name="hour" value="morning"> Morning</label>
+    <label><input type="radio" name="hour" value="overcast"> Overcast</label>
+    <label><input type="radio" name="hour" value="dusk"> Dusk</label>
+    <label><input type="radio" name="hour" value="night"> Night</label></fieldset>
+  <fieldset><legend>Picture quality</legend>
+    <label><input type="radio" name="quality" value="low"> Low</label>
+    <label><input type="radio" name="quality" value="medium"> Medium</label>
+    <label><input type="radio" name="quality" value="high"> High</label></fieldset>
+  <fieldset><legend>Looking round</legend>
+    <label><input type="radio" name="look" value="drag"> Drag</label>
+    <label><input type="radio" name="look" value="capture"> Capture the mouse</label></fieldset>
+  <label>Walking speed <input type="range" name="speed" min="0.8" max="4" step="0.1"></label>
+  <label><input type="checkbox" name="bend"> Bend down by itself to read low shelves</label>
+  <label><input type="checkbox" name="still"> Reduce motion</label>
+  <fieldset id="mind"><legend>The librarian's language model</legend>
+    <label><input type="checkbox" id="m-on"> Use a language model</label>
+    <label class="wide">Address <input type="text" id="m-address" autocomplete="off" spellcheck="false"></label>
+    <label class="wide">Model, if there are several <input type="text" id="m-model" autocomplete="off" spellcheck="false"></label>
+    <button type="button" id="m-try">Try it</button>
+    <span id="m-said" role="status"></span></fieldset>
+  <p>Walk with W, A, S, D, or with the up and down arrows. Turn with the left and right arrows, Page Up and Page Down, or by dragging. Hold Shift to hurry. Click the floor to go there, or a book to see its card. </p>
+  <p>The iron stair leads to the gallery. Walk up to its foot and keep walking: you are carried round it, and can look about as you go. Let go to stop. Or click it to be taken all the way; any walking key stops you. The stairs of the Closed Stacks work the same way.</p>
+  <p>Look down at a low shelf from close by and you bend down to read it. X bends down and up again by hand. H, or the button at the right, walks you back to the start.</p>
+  <p>You can carry one book, from the shelves or from the stacks: click it, then "Take it with you". Click the lectern to read it there.</p>
+  <p>Click the librarian or the bell, or press L, to ask for something. Click a card cabinet, or press C, to look it up yourself. Click the lectern for your bookmarks and what you read lately. While reading, turn pages with the arrows or by clicking them, scroll to look closer, and press Esc to put the book back.</p>
+  <p>Behind the arch opposite the Selected Collection is the Sorting Hall. Aquinas orders new sites at the counter there, and Catalina puts the catalogue right. O and B open their panels from anywhere, and U shows the disk and the back-ups.</p>
+  <p>On the way there, a doorway on the right leads to the lift that goes down to the Closed Stacks, where every page of the crawl has its place. Down there, K finds the place of any address, chooses a floor, and brings you back up.</p>
+  <p id="stock"></p>
+</form>
+</body>
+</html>

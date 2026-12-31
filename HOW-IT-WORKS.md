@@ -1,0 +1,112 @@
+# How the library works
+
+For whoever wants to change it, or use a part of it elsewhere. How to use it as a visitor is in `README.md`.
+
+## Two halves
+
+| | Where | Made with |
+|---|---|---|
+| **The service** finds pages in Common Crawl, keeps the catalogue, and answers the room | `commonlibrary` | Python 3.11, FastAPI, SQLite, ONNX Runtime |
+| **The room** draws the house and everything in it | `web/src` | TypeScript, Three.js, Vite |
+
+They talk over HTTP on this computer only (`/api/…`, port 8765). The service also has a plain page at `/plain` that does without the room (`commonlibrary/web`).
+
+`start.cmd` makes the Python environment, builds the room into `web/dist`, and starts the service. By hand:
+
+    py -3.11 -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements.txt
+    npm --prefix web ci
+    npm --prefix web run build
+    .venv\Scripts\python -m commonlibrary.service
+
+**Other systems.** It was only ever run on Windows. `onnxruntime-directml` in `requirements.txt` exists for Windows only; elsewhere put `onnxruntime` in its place. Nothing else is known to stand in the way, but nobody has tried.
+
+**The graphics card.** It was made on an RTX 2060 Super with 8 GB, where most views take 7 to 17 ms at 2560 by 1440. The room uses a little over 1 GB of graphics memory. For slower cards there is "picture quality" under Settings.
+
+## From the crawl to a book
+
+1. **Find the address.** `index.py` has three ways: the crawl's sorted address lists (CDX files), its columnar index (Parquet), and Common Crawl's lookup server.
+2. **Fetch the record.** `record.py` asks for just those bytes of the archive file that hold the page, and checks them.
+3. **Read it.** `extract.py` turns HTML into plain blocks of text and links. `pdf.py` reads PDF files in a process of its own, with a time limit.
+4. **Put it in the catalogue.** `catalogue.py` keeps the text in SQLite, with an index of its words. `embed.py` gives each volume a vector for its meaning, and `classify.py` guesses its topic and its kind of text.
+5. **Shelve it.** `books.ts` turns the catalogue into rows of books, the same way every time. The thickness of a spine follows the length of the text.
+
+Searching (`search.py`) merges words and meaning. The models understand several languages, so a French question can find an English page.
+
+**Orders** (`orders.py`, `jobs.py`, `works.py`) are planned and estimated first, and fetch nothing until they are signed. A book and the note that it is done are written in one transaction, so an order can be broken off at any moment and taken up again.
+Everything slow happens one thing at a time, in the one thread of `works.py`.
+
+## Rules worth keeping
+
+- **Be polite to Common Crawl.** `net.py` keeps every request under 3 a second, slows down when refused, and stops when refused again. At about 11 a second the server blocked us. Please leave that as it is.
+- **Pages are strangers.** Their text only ever reaches the screen as plain text (`textContent`), never as markup. The room may load nothing from outside, which the security policy in `service.py` enforces. Links in a page go through the library.
+- **Page text never decides anything.** With a language model turned on, one call plans and another speaks. The planner never sees page text, and the service checks whatever it proposes. The speaker sees page text, and can do nothing (`librarian.py`, `mind.py`).
+- **Two steps** for whatever downloads, deletes or changes many volumes: first what it would do, then a signature (`workrooms.py`). Changes by hand can be undone (`curation.py`).
+- **A storage limit** of 12 GB for the whole project folder, with a warning at 10 (`LIMIT` and `WARN` in `storage.py`).
+
+## The Closed Stacks
+
+The building is the crawl's own columnar index: its 300 files are the floors, the row groups in them the aisles, the rows the books. So a place is three numbers, and nothing has to be stored for it but the limits of each aisle (`stacks.py`).
+When somebody comes near a bay, the service reads just the piece of the remote file that names its books (`parquet.py`).
+
+All the arithmetic of the building is in `deep.ts`. `below.ts` draws only what is near the visitor, and makes it anew from its place each time. The painted sky with the largest sites is in `sky.py` and `sky.ts`.
+
+## The house
+
+Everything is made by code: the walls, the furniture, the plants, the androids, the textures and the paintings. There are no model or picture files to edit. `web/public/light` holds what was calculated in advance: the light, and the bronzes of the villa.
+
+Most files begin with a few lines that say what they are for. Each part of the house follows the same pattern:
+
+| Part | Its measures | What stands in it | Its surfaces, and what is painted |
+|---|---|---|---|
+| Rotunda | `plan.ts` | `room.ts` | `shaders.ts`, `signs.ts` |
+| Ring, sun room, terrace | `ring.ts` | `shell.ts` (outside), `wings.ts` (inside) | `outshade.ts`, `stained.ts` |
+| Lobby | `ring.ts` | `lobby.ts`, `vault.ts`, `model.ts` | `carpet.ts` |
+| Winter garden | `cabinetplan.ts` | `cabinet.ts`, `greenery.ts`, `ivy.ts`, `pondlife.ts`, `tank.ts` | `wintershade.ts`, `glasswork.ts` |
+| Villa of the Papyri | `villaplan.ts` | `villa.ts`, `villalife.ts`, `sculpt.ts` | `villashade.ts`, `villapaint.ts` |
+| Sorting Hall | `sortingplan.ts` | `sorting.ts`, `den.ts`, `fittings.ts` | `sortshade.ts`, `sortpaint.ts` |
+| Lift's machine room | `liftplan.ts` | `machine.ts`, `engine.ts` | `engineshade.ts`, `enginepaint.ts` |
+| Closed Stacks | `deep.ts` | `deepbuild.ts`, `below.ts` | `deepshade.ts` |
+| Garden and lake | `ring.ts` | `land.ts`, `garden.ts`, `flora.ts`, `herbs.ts`, `grounds.ts` | `outshade.ts` |
+
+`main.ts` joins it all. `stage.ts` holds what every part shares, and `build.ts` the small tools that shapes are made with. The files with measures are plain arithmetic without drawing, so they are tested without a browser.
+
+**Moving about.** `walk.ts` says where one can stand in the Rotunda and `ring.ts` where in the ring and the garden. `visitor.ts` moves the visitor, `route.ts` and `trek.ts` find ways, `ways.ts` holds the stairs, `lift.ts` the lift.
+
+**Light.** Lamps and hours of the day are in `light.ts`. The sun and the lamps are added while drawing. The light that bounces from wall to wall is calculated in advance (`web/bake`). After moving walls or lamps:
+
+    npm --prefix web run bake
+    npm --prefix web run build
+
+**Androids.** `automaton.ts` is the body they share and `mover.ts` how they get about. `librarian.ts` is Liberace at the desk, `staff.ts` Aquinas and Catalina. What they say is in `speech.ts` and `lines.ts`, in English and French. What the librarian understands is in `librarian.py`.
+
+**What a film needs.** `film.ts`, `filmplan.ts`, `sheet.ts` and `eruption.ts` let the room be filmed picture by picture, by a clock of its own. The library does not use them otherwise. The scripts that steered the camera and cut the film are not part of this repository.
+
+## Where to change what
+
+| To change | Look in |
+|---|---|
+| which pages the first collection has | `seeds.yaml` |
+| the crawl that is used | "Crawls" at the registrar's counter; the first one is `CRAWL` in `commonlibrary/__init__.py` |
+| the size limit | `commonlibrary/storage.py` |
+| which sites count as adult | `commonlibrary/restricted.py` |
+| the hours, the lamps, the sun | `web/src/light.ts`, then bake |
+| the plants and flower beds | `web/src/garden.ts`, `species.ts` |
+| the words of the androids | `web/src/speech.ts`, `lines.ts` |
+
+## Trying things out
+
+The page has an object `room` for trials. In the browser's console, for example: `room.view("lobby")`, `room.place([x, y, z], yaw)`, `room.film`. `scripts/look.py` photographs the named places and measures speed, and `scripts/drive.py` clicks, types and photographs.
+
+To keep a trial away from your own books, give it another folder and port in PowerShell. The folder must exist:
+
+    $env:COMMON_LIBRARY_DATA = "C:\some\empty\folder"
+    .venv\Scripts\python -m commonlibrary.service --port 8790
+
+Tests that need no graphics take about two minutes:
+
+    npm --prefix web test
+    npm --prefix web run check
+    .venv\Scripts\python -m pytest -q --ignore-glob="*_room.py" --ignore=tests/test_browser.py --ignore=tests/test_reading.py
+
+The others open the room in Edge or Chrome and take about 20 minutes. `tests/fakecrawl.py` is a small made-up crawl, so that orders can be tried without the network.

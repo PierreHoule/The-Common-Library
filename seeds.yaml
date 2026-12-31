@@ -1,0 +1,28 @@
+# The starting selection. Each site gives at most `cap` pages, chosen at random (but repeatably)
+# among those matching its rule. Edit freely, then run:  python -m commonlibrary.acquire plan
+#
+# include / exclude  patterns matched against the lower-case path
+# queries            allow addresses with a "?" (normally duplicates and searches)
+# min_bytes          smallest compressed record to accept; favours full texts
+# pdfs               complete PDFs to add on top of the cap
+
+seed: 2026
+
+cabinet:
+  books: 3000
+  per_block: 4        # widely spaced rows taken from each index block, to limit downloads
+
+shelves:              # these sites go on a shelf of their own, whatever the classifier says; my corrections still win
+  Philosophy: [plato.stanford.edu, iep.utm.edu, ndpr.nd.edu]
+
+sites:
+  - {site: plato.stanford.edu,   cap: 600, one_per_entry: true}   # current version, else newest archived edition
+  - {site: iep.utm.edu,          cap: 150, include: '^/[^/]+$', exclude: '^/(home|category|desired|[a-z]|eds|submit.*)$', min_bytes: 12000}
+  - {site: ndpr.nd.edu,          cap: 100, include: '^/reviews/.'}
+  - {site: quantamagazine.org,   cap: 230, include: '^/[^/]+-20\d{6}$'}
+  - {site: sciencepresse.qc.ca,  cap: 230, include: '^/(actualites?(-scientifiques)?|opinions|blogue|vote-pour-science)/.*/\d{4}/|^/(actualites?(-scientifiques)?|opinions)/\d{4}/'}
+  - {site: erudit.org,           cap: 200, include: '^/(fr|en)/revues/.*/\d+ar$', min_bytes: 20000, pdfs: 20}
+  - {site: classiques.uqam.ca,   cap: 150, include: '\.html?$', exclude: 'photo|planche|index\.html$'}
+  - {site: sceptiques.qc.ca,     cap: 120, include: 'view\.php\?id=', queries: true, pdfs: 2}
+  - {site: fr.wikipedia.org,     cap: 120, include: '^/wiki/[^:]+$'}
+  - {site: en.wikipedia.org,     cap: 80,  include: '^/wiki/[^:]+$'}
