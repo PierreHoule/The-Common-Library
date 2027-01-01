@@ -26,6 +26,10 @@ import { sort } from "./sorting.ts";
 import { painted } from "./sortpaint.ts";
 import { Engine } from "./engine.ts";
 import { drawn } from "./enginepaint.ts";
+import { instruments } from "./instruments.ts";
+import { kept } from "./keeppaint.ts";
+import { storied } from "./friezepaint.ts";
+import { charted } from "./skypaint.ts";
 import { assemble } from "./machine.ts";
 import { dwell } from "./villa.ts";
 import { VILLA } from "./villaplan.ts";
@@ -66,6 +70,12 @@ export class Outside {
   readonly done = { value: 1 };
   /** The painted signs and pictures of the Sorting Hall. */
   private art: { uArt: { value: Texture } };
+  /** The pictures in the turret beside the lobby. */
+  private readonly storied = { uArt: { value: storied() as Texture } };
+  /** The painted skies in the sun room, and what is engraved on the instruments before them. */
+  private charted: { uArt: { value: Texture } };
+  /** What is written on the things in the lobby's niches. */
+  private kept: { uArt: { value: Texture } };
   /** Those of the lift's machine room, and what moves there. */
   private plates: { uArt: { value: Texture } }; readonly engine: Engine;
 
@@ -73,7 +83,7 @@ export class Outside {
   constructor(gl: WebGLRenderer, taps: number, blank: ShaderMaterial, inner: Scene, reach = 1) {
     this.gl = gl; this.taps = taps; this.blank = blank;
     U.uPlan.value = this.plan.texture; U.uStained.value = glazing();
-    const { facade, crown } = buildShell(); this.kit(buildGrounds(), "garden", stage.OUTSIDE); this.kit(facade, "garden", stage.OUTSIDE, undefined, true); this.kit(crown, "crown", stage.CROWN, inner); for (const [kind, part] of Object.entries(modelLand())) this.little(kind, part.geometry()); { const { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = parted(); this.art = { uArt: { value: painted(sort(sorting, den)) } }; furnish(hall); plant(winter, bay); const { pictures, statues } = dwell(villa, north, panels); this.villa = new Villa(gl, taps, pictures, statues, panels, { near: this.near, blank }); this.kit(villa, "villa", stage.WITHIN); this.kit(wings, "within", stage.WITHIN); this.kit(hall, "hall", stage.WITHIN); this.kit(winter, "winter", stage.WITHIN); this.kit(sorting, "sorting", stage.WITHIN); this.kit(den, "den", stage.WITHIN); }
+    const { facade, crown } = buildShell(); this.charted = { uArt: { value: charted(instruments(crown)) } }; this.kit(buildGrounds(), "garden", stage.OUTSIDE); this.kit(facade, "garden", stage.OUTSIDE, undefined, true); this.kit(crown, "crown", stage.CROWN, inner); for (const [kind, part] of Object.entries(modelLand())) this.little(kind, part.geometry()); { const { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = parted(); this.art = { uArt: { value: painted(sort(sorting, den)) } }; this.kept = { uArt: { value: kept(furnish(hall)) } }; plant(winter, bay); const { pictures, statues } = dwell(villa, north, panels); this.villa = new Villa(gl, taps, pictures, statues, panels, { near: this.near, blank }); this.kit(villa, "villa", stage.WITHIN); this.kit(wings, "within", stage.WITHIN); this.kit(hall, "hall", stage.WITHIN); this.kit(winter, "winter", stage.WITHIN); this.kit(sorting, "sorting", stage.WITHIN); this.kit(den, "den", stage.WITHIN); }
     { const { still, moving, labels } = assemble(); this.plates = { uArt: { value: drawn(labels) } }; this.kit(still, "works", stage.WITHIN); this.engine = new Engine(moving, (kind, own) => Object.assign(this.skin(kind, "works", kind === "inked" ? this.plates : own), kind === "sheet" ? { side: DoubleSide } : {}), scene); this.owned.works.push(...this.engine.meshes); }
     const all = lights().filter((l) => !l.clear), o = new Vector3(), at = new Vector3(); if (all.length > LIGHTS_MAX) throw new Error("Too many windows.");
     U.uLightCount.value = all.length; U.uLights.value = Array.from({ length: LIGHTS_MAX }, (_, k) => { const l = all[k]; if (!l) return new Vector4(); at.set(l.h.x ?? 0, l.h.sill, -0.34).applyMatrix4(l.m); return new Vector4(at.x, at.y, at.z, l.design); });
@@ -107,7 +117,7 @@ export class Outside {
     for (const [kind, part] of Object.entries(kit)) {
       if (!part.p.length || kind === "veil") continue;
       if (UNSEEN.includes(kind)) { const g = part.geometry(); put(g, this.blank, this.near); continue; }
-      const g = part.geometry(); if ((layer === stage.OUTSIDE && walls) || layer === stage.CROWN) this.little(kind, g); const m = surface(kind, (USE[kind] ?? (() => [tex.stone]))(), { ...(place === "villa" && this.villa.rooms), ...(kind === "written" ? { uWords: { value: words() } } : kind === "carpet" ? { uWoven: { value: woven() } } : kind === "outlook" ? this.outlook : kind === "northlook" ? this.northlook : kind === "southlook" ? this.southlook : kind === "inked" || kind === "woven" ? (place === "works" ? this.plates : this.art) : place === "winter" ? winterNeeds(kind) : {}) }, kind === "flame" ? flameVertex(VILLA.stand + FLAME.from) : ROOM_VERTEX, openFragment(kind, place, this.taps)), mesh = put(g, m, scene, layer); if (place in this.owned) this.owned[place as "villa"].push(mesh);
+      const g = part.geometry(); if ((layer === stage.OUTSIDE && walls) || layer === stage.CROWN) this.little(kind, g); const m = surface(kind, (USE[kind] ?? (() => [tex.stone]))(), { ...(place === "villa" && this.villa.rooms), ...(kind === "written" ? { uWords: { value: words() } } : kind === "carpet" ? { uWoven: { value: woven() } } : kind === "outlook" ? this.outlook : kind === "northlook" ? this.northlook : kind === "southlook" ? this.southlook : kind === "inked" || kind === "woven" ? (place === "works" ? this.plates : place === "hall" ? this.kept : place === "within" ? this.storied : place === "crown" ? this.charted : this.art) : place === "winter" ? winterNeeds(kind) : {}) }, kind === "flame" ? flameVertex(VILLA.stand + FLAME.from) : ROOM_VERTEX, openFragment(kind, place, this.taps)), mesh = put(g, m, scene, layer); if (place in this.owned) this.owned[place as "villa"].push(mesh);
       if (kind in OUTLOOKS) this.panes.push(mesh); if (kind in SHEER) { Object.assign(m, { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }); mesh.renderOrder = SHEER[kind] + (kind === "clear" && place === "villa" ? 1 : 0); } if (kind === "still") this.villa.water(mesh);
       if (["stained", "outlook", "northlook", "southlook", "lattice", "leads", "sheet", "jade"].includes(kind)) m.side = DoubleSide; if (walls) mesh.layers.enable(stage.WITHIN);
       if (!NO_SHADE.includes(kind) && (place !== "works" || kind === "ivory" || kind === "vault")) for (const s of also ? [this.near, this.wide, also] : [this.near, this.wide]) put(g, this.blank, s);

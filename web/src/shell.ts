@@ -50,6 +50,11 @@ export function bars(P: Part, m: Matrix4, h: Hole, z: number, thin: boolean, col
   const x = h.x ?? 0, R = h.w / 2, f = (): Finish => ({ seed: r(), extra: [colour, 0], bevel: 0.004 }), d = thin ? 0.02 : 0.028, at = thin ? [-0.35, 0.35] : [-0.383, 0.383]; for (const u of at) { const top = h.spring + Math.sqrt(R * R - u * u); P.box(x + u, (h.sill + top) / 2, z, d, top - h.sill, d * 1.5, m, f()); } for (const y of thin ? [1.6, 2.6, 3.7] : [2.3, 3.5]) P.box(x, y, z, h.w, d, d * 1.5, m, f());
   P.tube([[x - R, h.sill, z], [x - R, h.spring, z], ...Array.from({ length: 17 }, (_, k): V3 => { const a = PI - ((k + 1) / 18) * PI; return [x + Math.cos(a) * R, h.spring + Math.sin(a) * R, z]; }), [x + R, h.spring, z], [x + R, h.sill, z]], 0.022, 6, m, f()); P.box(x, h.sill + 0.015, z, h.w, 0.03, 0.05, m, f());
 }
+/** What holds a picture in glass: a stone rim, and three thin bars of iron that leave the faces free. */
+export function saddle(stone: Part, iron: Part, m: Matrix4, h: Hole, z: number, r: () => number) {
+  const R = h.w / 2 - 0.02; stone.tube([[-R, h.sill, z], [-R, h.spring, z], ...Array.from({ length: 23 }, (_, k): V3 => { const a = PI - ((k + 1) / 24) * PI; return [Math.cos(a) * R, h.spring + Math.sin(a) * R, z]; }), [R, h.spring, z], [R, h.sill, z]], 0.045, 7, m, cut({ seed: r() }));
+  for (const y of [1.575, 2.28, 3.5]) iron.box(0, y, z, 2 * R, 0.014, 0.022, m, { seed: r(), extra: [1, 0], bevel: 0.003 });
+}
 export function tracery(P: Part, m: Matrix4, h: Hole, z: number, r: () => number) {
   const x = h.x ?? 0, n = h.w > 1.6 ? 3 : 2, step = h.w / n, low = h.sill, high = h.spring - 0.12, top = h.spring + h.w / 2, f = () => cut({ seed: r(), bevel: 0.014 }), bar = 0.075, deep = 0.15;
   for (let k = 1; k < n; k++) P.box(x - h.w / 2 + k * step, (low + high) / 2, z, bar, high - low, deep, m, f());
@@ -118,10 +123,35 @@ export function column(P: Part, m: Matrix4, r: number, h: number, seed: number, 
   const n = flutes * 4, rows = 7, first = P.p.length / 3, a = new Vector3();
   for (let j = 0; j <= rows; j++) { const t = j / rows, y = base + (h - base - cap) * t, R = r * (1 - 0.15 * t ** 1.7); for (let k = 0; k <= n; k++) { const g = (k / n) * TAU, q = (k % 4) / 4, dip = Math.sin(q * PI), d = R * (1 - 0.055 * dip), lean = Math.cos(q * PI) * 0.75 * (k % 4 === 0 ? 0 : 1), nx = Math.cos(g - lean), nz = Math.sin(g - lean); a.set(Math.cos(g) * d, y, Math.sin(g) * d).applyMatrix4(m); const N = new Vector3(nx, 0.02, nz).transformDirection(m); P.vertex([a.x, a.y, a.z], [N.x, N.y, N.z], [y, g * r], { ...f, ao: 1 - 0.3 * dip }); } }
   for (let j = 0; j < rows; j++) for (let k = 0; k < n; k++) { const o = first + j * (n + 1) + k; P.i.push(o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2); }
-  // An Ionic capital: a cushion between two pairs of scrolls.
-  const y = h - cap, R = r * 0.85; P.lathe([[R, y - 0.03], [R * 1.08, y], [R * 1.05, y + r * 0.1], [R * 1.22, y + r * 0.34], [R * 1.2, y + r * 0.44]], 28, m, f);
-  for (const s of [-1, 1]) { const v = m.clone().multiply(move(s * R * 1.18, y + r * 0.3, 0)).multiply(rotX(PI / 2)); P.lathe([[0.001, -R * 1.18], [r * 0.34, -R * 1.18], [r * 0.38, -R * 1.1], [r * 0.24, 0], [r * 0.38, R * 1.1], [r * 0.34, R * 1.18], [0.001, R * 1.18]], 18, v, f); }
-  P.box(0, y + r * 0.62, 0, R * 2.75, r * 0.2, R * 2.6, m, { ...f, bevel: 0.02 }); P.box(0, h - r * 0.13, 0, R * 2.95, r * 0.26, R * 2.8, m, { ...f, bevel: 0.03 });
+  ionic(P, m, r, r * 0.85, h, f, flutes >= 20);
+}
+/**
+ * An Ionic capital. A ring, a moulding carved with eggs, and before and behind it a band that rolls up into a spiral at either end; rolls drawn in
+ * at the waist join the spirals at the sides, and a thin slab lies on top. `R`: the radius of the shaft under it. The spirals look along z.
+ */
+function ionic(P: Part, m: Matrix4, r: number, R: number, h: number, f: Finish, fine: boolean) {
+  const at = 0.97 * r, big = 0.47 * r, mid = h - 0.17 * r - big, face_ = 0.97 * r, sunk = face_ - 0.05 * r, turns = fine ? 2.75 : 1.9, steps = Math.round(turns * (fine ? 18 : 8)), eye = 0.085 * r, far = (t: number) => big * (eye / big) ** (t / turns), side = fine ? 24 : 12, y = h - r;
+  P.lathe([[R, y - 0.1 * r], [R, y - 0.05 * r], [R * 1.07, y - 0.03 * r], [R * 1.09, y + 0.005 * r], [R * 1.07, y + 0.04 * r], [R * 1.01, y + 0.06 * r], [R * 1.01, y + 0.12 * r], [R * 1.1, y + 0.2 * r], [R * 1.22, y + 0.33 * r], [R * 1.27, y + 0.45 * r], [R * 1.2, y + 0.52 * r]], side, m, f);
+  // Eggs, each in its shell, and a dart between every two. Those behind the spirals are left out.
+  if (fine) for (let k = 0; k < 24; k++) { const a = ((k + 0.5) / 24) * TAU; if (Math.abs(Math.cos(a)) > 0.62) continue; const q = m.clone().multiply(move(Math.cos(a) * R * 1.13, y + 0.31 * r, Math.sin(a) * R * 1.13)).multiply(rotY(-a + PI / 2)).multiply(rotX(0.5)); P.lathe([[0, -0.13 * r], [0.045 * r, -0.1 * r], [0.078 * r, -0.02 * r], [0.082 * r, 0.05 * r], [0.06 * r, 0.11 * r], [0, 0.125 * r]], 9, q, f); const b = a + TAU / 48, e = m.clone().multiply(move(Math.cos(b) * R * 1.15, y + 0.3 * r, Math.sin(b) * R * 1.15)).multiply(rotY(-b + PI / 2)).multiply(rotX(0.5)); if (Math.abs(Math.cos(b)) < 0.6) P.box(0, 0, 0, 0.026 * r, 0.25 * r, 0.06 * r, e, { ...f, bevel: 0.01 * r }); }
+  P.box(0, h - 0.315 * r, 0, 2 * at, 0.29 * r, 2 * sunk, m, { ...f, bevel: 0.001 });
+  for (const s of [-1, 1]) {
+    // The roll, with its ends, and a belt of three cords round its waist.
+    const roll: V2[] = [[0, -sunk], [big * 0.97, -sunk], [big * 0.97, -sunk], [big, -sunk + 0.03 * r], [big * 0.97, -sunk + 0.09 * r]], waist = (t: number) => big * (0.6 + 0.37 * t ** 2); for (const t of [0.7, 0.45, 0.24]) roll.push([waist(t), -t * sunk]); for (const d of [0.09, 0, -0.09].slice(0, fine ? 3 : 0)) roll.push([big * 0.61, (-d - 0.045) * r], [big * 0.68, -d * r], [big * 0.61, (-d + 0.045) * r]); const back = roll.map(([a, z]): V2 => [a, -z]).reverse(); P.lathe([...roll, ...(fine ? back.slice(9) : back)], side, m.clone().multiply(move(s * at, mid, 0)).multiply(rotX(PI / 2)), f);
+    // The band: from the middle along the top, and then round and round to the eye.
+    for (const z of [-1, 1]) {
+      const edge: [number, number, number, number, number][] = [[0, 0, 0, 1, 0]]; edge.length = 0; for (let k = 0; k <= steps; k++) { const t = (k / steps) * turns, a = PI / 2 - t * TAU; edge.push([at + Math.cos(a) * far(t), mid + Math.sin(a) * far(t), Math.cos(a), Math.sin(a), far(t)]); } edge.unshift([0, mid + big, 0, 1, big]); band(P, m, edge, s, z, sunk, 0.05 * r, big, f);
+      const low: typeof edge = []; for (let k = 0; k <= 6; k++) { const u = k / 6; low.push([at * u, mid + far(1) - 0.05 * r * (1 - u * u), 0, 1, far(1)]); } band(P, m, low, s, z, sunk, 0.05 * r, big, f);
+      P.lathe([[eye * 1.1, 0], [eye * 1.05, 0.045 * r], [eye * 0.6, 0.075 * r], [0, 0.085 * r]], fine ? 12 : 7, m.clone().multiply(move(s * at, mid, z * sunk)).multiply(rotX((z * PI) / 2)), f);
+    }
+  }
+  P.box(0, h - 0.13 * r, 0, 2.3 * r, 0.09 * r, 2.3 * r, m, { ...f, bevel: 0.025 * r }); P.box(0, h - 0.045 * r, 0, 2.48 * r, 0.09 * r, 2.48 * r, m, { ...f, bevel: 0.012 * r });
+}
+/** A raised edge on the face of a capital. Each of its places has x, y, the way outwards, and how far it is from the eye: it grows thinner towards it. */
+function band(P: Part, m: Matrix4, line: [number, number, number, number, number][], s: number, z: number, from: number, high: number, big: number, f: Finish) {
+  const first = P.p.length / 3, a = new Vector3(), n = new Vector3(), cut_: [number, number, number, number][] = [[0, 0, 0.9, 0.3], [0.1, 1, 0.55, 0.83], [0.42, 1, -0.35, 0.93], [1, 0, -0.75, 0.66]];
+  line.forEach(([x, y, c, d, far], k) => { const w = 0.3 * far * (0.55 + 0.45 * (far / big)), up = high * (0.45 + 0.55 * (far / big)); for (const [t, q, nr, nz] of cut_) { a.set(s * (x - c * w * t), y - d * w * t, z * (from + up * q)).applyMatrix4(m); n.set(s * c * nr, d * nr, z * nz).normalize().transformDirection(m); P.vertex([a.x, a.y, a.z], [n.x, n.y, n.z], [k * 0.05, t * w], f); } });
+  for (let k = 0; k + 1 < line.length; k++) for (let j = 0; j < 3; j++) { const o = first + k * 4 + j; if (s * z > 0) P.i.push(o, o + 1, o + 4, o + 1, o + 5, o + 4); else P.i.push(o, o + 4, o + 1, o + 1, o + 4, o + 5); }
 }
 /** Turned balusters between two places, with a rail above. */
 const TURNED: V2[] = [[0.07, 0], [0.075, 0.05], [0.05, 0.08], [0.062, 0.12], [0.092, 0.24], [0.085, 0.32], [0.048, 0.47], [0.04, 0.53], [0.06, 0.56], [0.045, 0.59], [0.072, 0.63], [0.072, 0.67]];
@@ -138,10 +168,12 @@ export const DESIGN = { east: 0, south: 3, west: 6, north: 9 } as Record<string,
 /** Every window of the ring: the frame of the wall it is in, its size, its design and where the glass stands. */
 /** The windows of the winter garden, from the north to the south: a heron, irises, water lilies, a kingfisher, and irises and lilies again. */
 const EAST = [2, 0, 1, 12, 0, 1];
+/** The workers in the lobby (trades.ts), from its end at the Sorting Hall to that at the villa. */
+export const WEST = [18, 17, 16, 15, 14, 13];
 export function lights() {
   const out: { m: Matrix4; h: Hole; design: number; wing: number; kind: "wall" | "bay" | "door"; /** Whether one sees through it. */ clear?: boolean }[] = [];
   WINGS.forEach((w, wing) => {
-    LIGHTS.forEach((l, k) => out.push({ m: outward(w.angle + l, OUT * Math.cos(5 * D)), h: WINDOW, design: w.name === "east" ? EAST[k] : DESIGN[w.name] + (Math.abs(k - 2.5) > 1 && Math.abs(k - 2.5) < 2 ? 1 : 0), wing, kind: "wall", clear: w.name === "north" || w.name === "south" }));
+    LIGHTS.forEach((l, k) => out.push({ m: outward(w.angle + l, OUT * Math.cos(5 * D)), h: WINDOW, design: w.name === "east" ? EAST[k] : w.name === "west" ? WEST[k] : DESIGN[w.name] + (Math.abs(k - 2.5) > 1 && Math.abs(k - 2.5) < 2 ? 1 : 0), wing, kind: "wall", clear: w.name === "north" || w.name === "south" }));
     if (w.name !== "west") for (const t of [-1, 0, 1]) out.push({ m: outward(w.angle, BAYS.at).multiply(rotY(t * 48 * D)).multiply(move(0, 0, BAYS.r * Math.cos(20 * D))), h: { w: BAYS.w - 0.3, sill: BAYS.sill, spring: BAYS.spring }, design: DESIGN[w.name] + 2, wing, kind: "bay", clear: true });
     else for (const s of [-1, 1]) out.push({ m: outward(w.angle, OUT * Math.cos(9 * D)), h: { w: 1.25, sill: 1.1, spring: 3.1, x: s * 2.75 }, design: DESIGN.west + 2, wing, kind: "door" });
   });
@@ -155,7 +187,7 @@ function ringWall(P: Kit, r: () => number) {
   for (const l of all) {
     const w = l.kind === "wall" ? 2 * OUT * Math.sin(5 * D) : l.kind === "bay" ? 2 * BAYS.r * Math.sin(20 * D) : 0;
     if (w) face(A, l.m, w, FOOT, CEILING + 0.05, [l.h], { seed: r() });
-    reveal(S, l.m, l.h, 0, DEEP, cut({ seed: r() })); dressing(S, l.m, l.h, r, l.kind === "wall" ? 0.21 : 0.14, l.kind !== "bay"); if (l.clear) { const name = WINGS[l.wing].name; if (name === "east") bars(P.iron, l.m, l.h, DEEP + 0.03, true, 1, r); pane(name === "north" ? P.northlook : name === "south" ? P.southlook : P.outlook, l.m, l.h, DEEP, 1); } else { tracery(S, l.m, l.h, DEEP + 0.08, r); pane(P.stained, l.m, l.h, DEEP, l.design); }
+    reveal(S, l.m, l.h, 0, DEEP, cut({ seed: r() })); dressing(S, l.m, l.h, r, l.kind === "wall" ? 0.21 : 0.14, l.kind !== "bay"); if (l.clear) { const name = WINGS[l.wing].name; if (name === "east") bars(P.iron, l.m, l.h, DEEP + 0.03, true, 1, r); pane(name === "north" ? P.northlook : name === "south" ? P.southlook : P.outlook, l.m, l.h, DEEP, 1); } else { if (l.design >= WEST[5]) saddle(S, P.iron, l.m, l.h, DEEP + 0.04, r); else tracery(S, l.m, l.h, DEEP + 0.08, r); pane(P.stained, l.m, l.h, DEEP, l.design); }
   }
   for (const w of WINGS) {
     // The front of the lobby, and next to the bays and the turrets a piece of plain wall.
@@ -224,7 +256,7 @@ function portico(P: Kit, r: () => number) {
   const n = 4; for (let k = 0; k < n; k++) b(x0 - ((k + 1) * steps) / n, x0 - (k * steps) / n + 0.04, FOOT, -((k + 1) * 0.6) / (n + 1), -half - 0.25, half + 0.25);
   for (const s of [-1, 1]) { b(x0 - steps, x0 + 0.02, FOOT, 0.16, s * (half + 0.42) - 0.42, s * (half + 0.42) + 0.42); b(x0 - steps - 0.06, x0 + 0.08, 0.16, 0.24, s * (half + 0.42) - 0.48, s * (half + 0.42) + 0.48); urn(S, move(x0 - steps / 2, 0.24, s * (half + 0.42)), 0.95, r()); b(x0 - 0.02, x1 + 0.4, FOOT, -0.02, s * (half + 0.12) - 0.13, s * (half + 0.12) + 0.13); }
   // Six columns, and two half pillars against the wall.
-  for (let k = 0; k < 6; k++) column(S, move(x0 + 0.65, 0, -half + 0.65 + (k * (2 * half - 1.3)) / 5), 0.36, high, r());
+  for (let k = 0; k < 6; k++) column(S, move(x0 + 0.65, 0, -half + 0.65 + (k * (2 * half - 1.3)) / 5).multiply(rotY(PI / 2)), 0.36, high, r());
   for (const s of [-1, 1]) for (const [y0, y1, e] of [[0, 0.5, 0.08], [0.5, high - 0.3, 0], [high - 0.3, high, 0.08]]) b(x1 - 0.25, x1 + 0.35, y0, y1, s * (half - 0.65) - 0.33 - e, s * (half - 0.65) + 0.33 + e);
   // The beam with the name, the ceiling, and the cornice.
   b(x0 + 0.12, x0 + 1.12, high, high + 0.32, -half, half); b(x0 + 0.16, x0 + 1.08, high + 0.32, high + 0.62, -half + 0.03, half - 0.03); for (const s of [-1, 1]) b(x0 + 0.5, x1 + 0.4, high, high + 0.62, s * (half - 0.5) - 0.5, s * (half - 0.5) + 0.5);
@@ -352,7 +384,8 @@ function drum(P: Kit, r: () => number) {
   for (let k = 0; k < 24; k++) {
     const m = outward((k + 0.5) * STEP, DRUM), seed = r(), window_ = k % 2 === 0;
     face(A, m, w, DECK - 0.1, 15, [H, high], { seed }); archivolt(S, H.w, H.sill, H.spring, 0.12, 0.05, m, f()); S.box(0, H.sill - 0.05 + PROUD, 0.05, H.w + 0.36, 0.1, 0.16, m, f()); S.box(0, H.spring + H.w / 2 + 0.07, 0.05, 0.15, 0.26, 0.12, m, f());
-    if (!window_) S.poly([[-0.7, 6.4, -0.02], [0.7, 6.4, -0.02], [0.7, 9.7, -0.02], [-0.7, 9.7, -0.02]], [0, 0, 1], m, cut({ ao: 0.8, seed: r() }));
+    // Every second one is blind: its back is painted, and something stands in it (instruments.ts).
+    if (!window_) reveal(S, m, { ...H, w: H.w - 0.004, sill: H.sill + PROUD / 2 }, 0, -0.07, cut({ ao: 0.8, seed: r() }));
     if (window_) { pane(P.veil, m, H, -0.62, 1); /* Just within the Rotunda's own opening (room.ts), whose stone would otherwise lie in the same plane. */ reveal(S, m, { ...H, w: H.w - 0.004, sill: H.sill + PROUD / 2 }, 0, -0.6, cut({ ao: 0.8, seed: r() })); }
     // The attic: small windows between columns.
     reveal(S, m, high, 0, -0.22, f()); if (window_) { pane(P.lit, m, high, -0.22, 0); S.box(0, (high.sill + high.spring) / 2, -0.17, 0.05, high.spring - high.sill, 0.08, m, f()); } else { S.poly([[-0.6, 11.6, -0.22], [0.6, 11.6, -0.22], [0.6, 13.9, -0.22], [-0.6, 13.9, -0.22]], [0, 0, 1], m, cut({ ao: 0.75, seed: r() })); urn(S, m.clone().multiply(move(0, high.sill, -0.02)), 1.15, r()); }

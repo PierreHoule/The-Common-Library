@@ -2,7 +2,8 @@
 // a blind arcade along the inner wall, carpets, lamps, the model of the library and two old instruments. Pure geometry; the walls
 // are in wings.ts, the vaults in vault.ts, and the volumes on the shelves in catalogue.ts.
 
-import { Matrix4, Shape, ShapeGeometry, Vector3 } from "three";
+import { keep, NICHE } from "./keepsakes.ts";
+import { ExtrudeGeometry, Matrix4, Path, Shape, ShapeGeometry, Vector3 } from "three";
 import { dice, type Finish, type Part } from "./build.ts";
 import { MODEL } from "./model.ts";
 import { STEP } from "./plan.ts";
@@ -26,34 +27,55 @@ function shaft(P: Part, m: Matrix4, R: number, y0: number, y1: number, seed: num
   for (let k = 0; k < n; k++) { const o = first + k * 2; P.i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
 }
 const BASE: V2[] = [[1.36, 0], [1.36, 0.13], [1.34, 0.15], [1.2, 0.165], [1.25, 0.18], [1.29, 0.205], [1.25, 0.235], [1.12, 0.25], [1.1, 0.262], [1.13, 0.275], [1.14, 0.295], [1.08, 0.315], [0.94, 0.325]];
-const CAPITAL: V2[] = [[0.3, -0.42], [0.94, -0.42], [1.04, -0.415], [1.07, -0.395], [1.04, -0.375], [0.95, -0.365], [0.95, -0.33], [1.0, -0.24], [1.13, -0.16], [1.2, -0.15], [1.23, -0.13], [1.18, -0.11], [1.26, -0.1], [1.36, -0.07], [1.38, -0.045], [1.36, -0.015], [1.2, 0], [0, 0.004]];
-/** A leaf cut in stone, as thick as a finger. How far out it is, how high, and how wide, from its foot to its tip. */
-const LEAF: [number, number, number][] = [[0.95, -0.35, 0.1], [0.99, -0.29, 0.15], [1.045, -0.235, 0.19], [1.13, -0.185, 0.215], [1.24, -0.158, 0.2], [1.33, -0.165, 0.17], [1.365, -0.195, 0.13], [1.33, -0.222, 0.085], [1.29, -0.215, 0.03]];
-function curl(P: Part, m: Matrix4, R: number, c: number, big: boolean, seed: number) {
-  const n = 8, k = big ? 1 : 0.78, line = LEAF.map(([a, y, w]): V3 => [(0.95 + (a - 0.95) * (big ? 1 : 0.72)) * R, (-0.35 + (y + 0.35) * k) * c, w * k * R]), first = P.p.length / 3, v = new Vector3(), u = new Vector3(), thick = 0.075 * R;
-  line.forEach(([x, y, w], j) => {
-    const p = line[Math.max(0, j - 1)], q = line[Math.min(line.length - 1, j + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l;
-    for (let i = 0; i < n; i++) { const g = (i / n) * TAU, s = Math.cos(g), h = Math.sin(g), rib = Math.abs(h) > 0.9 ? 0.55 : 1, d = thick * h * rib; v.set(x + ty * d, y - tx * d, w * s).applyMatrix4(m); u.set((ty * h) / thick, (-tx * h) / thick, s / w).normalize().transformDirection(m); P.vertex([v.x, v.y, v.z], [u.x, u.y, u.z], [x * 2 + w * s, y * 2], { seed }, [1, rib < 1 ? 0.3 : 0]); }
-  });
-  for (let j = 0; j + 1 < line.length; j++) for (let i = 0; i < n; i++) { const a = first + j * n + i, d = first + j * n + ((i + 1) % n); P.i.push(a, d, a + n, a + n, d, d + n); }
+const CAPITAL: V2[] = [[0.3, -0.42], [0.94, -0.42], [1.04, -0.415], [1.07, -0.395], [1.04, -0.375], [0.95, -0.365], [0.95, -0.33], [0.955, -0.27], [0.98, -0.2], [1.04, -0.15], [1.13, -0.116], [1.26, -0.1], [1.36, -0.07], [1.38, -0.045], [1.36, -0.015], [1.2, 0], [0, 0.004]];
+/** The middle of a leaf cut in stone, from its foot to its tip: how far out it is for a pier of one, and how high, in metres. It lies against the bell, and its tip leans out under the edge. */
+const SPINE: V2[] = [[0.96, -0.368], [0.968, -0.32], [0.985, -0.268], [1.015, -0.218], [1.065, -0.174], [1.14, -0.142], [1.235, -0.127], [1.325, -0.132], [1.39, -0.158], [1.395, -0.19]];
+/** How wide it is there: a stalk, two pairs of lobes with deep cuts between them, and a tip of three points. */
+const LOBES: V2[] = [[0, 0.07], [0.1, 0.06], [0.17, 0.12], [0.3, 0.33], [0.37, 0.35], [0.42, 0.19], [0.46, 0.13], [0.53, 0.27], [0.6, 0.32], [0.65, 0.17], [0.7, 0.11], [0.78, 0.19], [0.84, 0.18], [0.92, 0.09], [1, 0.012]];
+const along = (line: V2[], t: number): V2 => { const u = Math.max(0, Math.min(1, t)) * (line.length - 1), k = Math.min(line.length - 2, Math.floor(u)), v = u - k, p = line[Math.max(0, k - 1)], a = line[k], b = line[k + 1], c = line[Math.min(line.length - 1, k + 2)], h = (i: 0 | 1) => 0.5 * (2 * a[i] + (b[i] - p[i]) * v + (2 * p[i] - 5 * a[i] + 4 * b[i] - c[i]) * v * v + (3 * a[i] - p[i] - 3 * b[i] + c[i]) * v ** 3); return [h(0), h(1)]; };
+const wide = (t: number) => { let k = 1; while (k < LOBES.length - 1 && LOBES[k][0] < t) k++; const [a, p] = LOBES[k - 1], [b, q] = LOBES[k], u = Math.max(0, Math.min(1, (t - a) / (b - a))); return p + (q - p) * u; };
+/** A leaf with its rib, its lobes and the hollows between its veins. `big`: a full one over a shaft; the others stand behind them, narrower and a little taller. */
+function leaf(P: Part, m: Matrix4, R: number, c: number, big: boolean, seed: number, fine: boolean) {
+  const rows = fine ? 26 : 14, cols = fine ? 8 : 4, slim = big ? 1 : 0.72, a = new Vector3(), n = new Vector3(), p0 = new Vector3(), p1 = new Vector3(), thick = big ? 0.075 : 0.045;
+  // `u` runs from the foot to the tip, `v` from one edge to the other. The lobes reach up beyond where they spring from.
+  const at = (u: number, v: number, back: number, out: Vector3) => {
+    const e = Math.abs(v), t = Math.min(1, u + 0.075 * e * Math.sin(Math.min(1, u * 1.15) * PI)), [x, y] = along(SPINE, t), [x1, y1] = along(SPINE, Math.min(1, t + 0.03)), [x0, y0] = along(SPINE, Math.max(0, t - 0.03)), dx = (x1 - x0) * R, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, vein = Math.sin(u * 19 - e * 2.2);
+    const high = back ? -0.15 : 0.55 + 0.45 * Math.exp(-((e / 0.16) ** 2)) + 0.28 * e * e + 0.16 * vein * e * (1 - e) * 4, h = thick * R * high * 1.25 * Math.min(1, 0.35 + u * 3);
+    // It follows the round of the bell.
+    const z = wide(u) * slim * v * R, r = (x - (big ? 0 : 0.03)) * R + (dy / l) * h; return out.set(r * Math.cos(z / R * 0.9), (y * c) - (dx / l) * h * c, r * Math.sin(z / R * 0.9) / 0.9);
+  };
+  const first = P.p.length / 3, w = cols + 1;
+  for (const back of [0, 1]) for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const u = i / rows, v = (j / cols) * 2 - 1, e = Math.abs(v); at(u, v, back, a); const du = at(Math.min(1, u + 0.02), v, back, p0).clone().sub(at(Math.max(0, u - 0.02), v, back, p1)), dv = at(u, Math.min(1, v + 0.12), back, p0).clone().sub(at(u, Math.max(-1, v - 0.12), back, p1)); n.copy(du).cross(dv); if (n.lengthSq() < 1e-18) n.set(1, 0, 0); n.normalize(); if (back) n.negate();
+    const dark = back ? 0.45 : 0.42 * (1 - Math.exp(-((e / 0.2) ** 2))) * (1 - e) + (u < 0.2 ? 0.25 * (1 - u * 5) : 0); a.applyMatrix4(m); n.transformDirection(m); P.vertex([a.x, a.y, a.z], [n.x, n.y, n.z], [u * 0.4, v * 0.1], { seed }, [1, dark]);
+  }
+  const B = (rows + 1) * w; for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const o = first + i * w + j, d = o + w; P.i.push(o, d, o + 1, o + 1, d, d + 1); if (i > rows * 0.4) P.i.push(o + B, o + B + 1, d + B, o + B + 1, d + B + 1, d + B); }
+  // Its edges.
+  for (const s of [-1, 1]) { const g = P.p.length / 3; for (let i = 0; i <= rows; i++) for (const back of [0, 1]) { at(i / rows, s, back, a).applyMatrix4(m); n.set(0, 0.25, s).normalize().transformDirection(m); P.vertex([a.x, a.y, a.z], [n.x, n.y, n.z], [i * 0.02, back * 0.02], { seed }, [1, 0.3]); } for (let i = 0; i < rows; i++) { const o = g + i * 2; if (s > 0) P.i.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); else P.i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
 }
 /** One of the piers, or, let into a wall, half of one. */
 function pier(P: Part, x: number, z: number, R: number, r: () => number) {
   const m = move(x, 0, z).multiply(rotY(r() * 0)), high = L_.spring, seed = r(), f: Finish = { seed, extra: [1, 0] }, k = R / 0.3;
   shaft(P, m, R, 0.32 * Math.min(1, k), high - 0.4 * Math.min(1, k), seed); P.lathe(BASE.map(([a, y]): V2 => [a * R, y * Math.min(1, k)]), 40, m, f); P.lathe(CAPITAL.map(([a, y]): V2 => [a * R, high + y * Math.min(1, k)]), 40, m, f);
   // Leaves that grow up the bell and curl over under its edge: a large one over each shaft, and a small one between.
-  const c = Math.min(1, k); for (let j = 0; j < 16; j++) curl(P, m.clone().multiply(rotY(((j + 0.5) / 16) * TAU + PI / 16)).multiply(move(0, high, 0)), R, c, j % 2 === 1, seed);
+  const c = Math.min(1, k); for (let j = 0; j < 16; j++) leaf(P, m.clone().multiply(rotY(((j + 0.5) / 16) * TAU + PI / 16)).multiply(move(0, high, 0)), R, c, j % 2 === 1, seed, k > 0.9);
 }
 /** The points of a pointed opening, from its left foot over the top to the right one. */
 const lancet = (x: number, w: number, sill: number, spring: number, n = 8): V2[] => { const out: V2[] = [[x - w / 2, sill]]; for (let k = 0; k <= n; k++) { const a = PI - (k / n) * (PI / 3); out.push([x + w / 2 + Math.cos(a) * w, spring + Math.sin(a) * w]); } for (let k = n - 1; k >= 0; k--) { const a = (k / n) * (PI / 3); out.push([x - w / 2 + Math.cos(a) * w, spring + Math.sin(a) * w]); } out.push([x + w / 2, sill]); return out; };
 const shape = (p: V2[]) => { const s = new Shape(); p.forEach(([x, y], k) => (k ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return s; };
+/** Where the niches are in a wall: between two places along it, so many of them. */
+type Span = [from: number, to: number, n: number]; const opens = (spans: Span[]) => spans.flatMap(([a, b, n]) => Array.from({ length: n }, (_, k) => ({ x: a + ((k + 0.5) * (b - a)) / n, w: (b - a) / n - 0.13 })));
+/** The sides of the inner wall that have no door, from left to right for whoever stands in the hall, where x runs to the right. The shafts of the vault divide them. */
+const ARCADES = (() => { const h = INNER * Math.tan(STEP / 2), X = (t: number, c: number) => -Math.tan((t - c) * D) * INNER, side = (s: number) => { const at = X(s * 29, s * 30), far = X(s * 39, s * 45), a: Span = s > 0 ? [-h, at - 0.26, 3] : [at + 0.26, h, 3], b: Span = s > 0 ? [at + 0.26, h, 2] : [-h, at - 0.26, 2]; return { broad: { m: hallAt(s * 30 * D, INNER), x0: -h, x1: h, spans: [a, b] }, last: { m: hallAt(s * 45 * D, INNER), x0: s > 0 ? 0.27 : -h, x1: s > 0 ? h : -0.27, spans: [s > 0 ? [0.34, far - 0.26, 1] : [far + 0.26, -0.34, 1]] as Span[] } }; }; return { left: side(1), right: side(-1) }; })();
+/** The twelve niches, from left to right: the middle of each sill, and how wide it is. */
+export const NICHES = [ARCADES.left.last, ARCADES.left.broad, ARCADES.right.broad, ARCADES.right.last].flatMap(({ m, spans }) => opens(spans).sort((a, b) => a.x - b.x).map(({ x, w }) => ({ m: m.clone().multiply(move(x, NICHE.sill, 0)), w })));
 /** The inner wall where it has no door: a stone bench, and over it small pointed niches between slender shafts. */
-function arcade(P: Part, m: Matrix4, x0: number, x1: number, high: number, spans: [number, number, number][], r: () => number) {
-  const f = f2(r), sill = 0.62, spring = 1.6, deep = 0.17, s = shape([[x0, 0], [x1, 0], [x1, high], [x0, high]]), wide = spans.flatMap(([a, b, n]) => Array.from({ length: n }, (_, k) => ({ x: a + ((k + 0.5) * (b - a)) / n, w: (b - a) / n - 0.13 })));
+function arcade(P: Part, m: Matrix4, x0: number, x1: number, high: number, spans: Span[], r: () => number) {
+  const f = f2(r), { sill, spring, deep } = NICHE, s = shape([[x0, 0], [x1, 0], [x1, high], [x0, high]]), wide = opens(spans);
   for (const n of wide) s.holes.push(shape(lancet(n.x, n.w, sill, spring))); P.add(new ShapeGeometry(s), m, { seed: r(), extra: [0, 0] });
   const out = new Vector3(0, 0, 1).transformDirection(m);
   for (const n of wide) {
-    const p = lancet(n.x, n.w, sill, spring), seed = r(); P.add(new ShapeGeometry(shape(p)), m.clone().multiply(move(0, 0, -deep)), { seed, extra: [0, 0.34] });
+    const p = lancet(n.x, n.w, sill, spring), seed = r(); // Its back is painted: see keepsakes.ts.
     for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); P.poly([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], -deep], [a[0], a[1], -deep]], [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0], m, { seed, extra: [1, 0.2] }); }
     // The moulding over it.
     const line = lancet(n.x, n.w + 0.03, spring, spring).slice(1, -1).map(([x, y]) => new Vector3(x, y, 0.004).applyMatrix4(m)); sweep(P, line, (k) => { const t = new Vector3().subVectors(line[Math.min(line.length - 1, k + 1)], line[Math.max(0, k - 1)]).normalize(); return new Vector3().crossVectors(t, out).normalize(); }, [[-0.055, -0.01], [-0.055, 0.03], [-0.03, 0.05], [0, 0.055], [0.022, 0.04], [0.03, 0.01], [0.03, -0.03]], { seed: r(), extra: [1, 0] }, () => 0, false, out);
@@ -132,18 +154,28 @@ function stalls(P: Kit, r: () => number) {
       // Panels below, with pointed heads; above, a cornice and a row of small pointed leaves.
       const q = m.clone().multiply(rotY((s * PI) / 2)), z = half - 0.015; for (let k = 0; k < 4; k++) { const x = (k - 1.5) * (long / 4), w = long / 4 - 0.1; O.box(x, 0.35, z + 0.004, w, 0.42, 0.022, q, f({ grain: 1, bevel: 0.016 })); O.box(x, 0.35, z + 0.014, w - 0.11, 0.31, 0.022, q, f({ grain: 1, bevel: 0.018 })); if (k % 2) P.brass.lathe([[0.007, 0], [0.007, 0.014], [0.015, 0.022], [0.014, 0.032], [0, 0.036]], 10, q.clone().multiply(move(x - w / 2 - 0.05, 0.38, z + 0.004)).multiply(rotX(PI / 2)), f()); }
       for (const [y, h, d] of [[top + 0.035, 0.08, 0.31], [top + 0.095, 0.045, 0.345], [top + 0.13, 0.03, 0.365]]) O.box(0, y, d / 2, long, h, d, q, f({ grain: 0, bevel: 0.012 }));
-      for (let k = 0; k < 21; k++) crest(O, q.clone().multiply(move((k - 10) * (long / 21), top + 0.145, 0.32)), k % 2 ? 0.085 : 0.115, r());
+      { const n = 16, w = long / n; for (let k = 0; k < n; k++) O.add(CREST, q.clone().multiply(move((k - (n - 1) / 2) * w, top + 0.143, 0.318)).multiply(scaled(w / PITCH, 1, 1)), f({ grain: 1 })); }
       // Slender shafts at the ends and in the middle.
       for (const x of [-long / 2 + 0.03, 0, long / 2 - 0.03]) O.lathe([[0.03, SHELF.base], [0.03, SHELF.base + 0.05], [0.017, SHELF.base + 0.075], [0.015, SHELF.base + 0.1], [0.015, top - 0.12], [0.024, top - 0.1], [0.018, top - 0.08], [0.032, top - 0.03], [0.032, top]], 10, q.clone().multiply(move(x, 0, half - 0.022)), f());
     }
     O.box(0, top + 0.1, 0, half * 2 - 0.02, 0.09, long - 0.02, m, f({ grain: 2 }));
+    gable(P, m.clone().multiply(move(0, 0, -long / 2)).multiply(rotY(PI)), half, top, r);
   }
 }
-/** A pointed leaf cut out of a board, standing on the cornice. */
-function crest(O: Part, m: Matrix4, h: number, seed: number) {
-  const half: [number, number][] = [[0.064, 0], [0.064, 0.014], [0.046, 0.02], [0.034, 0.034], [0.046, 0.05], [0.044, 0.066], [0.026, 0.076], [0.012, 0.094]], k = h / 0.115, line = [...half, [0, 0.118] as [number, number], ...half.map(([x, y]): [number, number] => [-x, y]).reverse()].map(([x, y]) => [x, y * k]), f: Finish = { seed, grain: 1 }, d = 0.014;
-  for (const s of [-1, 1]) for (let j = 0; j + 1 < line.length; j++) O.poly([[0, 0.02 * k, s * d], [line[j][0], line[j][1], s * d], [line[j + 1][0], line[j + 1][1], s * d]], [0, 0, s], m, f);
-  for (let j = 0; j + 1 < line.length; j++) { const [a, b] = [line[j], line[j + 1]], n: [number, number, number] = [b[1] - a[1], a[0] - b[0], 0], l = Math.hypot(n[0], n[1]); O.poly([[a[0], a[1], -d], [b[0], b[1], -d], [b[0], b[1], d], [a[0], a[1], d]], [n[0] / l, n[1] / l, 0], m, f); }
+/** One length of the pierced board that stands on the cornices: an opening with four lobes, and over it a point that ends in three leaves. */
+const PITCH = 0.17, scaled = (x: number, y: number, z: number) => new Matrix4().makeScale(x, y, z);
+const CREST = (() => {
+  const s = new Shape(), w = PITCH / 2; s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, 0.112); s.quadraticCurveTo(0.03, 0.12, 0.016, 0.15); s.lineTo(0.034, 0.157); s.quadraticCurveTo(0.036, 0.176, 0.016, 0.174); s.lineTo(0, 0.205); s.lineTo(-0.016, 0.174); s.quadraticCurveTo(-0.036, 0.176, -0.034, 0.157); s.lineTo(-0.016, 0.15); s.quadraticCurveTo(-0.03, 0.12, -w, 0.112); s.closePath();
+  const h = new Path(), d = 0.0235, e = 0.0245; for (let k = 0; k < 4; k++) { const a = (k * PI) / 2, x = Math.cos(a) * d, y = 0.062 + Math.sin(a) * d; for (let j = 0; j <= 5; j++) { const g = a - 2.1 + (j / 5) * 4.2; if (!k && !j) h.moveTo(x + Math.cos(g) * e, y + Math.sin(g) * e); else h.lineTo(x + Math.cos(g) * e, y + Math.sin(g) * e); } } h.closePath(); s.holes.push(h);
+  for (const q of [-1, 1]) { const t = new Path(), x = q * (w - 0.004); t.moveTo(x, 0.1); t.lineTo(x - q * 0.02, 0.1); t.lineTo(x, 0.072); t.closePath(); s.holes.push(t); }
+  return new ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelSize: 0.0035, bevelThickness: 0.0035, bevelSegments: 1, curveSegments: 3 }).translate(0, 0, -0.007);
+})();
+/** The top of the end of a bookcase towards the hall: its cornice, a row of openings and two pinnacles. A pier hides what is below. */
+function gable(P: Kit, m: Matrix4, half: number, top: number, r: () => number) {
+  const O = P.oak, f = (more: Finish = {}): Finish => ({ seed: r(), ...more });
+  for (const [y, h, d] of [[top + 0.035, 0.08, 0.03], [top + 0.095, 0.045, 0.065], [top + 0.13, 0.03, 0.085]]) O.box(0, y, d / 2 - 0.01, 2 * (half - 0.01 + d * 0.5), h, d + 0.02, m, f({ grain: 0, bevel: 0.012 }));
+  const n = 4, c = (2 * half - 0.05) / n; for (let k = 0; k < n; k++) O.add(CREST, m.clone().multiply(move((k - 1.5) * c, top + 0.143, 0.036)).multiply(scaled(c / PITCH, 1, 1)), f({ grain: 1 }));
+  for (const s of [-1, 1]) { const q = m.clone().multiply(move(s * (half - 0.003), top + 0.14, 0.034)); O.box(0, 0.09, 0, 0.062, 0.19, 0.062, q, f({ grain: 1, bevel: 0.006 })); O.box(0, 0.187, 0, 0.078, 0.02, 0.078, q, f({ grain: 0, bevel: 0.006 })); O.lathe([[0.046, 0.195], [0.008, 0.335], [0.008, 0.335]], 4, q.clone().multiply(rotY(PI / 4)), f()); for (let k = 0; k < 4; k++) for (const [y, d] of [[0.23, 0.033], [0.275, 0.022]]) O.lathe([[0, -0.01], [0.01, 0], [0.006, 0.01], [0, 0.012]], 6, q.clone().multiply(rotY((k * PI) / 2 + PI / 4)).multiply(move(d + 0.005, y, 0)), f()); O.lathe([[0, 0.325], [0.016, 0.332], [0.019, 0.345], [0.01, 0.358], [0.014, 0.366], [0, 0.382]], 9, q, f()); }
 }
 /** What keeps light from going through a full shelf: never drawn. */
 function filled(P: Part) {
@@ -233,6 +265,7 @@ function model(P: Kit, m: Matrix4, half: number, r: () => number) {
   const g = half - 0.1, t = MODEL.glass; for (const s of [-1, 1]) { P.clear.poly([[s * g, y0, -g], [s * g, y0, g], [s * g, t, g], [s * g, t, -g]], [s, 0, 0], m); P.clear.poly([[-g, y0, s * g], [g, y0, s * g], [g, t, s * g], [-g, t, s * g]], [0, 0, s], m); for (const e of [-1, 1]) { P.brass.box(s * g, (y0 + t) / 2, e * g, 0.022, t - y0, 0.022, m, f()); P.brass.box(0, e > 0 ? t : y0 + 0.012, s * g, 2 * g + 0.022, 0.022, 0.022, m, f()); P.brass.box(s * g, e > 0 ? t : y0 + 0.012, 0, 0.022, 0.022, 2 * g + 0.022, m, f()); } } P.clear.poly([[-g, t, -g], [g, t, -g], [g, t, g], [-g, t, g]], [0, 1, 0], m);
 }
 
+/** Everything in the lobby. It gives the words that are engraved on its plates. */
 export function furnish(P: Kit) {
   const r = dice(1602), G = P.grey; sector(P.flags, INNER - 0.06, RI + 0.02, 0, PI * 0.75, PI * 1.25, true, { seed: 0.5 }); vaults(P, r);
   for (const t of L_.spokes) for (const d of L_.rows) pier(G, ...inLobby(t, d), 0.3, r); for (const [x, z] of SHAFTS) pier(G, x, z, 0.2, r);
@@ -241,11 +274,11 @@ export function furnish(P: Kit) {
   // The sides of the inner wall that have no door. Seen from the hall, x runs to the right.
   const wide = 2 * INNER * Math.tan(STEP / 2), h = wide / 2, X = (t: number, c: number) => -Math.tan((t - c) * D) * INNER, high = 5.64;
   for (const s of [-1, 1]) {
-    const m = hallAt(s * 30 * D, INNER), at = X(s * 29, s * 30), a = s > 0 ? [-h, at - 0.26, 3] : [at + 0.26, h, 3], b = s > 0 ? [at + 0.26, h, 2] : [-h, at - 0.26, 2]; arcade(G, m, -h, h, high, [a, b] as [number, number, number][], r);
-    const n = hallAt(s * 45 * D, INNER), far = X(s * 39, s * 45), x0 = s > 0 ? 0.27 : -h, x1 = s > 0 ? h : -0.27; arcade(G, n, x0, x1, high, [s > 0 ? [0.34, far - 0.26, 1] : [far + 0.26, -0.34, 1]], r);
+    const { broad, last } = s > 0 ? ARCADES.left : ARCADES.right; for (const a of [broad, last]) arcade(G, a.m, a.x0, a.x1, high, a.spans, r);
     // The bench goes on a little way beside the door.
     const c = hallAt(s * 15 * D, INNER), e = X(s * 20.7, s * 15); bench(G, c, Math.min(e, -s * h), Math.max(e, -s * h), r);
   }
   carpets(P.carpet); stalls(P, r); filled(P.books); alcoves(P, r); lamps(P, r); model(P, hallAt(0, L_.model.r), L_.model.half, r);
   armillary(P, hallAt(L_.stands[0], L_.model.r), r); orrery(P, hallAt(L_.stands[1], L_.model.r), r);
+  return keep(P, NICHES, (w, high) => shape(lancet(0, w, 0, high)));
 }

@@ -49,6 +49,8 @@ export const riseAt = (along: number) => GALLERY + (DECK - GALLERY) * Math.min(1
 /** Round stairs where two wings meet, from the garden and one of the wings up to the terrace. Angles within one are counted from the direction that leads outwards. */
 export const TURRET = { r: 26.3, inner: 1.78, outer: 2.12, foot: 150 * D, climb: 390 * D, steps: 33, garden: 0, wing: 127 * D, top: PI, walk: 1.05, pole: 0.16 };
 export const TURRETS = [0, 1, 2, 3].map((k) => { const a = PI / 4 + (k * PI) / 2; return { a, x: Math.cos(a) * TURRET.r, z: Math.sin(a) * TURRET.r }; });
+/** The turret between the lobby and the villa: its walls are painted (frieze.ts). */
+export const STORIED = 2;
 /** How far the ring reaches where a turret stands: angles from the middle of the turret, and how far out its wall is there. Floors and ceilings end within that wall. */
 export const REACH = (() => { const q = (TURRET.inner + TURRET.outer) / 2, t = q * Math.tan(PI / 8), side: [number, number] = [Math.atan2(q, TURRET.r - t), Math.hypot(q, TURRET.r - t)], front: [number, number] = [Math.atan2(t, TURRET.r - q), Math.hypot(t, TURRET.r - q)]; return [[-side[0], side[1]], [-front[0], front[1]], [0, TURRET.r - q], front, side] as [number, number][]; })();
 /** The nearest turret, and a place in it: how far from its pole, and the angle there. */
@@ -63,8 +65,8 @@ export const climbed = (g: number) => (DECK * g) / TURRET.climb;
 
 /** Which way a desk of the sun room lies, and how far from the middle. Nobody sits in the way of the stair, the doors or the lift, and there is room to walk where the wings have their middle. */
 export const DESKS = { r: 12.0, w: 1.5, d: 0.72, high: 0.75, angles: Array.from({ length: 32 }, (_, k) => (k + 0.5) * (TAU / 32)).filter((a) => { const q = Math.abs(swing(a * 4) / 4), diagonal = PI / 4 - q; return q > 8 * D && diagonal > 5 * D && Math.abs(swing(a - 105 * D)) > 16 * D; }) };
-/** Palms in pots, and how far from the middle they stand. */
-export const PALM = 9.6, PALMS = Array.from({ length: 12 }, (_, k) => (k * 30 + 22.5) * D).filter((a) => Math.abs(swing(a - 105 * D)) > 12 * D && Math.abs(swing(a - RISE.angle)) > 12 * D);
+/** Palms in pots, before the windows of the drum, and how far from the middle they stand. */
+export const PALM = 9.25, PALMS = Array.from({ length: 12 }, (_, k) => (k * 30 + 7.5) * D).filter((a) => Math.abs(swing(a - 105 * D)) > 12 * D && Math.abs(swing(a - RISE.angle)) > 12 * D);
 
 // ---- The land ----
 
@@ -268,7 +270,7 @@ function wings(x: number, z: number): number | null {
 /** Up on the roof of the wings: the sun room within the glass, the terrace without. */
 function roof(x: number, z: number, y: number): number | null {
   const r = Math.hypot(x, z), a = Math.atan2(z, x), { q, along, across } = axis(x, z), diagonal = Math.abs(swing((a - PI / 4) * 4) / 4) * r;
-  if (r < DRUM + 0.12 + BODY) return null;
+  if (r < DRUM + 0.34 + BODY) return null;
   if (q === 3 && Math.abs(across) < RISE.half + 0.1 + BODY && along > RISE.open - 0.1 - BODY && along < RISE.to) return null;
   if (r < IN + 0.1 + BODY && r > IN - 0.1 - BODY) return diagonal < 0.75 - BODY ? DECK : null;
   if (r < IN) {

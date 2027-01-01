@@ -6,6 +6,7 @@ import { ClampToEdgeWrapping, DataArrayTexture, LinearFilter, LinearMipmapLinear
 import { dice } from "./build.ts";
 import { BAYS, WINDOW } from "./ring.ts";
 import { scenery, type Scenery } from "./glasswork.ts";
+import { trade, TRADES, type Trade } from "./trades.ts";
 
 const W = 1024, H = 1536, TAU = Math.PI * 2;
 type P2 = [number, number];
@@ -52,7 +53,9 @@ function inside(p: Pen, d: number, draw: () => void) {
 
 const N = ["#f2c14e", "#c4372f", "#2f57b8", "#1f3f96", "#5b88d6", "#e2d6a0"], S = ["#f4dc94", "#c17c30", "#dfe8c4", "#c6dcae", "#ece4b0", "#8fb277"], O = ["#e6ae3e", "#a81c28", "#d67f22", "#bd481c", "#d9b271", "#37744a"], WEST = ["#28498f", "#8c1626", "#cf9f55", "#dcbb7c"];
 /** One of the pictures of the winter garden. They are drawn to be seen from within, so they are turned round here. */
-const pictured = (which: Scenery) => (p: Pen) => { for (const c of [p.glass, p.lead]) { c.save(); c.translate(p.w, 0); c.scale(-p.w / 100, p.w / 100); } scenery(which, p.glass, p.lead, (p.h / p.w) * 100); for (const c of [p.glass, p.lead]) c.restore(); };
+const mirrored = (p: Pen, draw: (h: number) => void) => { for (const c of [p.glass, p.lead]) { c.save(); c.translate(p.w, 0); c.scale(-p.w / 100, p.w / 100); } draw((p.h / p.w) * 100); for (const c of [p.glass, p.lead]) c.restore(); }, pictured = (which: Scenery) => (p: Pen) => mirrored(p, (h) => scenery(which, p.glass, p.lead, h));
+/** One of the workers in the lobby, in a border of ruby and gold. */
+const working = (which: Trade) => (p: Pen) => { mirrored(p, (h) => trade(which, p.glass, p.lead, h)); border(p, p.w * 0.07, ["#b3182a", "#efc04a", "#2a55b0", "#f4ead0"], "#e9b23c"); };
 const designs: ((p: Pen) => void)[] = [
   // East, the winter garden: irises, water lilies and a heron. A fourth, with a kingfisher, comes at the end.
   pictured("iris"), pictured("lily"), pictured("heron"),
@@ -69,6 +72,8 @@ const designs: ((p: Pen) => void)[] = [
   (p) => { const { w, h } = p, b = w * 0.075; inside(p, b * 1.3, () => { quarries(p, 0, 0, w, h, w * 0.12, [N[2], N[4], N[3]], [N[5], N[1]], 0.1); for (const y of [0.24, 0.49, 0.74]) { wheel(p, w / 2, h * y, w * 0.25, w * 0.33, 16, [N[1], N[0]]); wheel(p, w / 2, h * y, w * 0.18, w * 0.25, 12, [N[5], N[4]]); piece(p, ngon(w / 2, h * y, w * 0.18, 20), N[3]); star(p, w / 2, h * y, w * 0.17, N[0], N[5]); } }); border(p, b, [N[0], N[3], N[5], N[3]], N[1]); },
   (p) => { const { w, h } = p, b = w * 0.09; inside(p, b * 1.3, () => { for (let j = 0; j < 9; j++) for (let k = 0; k < 24; k++) { const a = (k / 24) * TAU, c = ((k + 1) / 24) * TAU, r0 = j * w * 0.17, r1 = (j + 1) * w * 0.17; piece(p, [...arc(w / 2, h * 0.36, r1, a, c, 3), ...arc(w / 2, h * 0.36, r0, c, a, 3)], (j + k) % 5 === 0 ? N[0] : j % 3 === 1 ? N[4] : j % 3 === 2 ? N[3] : N[2], 0.55); } star(p, w / 2, h * 0.36, w * 0.36, N[0], N[5]); star(p, w / 2, h * 0.72, w * 0.16, N[5], N[1]); }); border(p, b, [N[1], N[5], N[2], N[5]], N[0]); },
   pictured("kingfisher"),
+  // The lobby: six who write things down, or gather what is written. They are in trades.ts.
+  ...TRADES.map(working),
 ];
 function star(p: Pen, x: number, y: number, r: number, a: string, b: string) { const n = 8; for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const g = (k / n) * TAU - Math.PI / 2, q = r * (k % 2 ? 0.62 : 1), i = g + (s * Math.PI) / n; piece(p, [[x, y], [x + Math.cos(i) * r * 0.36, y + Math.sin(i) * r * 0.36], [x + Math.cos(g) * q, y + Math.sin(g) * q]], s > 0 ? a : b, 0.6); } }
 function vine(p: Pen, x: number, leaf: string, flowers: string[]) {
@@ -82,7 +87,7 @@ function openBook(p: Pen, x: number, y: number, r: number, page: string, cover: 
 export function glazing() {
   const n = designs.length, data = new Uint8Array(W * H * 4 * n), canvas = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c.getContext("2d", { willReadFrequently: true })!; }, glass = canvas(), lead = canvas();
   designs.forEach((draw, d) => {
-    const bay = d % 3 === 2 && d > 2, tall = d === 8 ? 2.625 / 1.25 : bay ? (BAYS.spring + 0.9 - BAYS.sill) / 1.8 : (WINDOW.spring + WINDOW.w / 2 - WINDOW.sill) / WINDOW.w, w = 512, h = w * tall, real = d === 8 ? 1.25 : bay ? 1.8 : WINDOW.w;
+    const bay = d % 3 === 2 && d > 2 && d < 12, tall = d === 8 ? 2.625 / 1.25 : bay ? (BAYS.spring + 0.9 - BAYS.sill) / 1.8 : (WINDOW.spring + WINDOW.w / 2 - WINDOW.sill) / WINDOW.w, w = 512, h = w * tall, real = d === 8 ? 1.25 : bay ? 1.8 : WINDOW.w;
     for (const c of [glass, lead]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === glass ? "#d8cfa8" : "#fff"; c.fillRect(0, 0, W, H); c.setTransform(W / w, 0, 0, H / h, 0, 0); }
     draw({ glass, lead, w, h, k: (0.011 * w) / real, r: dice(300 + d) });
     const a = glass.getImageData(0, 0, W, H).data, b = lead.getImageData(0, 0, W, H).data;

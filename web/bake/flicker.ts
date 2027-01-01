@@ -7,12 +7,13 @@
  *
  * Most of what it lists is harmless: undersides, tops of tall furniture, and pieces of one colour that look the same whichever is in front.
  */
-import { plant } from "../src/cabinet.ts"; import * as deep from "../src/deepbuild.ts"; import { buildGrounds } from "../src/grounds.ts"; import { furnish } from "../src/lobby.ts"; import { assemble } from "../src/machine.ts"; import { buildRoom } from "../src/room.ts"; import { buildShell, kit } from "../src/shell.ts"; import { sort } from "../src/sorting.ts"; import { rank } from "../src/rank.ts"; import { dwell } from "../src/villa.ts"; import { buildWings } from "../src/wings.ts";
+import { plant } from "../src/cabinet.ts"; import * as deep from "../src/deepbuild.ts"; import { buildGrounds } from "../src/grounds.ts"; import { instruments } from "../src/instruments.ts"; import { furnish } from "../src/lobby.ts"; import { assemble } from "../src/machine.ts"; import { buildRoom } from "../src/room.ts"; import { buildShell, kit } from "../src/shell.ts"; import { sort } from "../src/sorting.ts"; import { rank } from "../src/rank.ts"; import { dwell } from "../src/villa.ts"; import { buildWings } from "../src/wings.ts";
 
 type Kind = { p: number[]; i: number[]; d: number[] };
 const list = Number(process.argv[2] ?? 40), need = Number(process.argv[3] ?? 0.05), PLANE = 0.0012, REACH = 1.2, CELL = 0.5;
 const { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); sort(sorting, den); furnish(hall); plant(winter, bay); dwell(villa, north, panels);
-const places: [string, object, number][] = Object.entries({ rotunda: buildRoom(), ...buildShell(), grounds: buildGrounds(), wings, hall, winter, villa, sorting, den, works: assemble().still }).map(([n, k]) => [n, k, 0]);
+const crowned = () => { const s = buildShell(); instruments(s.crown); return s; };
+const places: [string, object, number][] = Object.entries({ rotunda: buildRoom(), ...crowned(), grounds: buildGrounds(), wings, hall, winter, villa, sorting, den, works: assemble().still }).map(([n, k]) => [n, k, 0]);
 Object.entries({ bay: deep.bay(), bridge: deep.bridge(true), ending: deep.ending(), side: deep.side(true, false), turret: deep.turret(true), tower: deep.tower(true), crossing: deep.crossing(true), car: deep.car(), vault: deep.vault(), arch: deep.arch(), pit: deep.pit() }).forEach(([n, k], i) => places.push([`stacks ${n}`, k, 300 + i * 60]));
 
 // Every triangle, with its plane, whose it is and the number that lifts it. Glass and what shines through is left out.

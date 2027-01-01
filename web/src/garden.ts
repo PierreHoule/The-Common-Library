@@ -103,7 +103,7 @@ float noise(vec2 p, vec2 m){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 ${READ_PLAN}
 void main(){ vec2 c = root.xy+${L.toFixed(1)}*(uTile+floor((uEye.xz-root.xy)/${L.toFixed(1)}+.5)); vec4 k = plan(c); float r = length(c), d = distance(c,uEye.xz)*uLens;
   float n = noise(c*.055+40.,vec2(0.))*.7+noise(c*.17+9.,vec2(0.))*.3, wild = smoothstep(46.,60.,r+(n-.5)*26.)*smoothstep(1.4,2.6,k.x), here = smoothstep(${(reach * 0.98).toFixed(2)},${(reach * 0.72).toFixed(2)},d)*step(${(OUT + 0.4).toFixed(2)},r)*(1.-smoothstep(.2,.45,k.y));
-  float high = textureLod(uHigh, c/${(2 * HIGH.half).toFixed(1)}+.5, 0.).r; here *= smoothstep(${(WATER + 0.12).toFixed(2)},${(WATER + 0.5).toFixed(2)},high);
+  float high = textureLod(uHigh, c/${(2 * HIGH.half).toFixed(1)}+.5, 0.).r; here *= step(${(TEMPLE.r + 0.6).toFixed(2)}, distance(c, vec2(${TEMPLE.x.toFixed(1)},${TEMPLE.z.toFixed(1)}))); here *= smoothstep(${(WATER + 0.12).toFixed(2)},${(WATER + 0.5).toFixed(2)},high);
   ${long ? "float h = (.2+.34*root.z)*(.55+.9*noise(c*.6,vec2(0.)))*smoothstep(.25,.8,wild)*(1.-.75*smoothstep(.25,.6,k.z));" : "float h = (.034+.03*root.z)*(1.-smoothstep(.4,.75,wild)*.2)*smoothstep(.0,.1,k.x+(root.w-.5)*.08)*(1.+1.1*(1.-smoothstep(.02,.2,k.x)))*(1.-.6*smoothstep(.3,.6,k.z));"}
   h *= here*smoothstep(13.5,10.,(uEye.y-high)*uLens); if(h < .006 || abs(uEye.y-high)*uLens > 40.){ gl_Position = vec4(2.,2.,2.,1.); return; }
   float a = root.w*6.2832, C = cos(a), S = sin(a); vec3 q = position; q.xz = mat2(C,S,-S,C)*q.xz*${long ? "vec2(1.)" : "vec2(1.)"}; vec2 side = mat2(C,S,-S,C)*vec2(-blade.w,blade.z);

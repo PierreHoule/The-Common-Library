@@ -3,9 +3,10 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from "three
 import { MeshBVH } from "three-mesh-bvh";
 import { dice, Part } from "../src/build.ts";
 import { AROUND, BOUNCE, burning, colourOf, GLASS_TINT, HOURS, openAir, openSky, SHINES, standAround } from "../src/light.ts";
-import { BAYS, DECK, inTurret, land, OUT, TURRET } from "../src/ring.ts";
+import { BAYS, border, DECK, inTurret, land, offPath, OUT, TURRET } from "../src/ring.ts";
 import { buildShell, kit, type Kit } from "../src/shell.ts";
 import { buildWings, WALLS_HIGH } from "../src/wings.ts";
+import { instruments } from "../src/instruments.ts";
 import { furnish } from "../src/lobby.ts";
 import { plant } from "../src/cabinet.ts";
 import { dwell } from "../src/villa.ts";
@@ -29,9 +30,9 @@ function mesh(kits: Kit[], take: (name: string) => boolean) {
 const heart: Kit = { stone: new Part() }; for (const [from, to] of [[84, 107], [177, 366]]) heart.stone.lathe([[13.0, 0], [13.0, WALLS_HIGH]], Math.ceil((to - from) / 6), new Matrix4().makeRotationY((-from * Math.PI) / 180), {}, ((to - from) * Math.PI) / 180);
 { const [a, b, c, d, e, f] = [WORKS.x + 0.02, -1.2, 8.92, 12.16, -6, 9], I = new Matrix4(), s = heart.stone; s.poly([[b, e, c], [b, e, d], [b, f, d], [b, f, c]], [-1, 0, 0], I); for (const z of [c, d]) s.poly([[a, e, z], [b, e, z], [b, f, z], [a, f, z]], [0, 0, z === c ? 1 : -1], I); for (const y of [e, f]) s.poly([[a, y, c], [b, y, c], [b, y, d], [a, y, d]], [0, y === e ? 1 : -1, 0], I); }
 heart.shell = new Part(); heart.shell.lathe([[7.9, DECK - 0.1], [7.9, 17], [0, 17.2]], 32, new Matrix4());
-const shell = buildShell(), { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); sort(sorting, den); furnish(hall); plant(winter, bay); const { pictures } = dwell(villa, north, panels), engine = assemble();
+const shell = buildShell(); instruments(shell.crown); const { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); sort(sorting, den); furnish(hall); plant(winter, bay); const { pictures } = dwell(villa, north, panels), engine = assemble();
 const solid = mesh([shell.facade, shell.crown, wings, hall, winter, villa, sorting, den, engine.still, ...resting(engine.moving), ...pictures.map((p) => ({ [p.tone]: p.part })), heart], (k) => k in BOUNCE && k !== "leather"), glass = mesh([shell.facade], (k) => k === "stained"), albedo = [...Object.values(BOUNCE), ...[...colours.keys()].map((n) => [Math.floor(n / 2048) / 31, (Math.floor(n / 32) % 64) / 63, (n % 32) / 31].map((c) => c * c * (0.3 * c + 0.7) * 0.94))];
-const H = HOURS.length, air = HOURS.map((h) => openAir(h)), up = [0, 1, 2], ray = new Ray(), test = new Ray(), P = new Vector3(), N = new Vector3(), L = new Vector3(), { n, min, size, within: W, open: O } = AROUND, lawn = BOUNCE.lawn, LAWN = -0.62;
+const H = HOURS.length, air = HOURS.map((h) => openAir(h)), up = [0, 1, 2], ray = new Ray(), test = new Ray(), P = new Vector3(), N = new Vector3(), L = new Vector3(), { n, min, size, within: W, open: O } = AROUND, lawn = BOUNCE.lawn, LAWN = -0.62, GRAVEL = BOUNCE.gravel, BED = BOUNCE.bed;
 const free = (from: Vector3, to: Vector3, far: number) => { test.origin.copy(from); test.direction.copy(to); return !solid.bvh.raycastFirst(test, DoubleSide, 0, far); };
 /** The window that lies on the way, if there is one: its design, or -1. */
 const through = (from: Vector3, to: Vector3, far: number) => { test.origin.copy(from); test.direction.copy(to); const hit = glass.bvh.raycastFirst(test, DoubleSide, 0, far); return hit ? glass.owner[hit.faceIndex!] : -1; };
@@ -62,7 +63,7 @@ parentPort!.on("message", ({ from, to, rays, pass, before, after, valid }) => {
       const c = 1 - (2 * (k + shift)) / rays, w = Math.sqrt(Math.max(0, 1 - c * c)), g = (k * 0.618034 + spin) * Math.PI * 2; ray.direction.set(Math.cos(g) * w, c, Math.sin(g) * w);
       const hit = solid.bvh.raycastFirst(ray, DoubleSide); let far = hit ? hit.distance : 1e3, tint: number[] | null = null;
       if (hit) { N.copy(hit.face!.normal); if (N.dot(ray.direction) > 0) { if (hit.distance < 0.5) back++; N.negate(); } P.copy(hit.point).addScaledVector(N, 0.004); tint = albedo[solid.owner[hit.faceIndex!]]; }
-      else if (c < 0) { far = (LAWN - y) / c; P.copy(ray.origin).addScaledVector(ray.direction, far); N.set(0, 1, 0); tint = lawn; }
+      else if (c < 0) { far = (LAWN - y) / c; P.copy(ray.origin).addScaledVector(ray.direction, far); N.set(0, 1, 0); tint = offPath(P.x, P.z) < 0.15 ? GRAVEL : border(P.x, P.z) > 0 ? BED : lawn; }
       if (!tint) for (let h = 0; h < H; h++) { const v = openSky(HOURS[h], c); for (const ch of up) light[h][ch] = v[ch]; }
       else {
         for (let h = 0; h < H; h++) {

@@ -8,6 +8,8 @@ const HUE = /* glsl */ `vec3 hue(float v){ float n = floor(v+.5), r = floor(n/20
 const SHEET = "uniform sampler2D uArt;";
 export const SORT_NEEDS: Record<string, string> = { hue: HUE, sheet: HUE, metal: HUE, bulb: HUE, inked: SHEET, woven: SHEET };
 const PAINT = /* glsl */ ` vec4 t = texture(uTex, vU*1.7+vD.y*5.), big = texture(uTex, vP.xz*.37+vP.y*.41+vD.y); albedo = hue(vX.x)*(.82+.2*t.z+.16*big.z); rough = clamp(vX.y+.22*(t.w-.6),.12,.97); n = bumped(n, vU, (t.xy*2.-1.)*.16*vX.y); ao = vD.x;`;
+/** Of these, what any place may use for its small things. */
+export const SMALL = ["hue", "sheet", "metal", "bulb", "inked"];
 export const SORT: Record<string, string> = {
   // vX.x: 0 oak, 1 dark, 2 pale.
   timber: `${BODY.oak} albedo *= vX.x > 1.5 ? vec3(2.2,2.35,2.4) : vX.x > .5 ? vec3(.8,.76,.72) : vec3(1.62,1.62,1.5);`,
@@ -30,7 +32,7 @@ export const SORT: Record<string, string> = {
   // The ceiling: boards that run from the inner wall to the outer one.
   boarded: /* glsl */ ` float r = length(vP.xz), g = atan(vP.x,vP.z)*19.4/.17, id = floor(g), e = (.5-abs(fract(g)-.5))*.17*r/19.4, h = hash(vec2(id,5.)); vec4 t = texture(uTex, vec2(r*.7+h*9., fract(g)*.17+h)); albedo = ramp(vec3(.13,.075,.036), vec3(.32,.2,.1), vec3(.5,.34,.185), t.z+(h-.5)*.3); albedo *= 1.-.6*smoothstep(.006+length(fwidth(vP.xz)),.001,e); rough = .62; ao = vD.x;`,
   // Words and pictures. vX.x: 0 printed, 1 engraved in brass, 2 gold on dark wood, 3 painted on wood.
-  inked: /* glsl */ ` vec4 art = texture(uArt, vU); float t = texture(uTex, vP.xz*2.3+vP.y*1.9).z; albedo = art.rgb*(.86+.24*t); if(vX.x < .5) rough = .88; else if(vX.x < 1.5){ float ink = smoothstep(.2,.05,dot(art.rgb,vec3(.33))); metal = .4*(1.-ink); albedo = mix(vec3(.9,.62,.27)*(.66+.5*t), vec3(.012,.009,.006), ink); rough = mix(.36+.16*t,.7,ink); } else if(vX.x < 2.5){ float gold = smoothstep(.09,.3,art.r); metal = gold*.9; albedo = mix(albedo, vec3(.92,.64,.26)*(.75+.4*t), gold); rough = mix(.5,.34,gold); } else rough = .42+.22*t; ao = vD.x;`,
+  inked: /* glsl */ ` vec4 art = texture(uArt, vU); float t = texture(uTex, vP.xz*2.3+vP.y*1.9).z; albedo = art.rgb*(.86+.24*t); if(vX.x < .5) rough = .88; else if(vX.x < 1.5){ float ink = smoothstep(.2,.05,dot(art.rgb,vec3(.33))); metal = .4*(1.-ink); albedo = mix(vec3(.9,.62,.27)*(.66+.5*t), vec3(.012,.009,.006), ink); rough = mix(.36+.16*t,.7,ink); } else if(vX.x < 2.5){ float gold = smoothstep(.09,.3,art.r); metal = gold*.9; albedo = mix(albedo, vec3(.92,.64,.26)*(.75+.4*t), gold); rough = mix(.5,.34,gold); } else rough = .42+.22*t; if(vX.x > 4.5){ float cut_ = smoothstep(.32,.06,dot(art.rgb,vec3(.33))); metal = .92*(1.-cut_); albedo = mix(vec3(.74,.49,.19)*(.7+.45*t), vec3(.012,.009,.006), cut_); rough = mix(.38+.16*t,.7,cut_); } else if(vX.x > 3.5){ glow = art.rgb*art.rgb*art.rgb*.36; albedo = vec3(.012); rough = .16; } ao = vD.x;`,
   woven: /* glsl */ ` vec3 c = texture(uArt, vU).rgb; vec4 t = texture(uTex, vP.xz*2.1), lay = texture(uTex, vP.xz*.7); albedo = c*(.62+.5*t.z)*(.85+.3*lay.z); n = bumped(n, vP.xz, (t.xy*2.-1.)*.45); albedo *= .82+.8*pow(1.-max(dot(n,V),0.),2.5); rough = .94;`,
 };
 /** Small panes in lead, lozenge by lozenge, drawn over the garden behind them. */

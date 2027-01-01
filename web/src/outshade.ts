@@ -4,13 +4,13 @@
 import { AROUND, colourOf, LAYERS, SHINE_COLOUR, SHINES, shines, type Shine } from "./light.ts";
 import { DRONE } from "./droneplan.ts";
 import { modelSurface } from "./model.ts";
-import { DECK, DRUM, FLOODS, IN } from "./ring.ts";
+import { DECK, DRUM, FLOODS, IN, STORIED, TURRET, TURRETS } from "./ring.ts";
 import { BODY, NOISE, SURFACE, v3 } from "./shaders.ts";
 import { WINTER, WINTER_NEEDS } from "./wintershade.ts";
 import { SPOUT } from "./villa.ts";
 import { spot } from "./villaplan.ts";
 import { SORTING } from "./sortingplan.ts";
-import { LEADS, PIPE, SORT, SORT_NEEDS } from "./sortshade.ts";
+import { LEADS, PIPE, SMALL, SORT, SORT_NEEDS } from "./sortshade.ts";
 import { ENGINE, ENGINE_NEEDS, HIDDEN } from "./engineshade.ts";
 import { FLICKER, LATTICE, MIRRORED, STILL, VILLA, VILLA_NEEDS } from "./villashade.ts";
 
@@ -166,6 +166,20 @@ export const OUT: Record<string, string> = {
     // The edge of the plaster runs on from one length of wall to the next.
     float round_ = atan(vP.z,vP.x)*length(vP.xz), edge = vX.x*1.5-.28+(texture(uTex, vec2(round_*.075,vP.y*.05)).z-.5)*1.5-vP.y*.075+(texture(uTex, vec2(round_*.09,vP.y*.09)).z-.5)*.3; float on = smoothstep(-.004,.004+away*.4,edge); if(on > 0.){ vec4 q = texture(uTex, vU*.45+.3), q2 = texture(uTex, vU*vec2(.16,.4)); float damp = smoothstep(.5,.2,texture(uTex, vU*.07+.6).z+vP.y*.02); vec3 c = mix(vec3(.62,.585,.51), vec3(.5,.46,.385), damp*.7)*(.86+.16*q.z+.14*q2.z); albedo = mix(albedo, c, on); rough = mix(rough,.85,on); vec3 flat_ = bumped(geo, vU, (q2.xy*2.-1.)*.28); n = normalize(mix(n,flat_,on)); float lip = smoothstep(.05,0.,edge)*on; albedo *= 1.-.18*lip; } ao = vD.x*mix(.55,1.,smoothstep(0.,.5,vP.y));`,
   plaster: /* glsl */ ` vec4 q = texture(uTex, vU*.45+vD.y), q2 = texture(uTex, vU*vec2(.16,.4)+vD.y); albedo = vec3(.64,.605,.53)*(.84+.18*q.z+.14*q2.z); rough = .85; n = bumped(n, vU, (q2.xy*2.-1.)*.22); ao = vD.x;`,
+  // The painted turret (frieze.ts): blocks of stone drawn in red with a flower in each, a cloth that hangs along the stairs under a border of leaves, and above everything a night sky with gold stars.
+  fresco: /* glsl */ ` vec2 c_ = vP.xz-vec2(${TURRETS[STORIED].x.toFixed(4)},${TURRETS[STORIED].z.toFixed(4)}); float deg = mod(atan(c_.y,c_.x)-${TURRETS[STORIED].a.toFixed(5)}, 6.2831853)*57.29578, side = floor(deg/45.+.5), off = deg-side*45.; side = mod(side,8.); vec2 q = vec2(side*${(2 * TURRET.inner * Math.tan(Math.PI / 8)).toFixed(4)}+${TURRET.inner.toFixed(3)}*tan(off/57.29578), vP.y); bool over = abs(geo.y) > .2; vec2 c2 = c_*(1.+max(0.,9.9-vP.y)*.55/max(length(c_),.4)); float w = length(fwidth(vP))*.7;
+    float high = (deg >= 150. ? deg > 180. || vP.y < 5.2 ? deg-150. : deg+210. : deg+210.)*${(DECK / 390).toFixed(6)}; if(deg > 180. && deg < 219. && vP.y > ${(DECK - 0.05).toFixed(2)}) high = ${DECK.toFixed(2)}; float e = vP.y-high; if(e < -.04) e = vP.y;
+    vec4 t = texture(uTex, q*.45), t2 = texture(uTex, q*vec2(.16,.4)+.3); float age = .62+.38*smoothstep(.25,.6,t2.z); vec3 red_ = vec3(.36,.085,.045), gold_ = vec3(.56,.36,.11), leaf_ = vec3(.085,.17,.1); albedo = vec3(.67,.6,.46)*(.84+.18*t.z+.14*t2.z); rough = .86;
+    vec2 b = vec2(q.x/.42+.5*mod(floor(q.y/.21),2.), q.y/.21), f = fract(b)-.5, d = (.5-abs(f))*vec2(.42,.21), o_ = f*vec2(.42,.21); float m = min(d.x,d.y), turn = atan(o_.y,o_.x), far = length(o_), pair = mod(floor(b.x)+floor(b.y),2.);
+    albedo = mix(albedo, red_, (1.-smoothstep(.0016,.0016+w,abs(m-.0075)))*.8*age*smoothstep(.02,.004,w)); float petal = .031*(.55+.45*abs(cos(turn*2.5+.4))); albedo = mix(albedo, pair > .5 ? red_ : leaf_*1.3, (1.-smoothstep(petal-w*.5,petal+w*.5,far))*.85*age); albedo = mix(albedo, gold_, 1.-smoothstep(.008,.008+w,far));
+    if(e < 1.13 && !over){
+      float x = q.x/.3, h = fract(x)-.5, hem = .955-.06*(1.-4.*h*h), fold = .5+.5*cos(h*12.566+sin(e*4.+floor(x)*2.)*.7); vec3 cloth = mix(vec3(.3,.035,.03), vec3(.47,.085,.055), fold); vec2 i = vec2(q.x/.1, e/.1+.5*mod(floor(q.x/.1),2.)), j = (fract(i)-.5)*.1; float a = atan(j.y,j.x), r_ = length(j); cloth = mix(cloth, gold_*(.7+.6*fold), 1.-smoothstep(-w*.5,w*.5,r_-.019*(.6+.4*abs(cos(a*2.))))); cloth = mix(cloth, mix(vec3(.035,.07,.17), gold_, step(.5,fract(q.x/.05))), step(.03,e)*step(e,.1)); cloth = mix(cloth, gold_, 1.-smoothstep(.004,.004+w,min(abs(e-.03),abs(e-.1)))); cloth = mix(cloth, gold_*1.1, 1.-smoothstep(.006,.006+w,abs(e-hem)));
+      albedo = mix(albedo, cloth*(.8+.35*t.z), 1.-smoothstep(hem,hem+w,e));
+      float v = e-1.05, wave = .02*sin(q.x*26.), band = step(abs(v),.062); vec3 rib = vec3(.68,.58,.38); rib = mix(rib, leaf_, 1.-smoothstep(.004,.004+w,abs(v-wave))); float lx = q.x/.1208, way = mod(floor(lx),2.)*2.-1.; vec2 l = vec2((fract(lx)-.5)*.1208, v+.012*way); rib = mix(rib, way > 0. ? red_ : leaf_*1.5, 1.-smoothstep(-w*.5,w*.5,length(l*vec2(1.,1.7))-.021)); rib = mix(rib, red_, smoothstep(.05,.05+w,abs(v))); albedo = mix(albedo, rib*(.82+.3*t.z), band); }
+    float rim = 8.62+.045*abs(sin(q.x*8.52)), s_ = vP.y-rim; if(over || s_ > -.09){
+      if(!over && s_ < 0.) albedo = (s_ < -.06 ? red_ : s_ < -.03 ? vec3(.68,.58,.38) : gold_)*(.82+.3*t.z); else { vec2 k = (over ? c2 : q)/.235, id = floor(k), j = fract(k)-.5-(vec2(hash(id+3.1),hash(id+7.7))-.5)*.5; float sl = length(j), sr = .09+.11*hash(id+1.3), star = 1.-smoothstep(-w*2.,w*2.,sl-sr*(.36+.64*pow(abs(cos(atan(j.y,j.x)*4.)),5.)));
+        albedo = vec3(.022,.05,.16)*(.7+.5*t.z+.35*t2.z); albedo = mix(albedo, vec3(.9,.62,.25), star); metal = star*.85; rough = mix(.86,.36,star); } }
+    n = bumped(n, q, (t2.xy*2.-1.)*.2); ao = vD.x;`,
   deal: /* glsl */ ` vec4 t = texture(uTex, vU*vec2(.55,1.)+vD.y*7.); albedo = ramp(vec3(.21,.125,.06), vec3(.41,.275,.15), vec3(.56,.42,.255), t.z*.85+.12+(vD.y-.5)*.3); float saw = texture(uTex, vU*vec2(3.1,.23)+vD.y).z; albedo *= .88+.2*saw; if(geo.y < -.9 && vP.y > 5.6){ float b = fract(length(vP.xz)/.19); albedo *= .62+.38*smoothstep(0.,.05,min(b,1.-b)); albedo *= .8+.4*hash(vec2(floor(length(vP.xz)/.19),3.)); } rough = clamp(t.w+.2,.5,.95); n = bumped(n, vU, (t.xy*2.-1.)*.55); ao = vD.x;`,
   // Oak that has stood in the rain for years.
   teak: /* glsl */ ` vec4 t = texture(uTex, vU*vec2(.6,1.)+vD.y*7.); float wet = texture(uTex, vP.xz*.8+vP.y).z; albedo = ramp(vec3(.12,.1,.08), vec3(.27,.25,.215), vec3(.42,.405,.36), t.z*.8+.14+(vD.y-.5)*.3); albedo = mix(albedo, vec3(.12,.135,.075), smoothstep(.6,.8,wet)*.4); rough = clamp(t.w+.25,.6,.95); n = bumped(n, vU, (t.xy*2.-1.)*.8); ao = vD.x;`,
@@ -267,7 +281,7 @@ const FLIER_NEEDS: Record<string, string> = { dial: "uniform sampler2D uFace; un
 /** The windscreen, and the propellers when they turn too fast to be seen. */
 const VISOR = /* glsl */ `vec3 g = normalize(vN); if(dot(g,V) < 0.) g = -g; vec3 R = reflect(-V,g); float F = .045+.955*pow(1.-max(dot(g,V),0.),5.); vec3 back = textureLod(uSky, vec3(R.x,max(R.y,-.05),R.z), 1.).rgb; gDiffuse = gSpec = vec3(0.); gA = .02; gF0 = vec3(.04); if(uSunColour.r > 0.) lit(g, uSun, uSunColour*sunlight(vP,g)); float a = clamp(F+.02,0.,1.); o = vec4(min(back*F+gSpec*.5, vec3(14.)), a);`;
 const WHIRL = /* glsl */ `float r = length(vU), g = atan(vU.y,vU.x), run = smoothstep(.3,.72,uDroneRun.x); if(run <= 0.) discard; vec4 p,q,b; probes(vP, p,q,b); vec3 soft = vec3(p.x+p.z,q.x+q.z,b.x+b.z); if(uSunColour.r > 0.) soft += uSunColour*max(uSun.y,0.)*sunlight(vP+vec3(0.,.3,0.), vec3(0.,1.,0.))*.32; float a = run*(.33+.2*smoothstep(.89,.92,r)+.1*sin(g*2.-uTime*7.)*sin(g*3.+uTime*4.))*smoothstep(1.,.985,r)*smoothstep(.1,.2,r); vec3 c = mix(vec3(.09,.045,.02), vec3(.6,.42,.18), smoothstep(.89,.92,r)); o = vec4(min(far_(c*soft*1.5,vP),vec3(14.))*a, a);`;
-const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [FLIER, FLIER_NEEDS], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS] };
+const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [FLIER, FLIER_NEEDS], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), SORT_NEEDS]])) };
 /** Water that a dolphin spouts. */
 const JET = /* glsl */ `vec3 n = normalize(vN); float w = noise(vec2(vU.x*38.-uTime*21., vU.y*5.), vec2(4096.)); n = normalize(n+vec3(w-.5)*.6); vec4 r,g,b; probes(vP, r,g,b); vec3 soft = vec3(r.x,g.x,b.x); gDiffuse = gSpec = vec3(0.); gA = .05; gF0 = vec3(.03); float s = sunlight(vP, uSun); if(s > 0.) lit(n, uSun, uSunColour*s); lamps(vP,n); float e = pow(1.-max(dot(n,V),0.),2.), a = .28+.5*e+.2*w; o = vec4(min(soft*(.5+.9*e)+min(gSpec,vec3(8.))+gDiffuse*.05, vec3(14.))*a, a);`;
 /** `little`: for the model of the house, which has the same surfaces: see model.ts. */

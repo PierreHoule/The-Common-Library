@@ -8,14 +8,19 @@ export type Scenery = "iris" | "lily" | "heron" | "kingfisher";
 const mix = (a: string, b: string, t: number) => { const f = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), p = f(a), q = f(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
 const FERN = ["#3f8f4d", "#66a850", "#2c7550"], PADS = ["#4d9f58", "#7dbb5c", "#2f8460"];
 
-/** `h`: how high the window is, when it is a hundred wide. */
-export function scenery(design: Scenery, glass: C, lead: C, h: number) {
-  const r = dice(design.length * 77 + design.charCodeAt(0)), both = (f: (c: C) => void) => { f(glass); f(lead); }, P = (d: string) => new Path2D(d), disc = (x: number, y: number, s: number) => { const p = new Path2D(); p.arc(x, y, s, 0, 7); return p; }; both((c) => { c.lineJoin = c.lineCap = "round"; });
+/** The tools for a picture in glass: they draw on both canvases at once. */
+export function glazier(glass: C, lead: C) {
+  const both = (f: (c: C) => void) => { f(glass); f(lead); }, P = (d: string) => new Path2D(d), disc = (x: number, y: number, s: number) => { const p = new Path2D(); p.arc(x, y, s, 0, 7); return p; }; both((c) => { c.lineJoin = c.lineCap = "round"; });
   /** A piece of glass in its lead. */
   const fill = (path: Path2D, colour: string, width = 0.9) => { glass.fillStyle = colour; glass.fill(path); lead.fillStyle = "#fff"; lead.fill(path); lead.strokeStyle = "#000"; lead.lineWidth = width; lead.stroke(path); };
   /** A line of lead only, and a narrow strip of glass between two of them. */
   const came = (path: Path2D, width: number) => { lead.strokeStyle = "#000"; lead.lineWidth = width; lead.stroke(path); }, strip = (path: Path2D, colour: string, width: number, edge: number) => { came(path, edge); glass.strokeStyle = colour; glass.lineWidth = edge; glass.stroke(path); lead.strokeStyle = "#fff"; lead.lineWidth = width; lead.stroke(path); };
   const at = (x: number, y: number, a: number, s: number, draw: () => void) => { both((c) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); }); draw(); both((c) => c.restore()); };
+  return { both, P, disc, fill, came, strip, at };
+}
+/** `h`: how high the window is, when it is a hundred wide. */
+export function scenery(design: Scenery, glass: C, lead: C, h: number) {
+  const r = dice(design.length * 77 + design.charCodeAt(0)), { both, P, disc, fill, came, strip, at } = glazier(glass, lead);
   // The ground: rows of panes whose edges run like water, or like air above it.
   const water = { lily: 0.3, iris: 0.72, kingfisher: 0.76, heron: 0.7 }[design] * h, sky = { lily: ["#f6ecc2", "#cfe7d8"], iris: ["#fbe9b4", "#dcefe0"], kingfisher: ["#fbdca6", "#e4efd2"], heron: ["#f7d7b8", "#e6ead2"] }[design], deep = { lily: ["#8fd0c6", "#1f6f86"], iris: ["#7cc3bd", "#2c7d93"], kingfisher: ["#7fc7c4", "#23708c"], heron: ["#86c4c8", "#2b6f8f"] }[design];
   glass.fillStyle = sky[0]; glass.fillRect(0, 0, 100, h); lead.fillStyle = "#fff"; lead.fillRect(0, 0, 100, h);

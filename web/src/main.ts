@@ -26,7 +26,10 @@ import { Librarian } from "./librarian.ts";
 import { BOOK_VERTEX, ROOM_VERTEX } from "./shaders.ts";
 import * as stage from "./stage.ts";
 import { Catalogue, plainly, type Tome } from "./catalogue.ts";
-import { hallAt, SEATS } from "./lobby.ts";
+import { INSTRUMENTS, SKYLIT, SKYWARD } from "./instruments.ts";
+import { KEEPSAKES, NICHE } from "./keepsakes.ts";
+import { SIGNS } from "./stars.ts";
+import { hallAt, NICHES, SEATS } from "./lobby.ts";
 import { afloat, FLOAT, NEAR, type Species } from "./species.ts";
 import { BENCHES as BENCHES_, drawerAt, pond, SEEDS, sliceAt, span } from "./cabinet.ts";
 import { CABINET, crossing, MIDSPAN } from "./cabinetplan.ts";
@@ -61,7 +64,8 @@ import { held as bounded, Notches, viewAt, written as times, zoomAt } from "./zo
 import { cut, Film } from "./film.ts";
 import { homewards, trek } from "./trek.ts";
 import { ROOMS } from "./wings.ts";
-import { outward } from "./shell.ts";
+import { lights as windows, outward, WEST } from "./shell.ts";
+import { TOLD, TRADES } from "./trades.ts";
 import { ask, button, make, type Volume } from "./volume.ts";
 import "./room.css";
 
@@ -871,6 +875,7 @@ function roam(d: Vector3) {
   const steps = pointed(feet(), p.toArray(), d); if (steps) add(new Matrix4().setPosition(p.x + d.x * steps.far, p.y + d.y * steps.far, p.z + d.z * steps.far), [-0.03, -0.03, -0.03], [0.03, 0.03, 0.03], 9, () => on(steps.up ? "The stair: up to the terrace" : "The stair: down to the ground floor", () => climb(steps.up)));
   if (place === "sun") {
     add(set(LIFT.x, DECK, LIFT.z), [-1.45, 0, -0.85], [1.45, 2.4, 0.85], 6, () => on("The lift", choose));
+    SKYWARD.forEach((m, k) => { const [name, , tells] = INSTRUMENTS[k], w = SKYLIT.w / 2; add(m, [-w, SKYLIT.sill, -SKYLIT.deep], [w, SKYLIT.shelf + 0.66, 0.26], 6, () => on(name, () => whisper(tells, 13000))); add(m, [-w, SKYLIT.shelf + 0.66, -SKYLIT.deep], [w, SKYLIT.spring + w, 0], 7, () => on(`The stars of the ${SIGNS[k][0]}`, () => whisper(`The stars of the ${SIGNS[k][0]}, as they really stand in the sky. Each niche round the drum has one of the twelve signs of the zodiac.`, 8000))); });
     for (const a of DESKS.angles) add(outward(a, DESKS.r, DECK), [-DESKS.w / 2, 0, -0.75], [DESKS.w / 2, 1.0, DESKS.d / 2], 5, () => on("A reading desk: sit down", () => sit([Math.cos(a) * 10.78, DECK, Math.sin(a) * 10.78], a, -0.62, 0.42)));
   }
   if (place === "garden" || place === "terrace") add(outside.drone.matrix, [-1.0, 0, -1.5], [1.0, 1.3, 1.6], 9, () => outside.drone.bound ? on("The drone, on its way", () => undefined) : on("The drone: get in and fly", () => void embark()));
@@ -890,6 +895,8 @@ function hall(d: Vector3, add: (m: Matrix4, lo: readonly number[], hi: readonly 
   const seen = tomes?.touch(camera.position, d); if (seen) { const t = seen.tome; add(hallAt(0, 0).setPosition(camera.position.x + d.x * seen.far, camera.position.y + d.y * seen.far, camera.position.z + d.z * seen.far), [-0.02, -0.02, -0.02], [0.02, 0.02, 0.02], 6, () => on(`General Catalogue, volume ${t.n.toLocaleString("en")} · ${plainly(t.first)} to ${plainly(t.last)}`, () => enter(t))); }
   for (const c of SEATS) add(c.m, c.lo, c.hi, 5, () => on(`${c.says}: sit down`, () => sit(c.at, c.look, c.deep, c.down)));
   L.stands.forEach((t, k) => add(hallAt(t, m.r), [-0.45, 0, -0.45], [0.45, 1.95, 0.45], 5, () => on(k ? "An orrery" : "An armillary sphere", () => whisper(k ? "An orrery: the sun and its eight planets, in their right order. Their distances and sizes are not to scale." : "An armillary sphere: the circles of the sky in brass, with the earth in the middle, set for 45 degrees north.", 8000))));
+  windows().filter((l) => l.design >= WEST[5]).forEach(({ m, h, design }) => { const t = TRADES[design - WEST[5]]; add(m, [-h.w / 2, h.sill, -0.7], [h.w / 2, h.spring + h.w / 2, 0], 9, () => on(t[0].toUpperCase() + t.slice(1), () => whisper(TOLD[t], 11000))); });
+  NICHES.forEach(({ m, w }, k) => { const [name, , tells] = KEEPSAKES[k]; add(m, [-w / 2, 0, -NICHE.deep], [w / 2, 1.25, 0.12], 6, () => on(name, () => whisper(tells, 12000))); });
 }
 /** Onto the bridge over the lily pool, to look down at the koi. */
 const cross = () => { const p = new Vector3(-2, CABINET.pool.water, 0.1).applyMatrix4(pond()); return stroll([...MIDSPAN], p); };
