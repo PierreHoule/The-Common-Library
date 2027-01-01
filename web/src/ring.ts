@@ -131,7 +131,7 @@ export function border(x: number, z: number) {
 }
 
 /** The round temple across the water. */
-export const TEMPLE = { x: -84, z: -88, r: 3.5, columns: 2.55, step: 0.5 };
+export const TEMPLE = { x: -84, z: -88, r: 3.5, columns: 2.55, step: 0.5, /** Before each column, a desk for a lost book: see lostbooks.ts. */ desks: 2.1 };
 export const templeFloor = land(TEMPLE.x, TEMPLE.z) + TEMPLE.step;
 
 export interface Bench { x: number; z: number; y: number; /** The way whoever sits there looks. */ look: number }
@@ -199,7 +199,7 @@ for (const t of TREES) if (Math.hypot(t.x, t.z) < 130) block(t.x, t.z, t.kind ==
 for (const b of BENCHES) for (const s of [-0.6, 0, 0.6]) block(b.x - Math.sin(b.look) * s, b.z + Math.cos(b.look) * s, 0.3);
 for (const p of POSTS) block(p.x, p.z, 0.12);
 for (const p of [...STONES, HERE, LABEL, SIGN]) block(p.x, p.z, 0.12);
-for (let k = 0; k < 8; k++) block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.columns, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.columns, 0.26);
+for (let k = 0; k < 8; k++) block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.columns, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.columns, 0.26), block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.desks, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.desks, 0.2);
 /** The doors of the turrets stand in one's way on the terrace, since they are open whenever somebody is near. */
 const AJAR = TURRETS.map((t) => [-1].map((way) => [0.25, 0.5, 0.75, 0.95].map((k) => { const c = Math.cos(t.a), s = Math.sin(t.a), over = 0.5 + 0.375 * k, out = way * (TURRET.outer + 0.06 + 0.927 * k); return [t.x + s * over + c * out, t.z - c * over + s * out]; })));
 const clear = (x: number, z: number) => !(solid.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`) ?? []).some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY);

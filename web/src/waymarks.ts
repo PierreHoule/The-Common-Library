@@ -6,11 +6,12 @@ import type { Told } from "./climb.ts";
 import { arms, GALAXY, HERE, LABEL, PLANETS, SCALE, STONES } from "./hillgarden.ts";
 import { brass, D, joiner, Labels, std, V, type Stuff } from "./joiner.ts";
 import { HILL } from "./observatoryplan.ts";
+import { carve, lost, SHEET } from "./lostbooks.ts";
 import { land } from "./ring.ts";
 import type { Kit } from "./shell.ts";
 
 type Pen = CanvasRenderingContext2D;
-const SIZE = { w: 2048, h: 1024 }, FACE = "Georgia, 'Times New Roman', serif", INK = "#1c1206", GROUND = "#d0a24e", TURN = -135 * D, slab: Stuff = ["dressed", 1, 0];
+const SIZE = SHEET, FACE = "Georgia, 'Times New Roman', serif", INK = "#1c1206", GROUND = "#d0a24e", TURN = -135 * D, slab: Stuff = ["dressed", 1, 0];
 /** Where the plates lie on their sheet: x, y, breadth, height. Those of the planets follow one another. */
 const PLATE = { sun: [0, 0, 1000, 700], galaxy: [1004, 0, 1000, 700], white: [1004, 704, 600, 300], planet: (k: number) => [(k % 4) * 251, 704 + Math.floor(k / 4) * 161, 248, 158] } as const;
 const show = (g: PlaneGeometry, [x, y, w, h]: readonly number[]) => { const u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, (x + u.getX(k) * w) / SIZE.w, 1 - (y + (1 - u.getY(k)) * h) / SIZE.h); return g; };
@@ -24,7 +25,7 @@ const far = (v: number) => (v < 1000 ? `${Math.round(v)} million km` : `${(v / 1
 /** All the plates on one sheet. */
 export function posted() {
   const c = Object.assign(document.createElement("canvas"), { width: SIZE.w, height: SIZE.h }), k = c.getContext("2d")!, at = ([x, y, w, h]: readonly number[], draw: (k: Pen, w: number, h: number) => void) => { k.save(); k.beginPath(); k.rect(x, y, w, h); k.clip(); k.translate(x, y); draw(k, w, h); k.restore(); };
-  k.fillStyle = GROUND; k.fillRect(0, 0, SIZE.w, SIZE.h);
+  k.fillStyle = GROUND; k.fillRect(0, 0, SIZE.w, SIZE.h); carve(k);
   at(PLATE.sun, (p, w, h) => { words(p, w, h, [["THE SUN AND ITS PLANETS", 120, 62], ["The small ball is the sun.", 255, 52], [`One metre is ${SCALE} million km.`, 345, 52], ["The stones stand where", 470, 52], ["the planets belong.", 540, 52]]); });
   at(PLATE.galaxy, (p, w, h) => { p.fillStyle = GROUND; p.fillRect(0, 0, w, h); map(p, 690, h / 2, 280); p.strokeStyle = p.fillStyle = INK; p.lineWidth = 3; p.strokeRect(30, 30, w - 60, h - 60); p.textAlign = "left"; p.textBaseline = "middle"; for (const [s, y, size] of [["YOU ARE", 150, 62], ["HERE", 222, 62], ["in our galaxy,", 340, 44], ["the Milky Way,", 396, 44], ["planted with", 452, 44], ["flowers", 508, 44]] as [string, number, number][]) { p.font = `600 ${size}px ${FACE}`; p.fillText(s, 74, y); } });
   at(PLATE.white, (p, w, h) => words(p, w, h, [["WHITE GARDEN", 105, 54], ["Pale flowers show at night.", 200, 38]]));
@@ -65,4 +66,5 @@ export const marks = (): Told[] => (all ??= [
   ...STONES.map(({ name, x, z }, k): Told => ({ m: new Matrix4().makeRotationY(TURN).setPosition(x, land(x, z), z), lo: [k ? -0.13 : -0.22, 0, k ? -0.13 : -0.2], hi: [k ? 0.13 : 0.22, k ? 0.66 : 0.9, k ? 0.13 : 0.2], says: k ? `${name} · ${far(PLANETS[k - 1].far)} from the sun` : "The sun and its planets, in their true places", tells: TELLS[name] })),
   { m: new Matrix4().makeRotationY(Math.PI / 4).setPosition(HERE.x, land(HERE.x, HERE.z), HERE.z), lo: [-0.34, 0, -0.24], hi: [0.34, 1.1, 0.24], says: "Where we are in the Milky Way", tells: `The flowers of this hill grow in the shape of our galaxy, drawn simply, with two arms. Yellow ones stand for its old stars, blue ones for young stars, and pink ones for the clouds in which stars are born. One metre is ${GALAXY.years.toLocaleString("en")} light years. The sun belongs here, about half-way out.` },
   { m: new Matrix4().makeRotationY(Math.PI / 4 - 0.5).setPosition(LABEL.x, land(LABEL.x, LABEL.z), LABEL.z), lo: [-0.22, 0, -0.16], hi: [0.22, 0.75, 0.16], says: "The white garden", tells: "These flowers are pale, so that they still show when it is dark. Jasmine tobacco and evening primrose open at dusk and smell most strongly then, for the moths that visit them." },
+  ...lost(),
 ]);

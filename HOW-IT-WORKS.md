@@ -75,6 +75,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 | Garden and lake | `ring.ts` | `land.ts`, `garden.ts`, `flora.ts`, `herbs.ts`, `grounds.ts` | `outshade.ts` |
 | Round the observatory | `hillgarden.ts` | `garden.ts`, `waymarks.ts` | `land.ts`, `waymarks.ts` |
 | Maze | `forkplan.ts` | `maze.ts` | `maze.ts` |
+| Temple of the lost books | `ring.ts` | `grounds.ts`, `lostbooks.ts` | `lostbooks.ts` |
 | Teleportals | `portalplan.ts` | `portals.ts` | `portals.ts` |
 
 `main.ts` joins it all. `stage.ts` holds what every part shares, and `build.ts` the small tools that shapes are made with. The files with measures are plain arithmetic without drawing, so they are tested without a browser.
