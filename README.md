@@ -159,7 +159,7 @@ Books on the rail under the roof and messages in the glass tubes move only while
 The door marked "Lift maintenance" leads to the lift's machine room. Click a place on the telegraph to send the real lift there, and watch the wheel, the ropes and the long scale follow it. It comes back when you walk up to it.
 What is kept off the shelves (adult content and spam) is listed in the Cellar's ledger on Catalina's table.
 Settings holds the hour (morning, overcast, dusk or night), picture quality, mouse capture,
-walking speed and reduced motion.
+walking speed and reduced motion. They are remembered, except for the hour: every visit begins in the morning.
 
 The code is in `web`. Its indirect light is calculated in advance: after changing the room or its lamps, run
 

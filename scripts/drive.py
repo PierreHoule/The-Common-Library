@@ -9,7 +9,7 @@ with sync_playwright() as p:
     for _ in range(40):
         try: t.goto(f"http://127.0.0.1:8790/#hour={hour}"); break
         except Exception: time.sleep(.5)
-    t.evaluate("h => localStorage.setItem('room', JSON.stringify({hour: h}))", hour); t.reload()
+    t.evaluate("h => sessionStorage.setItem('hour', h)", hour); t.reload()
     for _ in range(200):
         if t.evaluate("!!window.room"): break
         t.wait_for_timeout(150)

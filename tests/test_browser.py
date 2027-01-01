@@ -251,6 +251,11 @@ def test_the_room(room, outside):
     until(tab, "!!window.room")
     assert tab.evaluate("[room.settings.hour, room.settings.still]") == ["night", True]
     assert tab.evaluate("room.visitor.y") == 3.3                 # and so is the place
+    # The hour only as long as the tab is open: a new visit begins in the morning.
+    tab.evaluate("sessionStorage.removeItem('hour')")
+    tab.reload()
+    until(tab, "!!window.room")
+    assert tab.evaluate("[room.settings.hour, room.settings.still]") == ["morning", True]
 
     # From the shelf to the open book, without the mouse.
     tab.focus("#scene")

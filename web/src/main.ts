@@ -72,7 +72,9 @@ import "./room.css";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("scene"), hash = new URLSearchParams(location.hash.slice(1)), posing = hash.has("view");
 const saved = (() => { try { return JSON.parse(localStorage.getItem("room") ?? "{}"); } catch { return {}; } })();
-const settings = { hour: "morning", quality: "high", look: "drag", speed: 1.9, text: 38, still: matchMedia("(prefers-reduced-motion: reduce)").matches, ...saved,
+const settings = { quality: "high", look: "drag", speed: 1.9, text: 38, still: matchMedia("(prefers-reduced-motion: reduce)").matches, ...saved,
+  // Every visit begins in the morning. Only the tab remembers another hour, as it does the place.
+  hour: sessionStorage.getItem("hour") ?? "morning",
   ...{} as { bend?: boolean }, ...(hash.get("hour") && { hour: hash.get("hour")! }), ...(hash.get("quality") && { quality: hash.get("quality")! }) };
 // With reduced motion the view does not bend down by itself, unless it is asked to.
 settings.bend ??= !settings.still;
@@ -1057,7 +1059,7 @@ function controls() {
   });
   form.addEventListener("submit", (e) => e.preventDefault());
 }
-const keep = () => localStorage.setItem("room", JSON.stringify(settings));
+const keep = () => { localStorage.setItem("room", JSON.stringify({ ...settings, hour: undefined })); sessionStorage.setItem("hour", settings.hour); };
 const remember = () => { if (!pose) sessionStorage.setItem("place", JSON.stringify([...(down ? here() : visitor.flying ? (outside.drone.at.landed && beside(null)) || BEGIN : inLift(visitor.x, visitor.z) && visitor.y > 1 ? BEGIN : feet()), visitor.yaw, visitor.pitch])); };
 function fail(e: unknown) { console.error(e); $("message").textContent = e instanceof Error && e.message ? e.message : "The room could not be shown."; }
 
