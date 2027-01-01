@@ -135,6 +135,8 @@ function stairs(P: Kit, L: Kit, G: Kit, V: Kit, Q: Kit, r: () => number) {
       const a = foot + k * one, b = a + one, y = (k + 1) * h, nose = a - 0.035, out = f(), mid = (a + b) / 2, under = (g: number) => Math.max(0, ((g - foot) / one) * h - 0.09);
       S.poly([at(nose, pole * 0.9, y), at(nose, R, y), at(mid, R, y), at(b, R, y), at(b, pole * 0.9, y)], [0, 1, 0], c, out); const n: V3 = [Math.sin(t.a + a), 0, -Math.cos(t.a + a)];
       S.poly([at(a, pole * 0.9, y - h), at(a, R, y - h), at(a, R, y - 0.035), at(a, pole * 0.9, y - 0.035)], n, c, out); S.poly([at(nose, pole * 0.9, y - 0.035), at(nose, R, y - 0.035), at(nose, R, y), at(nose, pole * 0.9, y)], n, c, out);
+      // The step reaches a little over its riser: the underside of that edge, or one sees through from below.
+      S.poly([at(nose, pole * 0.9, y - 0.035), at(nose, R, y - 0.035), at(a, R, y - 0.035), at(a, pole * 0.9, y - 0.035)], [0, -1, 0], c, { ...out, ao: 0.8 });
       if (under(b) > 0) S.poly([at(a, pole * 0.9, under(a)), at(a, R, under(a)), at(b, R, under(b)), at(b, pole * 0.9, under(b))], [0, -1, 0], c, { ...out, ao: 0.8 });
     }
     const end = foot + climb, last = end + 38 * D; for (const [y, up] of [[DECK, 1], [DECK - 0.2, -1]]) for (let k = 0; k < 4; k++) { const a = end + ((last - end) * k) / 4, b = end + ((last - end) * (k + 1)) / 4; S.poly([at(a, pole * 0.9, y), at(a, R, y), at(b, R, y), at(b, pole * 0.9, y)], [0, up, 0], c, f()); } { const n: V3 = [-Math.sin(t.a + last), 0, Math.cos(t.a + last)]; S.poly([at(last, pole * 0.9, DECK - 0.2), at(last, R, DECK - 0.2), at(last, R, DECK), at(last, pole * 0.9, DECK)], n, c, f()); }
