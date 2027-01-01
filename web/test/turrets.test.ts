@@ -7,11 +7,12 @@ import { Vector3 } from "three";
 import { middle, stairAt, wall, wallAt, WIDE, type Told } from "../src/climb.ts";
 import { CARD, cardAt, COLUMNS, DRAWER, FILED, filing, filingTold, MAZE, ROWS, SHEET as FILES, shut, tab, TAB } from "../src/filing.ts";
 import { way } from "../src/filingpaint.ts";
-import { BAND, BELOW, FLOORED, GARDEN, groveTold, PLANTS, tagAt } from "../src/grove.ts";
+import { BAND, BELOW, FLOORED, GARDEN, grove, groveTold, PLANTS, tagAt } from "../src/grove.ts";
 import { LETTERS } from "../src/letters.ts";
-import { BOARD, BOARDED, BUTTONS, metroTold, PLATE, RUNS, SHEET, SHUT, SHUT_AT, SPOTS, stop, STOPS, wayTo } from "../src/metro.ts";
-import { THREADED, TURRET, TURRETS } from "../src/ring.ts";
-import { kit, TURRET_DOORS } from "../src/shell.ts";
+import { BOARD, BOARDED, BUTTONS, metro, metroTold, PLATE, RUNS, SHEET, SHUT, SHUT_AT, SPOTS, stop, STOPS, wayTo } from "../src/metro.ts";
+import { GARDENED, LETTERED, opens, THREADED, TURRET, TURRETS } from "../src/ring.ts";
+import { move } from "../src/room.ts";
+import { kit, rotY, TURRET_DOORS, turretSide } from "../src/shell.ts";
 
 type Box = [number, number, number, number];
 const apart = (all: [string, Box][]) => { for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) assert.ok(p[0] + p[2] <= q[0] || q[0] + q[2] <= p[0] || p[1] + p[3] <= q[1] || q[1] + q[3] <= p[1], `${a} lies on ${b}`); };
@@ -49,4 +50,12 @@ test("the red thread crosses no door and no window, and hangs in nobody's way", 
   const P = kit(), t = TURRETS[THREADED], back = Array.from({ length: 8 }, (_, k) => wall(THREADED, k).invert()), p = new Vector3(); filing(P); const { thread } = P; let n = 0;
   for (let i = 0; i < thread.p.length; i += 3) { p.fromArray(thread.p, i); n++; const d = Math.hypot(p.x - t.x, p.z - t.z); if (p.y > 8.9) continue; assert.ok(d > TURRET.walk + 0.3, `the thread is in the way at ${p.y.toFixed(2)}`); const k = Array.from({ length: 8 }, (_, j) => j).reduce((b, j) => (p.clone().applyMatrix4(back[j]).z < p.clone().applyMatrix4(back[b]).z ? j : b), 0), q = p.clone().applyMatrix4(back[k]); assert.ok(q.z > -0.001, `the thread is in the wall on side ${k} at ${q.toArray().map((v) => v.toFixed(3))}`); for (const o of TURRET_DOORS[k]) { const x = Math.abs(q.x + (o.x ?? 0)), top = o.spring + Math.sqrt(Math.max(0, (o.w / 2) ** 2 - x * x)); assert.ok(x > o.w / 2 || q.y < o.sill || q.y > top, `the thread crosses an opening on side ${k} at ${q.toArray().map((v) => v.toFixed(2))}`); } }
   assert.ok(n > 1000);
+});
+test("nothing stands where the doors on the ground swing", () => {
+  const hits = new Map<string, number>(), p = new Vector3(), names = { [LETTERED]: metro, [THREADED]: filing, [GARDENED]: grove };
+  for (const [turret, build] of Object.entries(names)) { const P = kit(); build(P); const t = TURRETS[+turret];
+    for (const [k, w] of [[0, 0.98], [3, 0.82]]) { const hinge = turretSide(t.a, k, TURRET.inner).multiply(move((TURRET_DOORS[k][0].x ?? 0) + w / 2, 0, 0.03)), back = Array.from({ length: 56 }, (_, i) => hinge.clone().multiply(rotY((-opens(+turret, k) * (i + 1)) / 56)).invert());
+      for (const [kind, part] of Object.entries(P)) for (let i = 0; i < part.i.length; i += 3) for (const mix of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3]]) { p.set(0, 0, 0); for (let c = 0; c < 3; c++) for (let d = 0; d < 3; d++) p.setComponent(d, p.getComponent(d) + part.p[part.i[i + c] * 3 + d] * mix[c]); if (p.y < 0.02 || p.y > 2.3) continue;
+        for (const m of back) { const q = p.clone().applyMatrix4(m), x = Math.abs(q.x + w / 2); if (/* The frame is beside the hinge itself. */ q.x < -0.07 && x < w / 2 && Math.abs(q.z) < 0.03 && /* An arch grazes its frame by a few millimetres. */ q.y < 1.735 + Math.sqrt((w / 2) ** 2 - x * x)) { const n = `${kind} in turret ${turret}, door ${k}, at height ${p.y.toFixed(1)}`; hits.set(n, (hits.get(n) ?? 0) + 1); break; } } } } }
+  assert.deepEqual([...hits.keys()], []);
 });

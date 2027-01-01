@@ -6,7 +6,7 @@ import { instances, pick, setDown, Titles, type Book, type Placed } from "./book
 import { dice, Part, type Finish } from "./build.ts";
 import { CART, WING } from "./plan.ts";
 import { at, GAUGE, gaugeAt, hatchAt, marks, trayAt } from "./posts.ts";
-import { DECK, OUT, TURRET, TURRETS } from "./ring.ts";
+import { opens, DECK, OUT, TURRET, TURRETS } from "./ring.ts";
 import { move } from "./room.ts";
 import { door, frontAt, frontLeaf, kit, TURRET_DOORS, turretSide } from "./shell.ts";
 import { BOOK_VERTEX } from "./shaders.ts";
@@ -73,7 +73,7 @@ export class TurretDoors {
     TURRETS.forEach((t, turret) => { for (const { k, w, side, parts } of shapes) {
       const top = k === 4, m = turretSide(t.a, k, top ? TURRET.outer : TURRET.inner), x = TURRET_DOORS[k][0].x ?? 0, y = top ? DECK : 0, q = new Vector3(x, y, 0.1).applyMatrix4(m), box = top ? new Box3(new Vector3(-1.05, DECK, -0.2), new Vector3(0.6, DECK + 2.3, 1.1)).applyMatrix4(m) : null;
       const leaf: Mesh[] = parts.map(([g, s]) => put(g, s, undefined, WITHIN)); if (box) leaf.push(casts(parts[0][0], box, new Vector3(-Math.cos(t.a), 0, -Math.sin(t.a))));
-      this.all.push({ open: 0, at: m.multiply(move(x + (side * (top ? 1 : w)) / 2, y, top ? 0.06 : 0.03)), x: q.x, y, z: q.z, near: top ? 2.9 : 1.9, turn: top ? (side * 112 * Math.PI) / 180 : -side * 2.18, turret, leaf, box }); } });
+      this.all.push({ open: 0, at: m.multiply(move(x + (side * (top ? 1 : w)) / 2, y, top ? 0.06 : 0.03)), x: q.x, y, z: q.z, near: top ? 2.9 : 1.9, turn: top ? (side * 112 * Math.PI) / 180 : -side * opens(turret, k), turret, leaf, box }); } });
     for (const d of this.all) this.settle(d);
   }
   private settle(d: TurretDoors["all"][number]) { const m = d.at.clone().multiply(turnY(d.turn * smooth(d.open))); for (const l of d.leaf) place(l, m); }

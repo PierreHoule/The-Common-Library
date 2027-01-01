@@ -53,6 +53,8 @@ export const TURRETS = [0, 1, 2, 3].map((k) => { const a = PI / 4 + (k * PI) / 2
 export const STORIED = 2, GARDENED = 3, LETTERED = 0, THREADED = 1;
 /** How far the ring reaches where a turret stands: angles from the middle of the turret, and how far out its wall is there. Floors and ceilings end within that wall. */
 export const REACH = (() => { const q = (TURRET.inner + TURRET.outer) / 2, t = q * Math.tan(PI / 8), side: [number, number] = [Math.atan2(q, TURRET.r - t), Math.hypot(q, TURRET.r - t)], front: [number, number] = [Math.atan2(t, TURRET.r - q), Math.hypot(t, TURRET.r - q)]; return [[-side[0], side[1]], [-front[0], front[1]], [0, TURRET.r - q], front, side] as [number, number][]; })();
+/** How far the doors on the ground of a turret swing in. The one between the red thread and the lobby less far, or it would scrape along the knobs of the drawers. */
+export const opens = (turret: number, side: number) => (turret === THREADED && side === 3 ? 1.95 : 2.18);
 /** The nearest turret, and a place in it: how far from its pole, and the angle there. */
 export function inTurret(x: number, z: number) {
   const t = TURRETS[Math.floor(wrap(Math.atan2(z, x)) / (PI / 2)) % 4], dx = x - t.x, dz = z - t.z;

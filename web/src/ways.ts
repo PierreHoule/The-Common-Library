@@ -69,6 +69,9 @@ const STONE: Flight[] = TURRETS.map((t) => { const p: Point[] = [], w = TURRET.w
 /** The turret somebody is in or before, if any. */
 const near = (x: number, z: number) => { if (under.plan) return null; const q = inTurret(x, z); return q.r < 5 ? { ...q, k: TURRETS.indexOf(q.t) } : null; };
 
+/** Whether a place is on the stairs of a turret of the ring, whose walls tell something all the way up. */
+export const storied = (x: number, z: number) => (near(x, z)?.r ?? 9) < TURRET.outer;
+
 /** How far round the iron stair a place is from its foot, and how far from its pole. */
 const about = (x: number, z: number) => ({ r: Math.hypot(x - STAIR_X, z - STAIR_Z), a: wrap(Math.atan2(z - STAIR_Z, x - STAIR_X) - FOOT) });
 
