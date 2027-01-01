@@ -10,6 +10,9 @@ import { WINTER, WINTER_NEEDS } from "./wintershade.ts";
 import { SPOUT } from "./villa.ts";
 import { spot } from "./villaplan.ts";
 import { SORTING } from "./sortingplan.ts";
+import { DRAWERS, FILED_, FILING_NEEDS, STRAND } from "./filing.ts";
+import { BARK, GROVE, GROVE_NEEDS } from "./grove.ts";
+import { CHART, METRO, METRO_NEEDS, ROUTE } from "./metro.ts";
 import { LEADS, PIPE, SMALL, SORT, SORT_NEEDS } from "./sortshade.ts";
 import { ENGINE, ENGINE_NEEDS, HIDDEN } from "./engineshade.ts";
 import { FLICKER, LATTICE, MIRRORED, STILL, VILLA, VILLA_NEEDS } from "./villashade.ts";
@@ -281,7 +284,10 @@ const FLIER_NEEDS: Record<string, string> = { dial: "uniform sampler2D uFace; un
 /** The windscreen, and the propellers when they turn too fast to be seen. */
 const VISOR = /* glsl */ `vec3 g = normalize(vN); if(dot(g,V) < 0.) g = -g; vec3 R = reflect(-V,g); float F = .045+.955*pow(1.-max(dot(g,V),0.),5.); vec3 back = textureLod(uSky, vec3(R.x,max(R.y,-.05),R.z), 1.).rgb; gDiffuse = gSpec = vec3(0.); gA = .02; gF0 = vec3(.04); if(uSunColour.r > 0.) lit(g, uSun, uSunColour*sunlight(vP,g)); float a = clamp(F+.02,0.,1.); o = vec4(min(back*F+gSpec*.5, vec3(14.)), a);`;
 const WHIRL = /* glsl */ `float r = length(vU), g = atan(vU.y,vU.x), run = smoothstep(.3,.72,uDroneRun.x); if(run <= 0.) discard; vec4 p,q,b; probes(vP, p,q,b); vec3 soft = vec3(p.x+p.z,q.x+q.z,b.x+b.z); if(uSunColour.r > 0.) soft += uSunColour*max(uSun.y,0.)*sunlight(vP+vec3(0.,.3,0.), vec3(0.,1.,0.))*.32; float a = run*(.33+.2*smoothstep(.89,.92,r)+.1*sin(g*2.-uTime*7.)*sin(g*3.+uTime*4.))*smoothstep(1.,.985,r)*smoothstep(.1,.2,r); vec3 c = mix(vec3(.09,.045,.02), vec3(.6,.42,.18), smoothstep(.89,.92,r)); o = vec4(min(far_(c*soft*1.5,vP),vec3(14.))*a, a);`;
-const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [FLIER, FLIER_NEEDS], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), SORT_NEEDS]])) };
+/** What only the turrets have, each of which is a world of its own: grove.ts, metro.ts, filing.ts. */
+const TOWERS: Record<string, string> = { globe: SORT.globe, timber: SORT.timber, grove: GROVE, bark: BARK, metro: METRO, route: ROUTE, chart: CHART, drawers: DRAWERS, filed: FILED_, thread: STRAND, knob: SORT.metal };
+const TOWERS_NEED: Record<string, string> = { grove: GROVE_NEEDS, ...METRO_NEEDS, ...FILING_NEEDS, knob: SORT_NEEDS.metal };
+const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [FLIER, FLIER_NEEDS], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [{ ...Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), ...(p === "within" && TOWERS) }, { ...SORT_NEEDS, ...(p === "within" && TOWERS_NEED) }]])) };
 /** Water that a dolphin spouts. */
 const JET = /* glsl */ `vec3 n = normalize(vN); float w = noise(vec2(vU.x*38.-uTime*21., vU.y*5.), vec2(4096.)); n = normalize(n+vec3(w-.5)*.6); vec4 r,g,b; probes(vP, r,g,b); vec3 soft = vec3(r.x,g.x,b.x); gDiffuse = gSpec = vec3(0.); gA = .05; gF0 = vec3(.03); float s = sunlight(vP, uSun); if(s > 0.) lit(n, uSun, uSunColour*s); lamps(vP,n); float e = pow(1.-max(dot(n,V),0.),2.), a = .28+.5*e+.2*w; o = vec4(min(soft*(.5+.9*e)+min(gSpec,vec3(8.))+gDiffuse*.05, vec3(14.))*a, a);`;
 /** `little`: for the model of the house, which has the same surfaces: see model.ts. */

@@ -326,3 +326,20 @@ def test_a_screenshot_is_the_view_alone_as_large_as_on_the_screen(tab, tmp_path,
     tab.type("#t-words", "epic poem")
     tab.wait_for_timeout(500)
     assert len(list((tmp_path / "screenshots").iterdir())) == 1      # a letter that is typed is only a letter
+
+
+@pytest.mark.parametrize("turret, x, y, says, tells", [
+    (0, -0.332, 1.192, "The way to Latin", "Etruscans"), (1, 0, 1.25, "Ariadne", "clew"), (3, 0, 1.1, "Silphium, only sketched", "Cyrene")])
+def test_what_is_shown_in_a_turret_tells_about_itself(tab, turret, x, y, says, tells):
+    # All three are on the wall that no open door covers. `x` counts to the right, `y` from the floor.
+    a = math.radians(45 + 90 * turret)
+    face = a + math.radians(45)
+    at = [26.3 * math.cos(a) + 0.95 * math.cos(face) - x * math.sin(face), 0, 26.3 * math.sin(a) + 0.95 * math.sin(face) + x * math.cos(face)]
+    tab.evaluate("""([at, yaw, pitch]) => { room.place(at, yaw); room.visitor.pitch = pitch; }""", [at, math.atan2(math.cos(face), -math.sin(face)), math.atan2(y - 1.66, 0.83)])
+    tab.mouse.move(600, 300)
+    tab.mouse.move(640, 360)
+    until(tab, f"!document.querySelector('#caption').hidden && document.querySelector('#caption').textContent.includes({says!r})", 8)
+    tab.mouse.click(640, 360)
+    until(tab, f"document.querySelector('#said').textContent.includes({tells!r})", 3)
+    if turret == 0:
+        assert tab.evaluate("room.outside.towers.route.uWayOn.value") == 1

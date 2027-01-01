@@ -4,11 +4,15 @@
 // villa in the north are red, and carry the paintings; the rest of it is in villa.ts. Pure geometry.
 
 import { frieze } from "./frieze.ts";
+import { filing, maze } from "./filing.ts";
+import { grove } from "./grove.ts";
+import { metro, opal } from "./metro.ts";
+import { pack } from "./joiner.ts";
 import { Matrix4, Path, Vector3 } from "three";
 import { dice, Part, type Finish } from "./build.ts";
 import { STEP, WING } from "./plan.ts";
 import { archPath, archivolt, move } from "./room.ts";
-import { BAYS, CEILING, DECK, OUT, PARTY, STORIED, swing, THICK, TURRET, TURRETS, WALLS, WINGS } from "./ring.ts";
+import { BAYS, CEILING, DECK, GARDENED, LETTERED, OUT, PARTY, STORIED, swing, THICK, THREADED, TURRET, TURRETS, WALLS, WINGS } from "./ring.ts";
 import { SORTING } from "./sortingplan.ts";
 import type { Panel } from "./villa.ts";
 import { bars, between, door, face, FRONT, kit, lantern, lights, outward, polar, PROUD, reveal, rotX, rotY, saddle, tracery, TURRET_DOORS, turretSide, WEST, type Hole, type Kit, type V2, type V3 } from "./shell.ts";
@@ -121,16 +125,18 @@ function walls(P: Kit, L: Kit, G: Kit, V: Kit, Q: Kit, r: () => number) {
   return { bay, north, panels };
 }
 function stairs(P: Kit, L: Kit, G: Kit, V: Kit, Q: Kit, r: () => number) {
-  const { inner, pole, foot, climb, steps } = TURRET, one = climb / steps, h = DECK / steps, S = P.dressed, R = inner / Math.cos(PI / 8), wide = 2 * inner * Math.tan(PI / 8);
+  const { inner, pole, foot, climb, steps } = TURRET, one = climb / steps, h = DECK / steps, R = inner / Math.cos(PI / 8), wide = 2 * inner * Math.tan(PI / 8);
   for (const t of TURRETS) {
-    const c = new Matrix4().makeTranslation(t.x, 0, t.z), at = (g: number, d: number, y: number): V3 => [Math.cos(t.a + g) * d, y, Math.sin(t.a + g) * d], f = (more: Finish = {}): Finish => ({ seed: r(), extra: [1, 0], bevel: 0.01, ...more });
-    for (let k = 0; k < 8; k++) { const m = turretSide(t.a, k), /* The door to the wing is as narrow here as its stone lining, or daylight shows between the two. */ hs = TURRET_DOORS[k].map((v) => (k === 3 && v.sill < 1 ? { ...v, w: v.w - 0.02 } : v)), q = back(m, inner - TURRET.outer); face(t === TURRETS[STORIED] ? P.fresco : P.plaster, q, wide, 0, 9.1, hs.map((v) => ({ ...v, x: -(v.x ?? 0) })), f()); for (const v of hs) { reveal(P.plaster, m, v, k === 3 && v.sill < 1 ? -0.16 : -0.2, inner - TURRET.outer, f()); if (v.sill > 1 && v.sill < DECK || v.sill > DECK + 0.5) P.clear.poly([[(v.x ?? 0) - v.w / 2, v.sill, -0.22], [(v.x ?? 0) + v.w / 2, v.sill, -0.22], [(v.x ?? 0) + v.w / 2, v.spring + v.w / 2, -0.22], [(v.x ?? 0) - v.w / 2, v.spring + v.w / 2, -0.22]], [0, 0, 1], m); } }
+    const garden = t === TURRETS[GARDENED], station = t === TURRETS[LETTERED], drawers = t === TURRETS[THREADED], S = drawers ? P.timber : P.dressed, coat_ = t === TURRETS[STORIED] ? P.fresco : garden ? P.grove : station ? P.metro : drawers ? P.drawers : P.plaster, lamp = station ? opal : lantern;
+    const c = new Matrix4().makeTranslation(t.x, 0, t.z), at = (g: number, d: number, y: number): V3 => [Math.cos(t.a + g) * d, y, Math.sin(t.a + g) * d], f = (more: Finish = {}): Finish => ({ seed: r(), extra: [drawers ? 0 : 1, 0], bevel: 0.01, ...more });
+    for (let k = 0; k < 8; k++) { const m = turretSide(t.a, k), /* The door to the wing is as narrow here as its stone lining, or daylight shows between the two. */ hs = TURRET_DOORS[k].map((v) => (k === 3 && v.sill < 1 ? { ...v, w: v.w - 0.02 } : v)), q = back(m, inner - TURRET.outer); face(coat_, q, wide, 0, 9.1, hs.map((v) => ({ ...v, x: -(v.x ?? 0) })), f()); for (const v of hs) { reveal(station ? P.hue : drawers ? P.timber : P.plaster, m, v, k === 3 && v.sill < 1 ? -0.16 : -0.2, inner - TURRET.outer, f(station ? { extra: [pack("#1d5a48"), 0.2] } : {})); if (v.sill > 1 && v.sill < DECK || v.sill > DECK + 0.5) P.clear.poly([[(v.x ?? 0) - v.w / 2, v.sill, -0.22], [(v.x ?? 0) + v.w / 2, v.sill, -0.22], [(v.x ?? 0) + v.w / 2, v.spring + v.w / 2, -0.22], [(v.x ?? 0) - v.w / 2, v.spring + v.w / 2, -0.22]], [0, 0, 1], m); } }
     // Where a turret stands in the corner of a wing its walls are lined, and lit by the wing.
     for (const k of [3, 4, 5]) { const o = TURRET.outer + 0.2, m = turretSide(t.a, k, o), hs = TURRET_DOORS[k].filter((h) => h.sill < 1), long = 2 * o * Math.tan(PI / 8), at = (x: number) => { const e = m.elements; return wingAt(Math.atan2(e[14] + e[2] * x, e[12] + e[0] * x)); }, lining = (g: number) => [G.painted, Q.honey, L.grey, V.rouge][g], coat = (g: number) => f({ extra: [g === VILLA ? 1 : 0, g === WINTER ? TILED : 0] });
       if (k === 4) for (const s of [-1, 1]) { const g = at(s * 0.3), q = m.clone().multiply(move((s * long) / 4, 0, 0)); face(lining(g), q, long / 2, 0, TOP, [], coat(g)); if (g === WINTER) rail(G, q, long / 2, TILED, [], f); } else { const g = at(0); face(lining(g), m, long, 0, TOP, hs, coat(g)); if (g === WINTER) rail(G, m, long, TILED, hs.map((h) => ({ ...h, w: h.w + 0.06 })), f); }
       const S = [G.dressed, Q.corbel, L.grey, V.marble][at(0)]; for (const h of hs) { reveal(S, m, { ...h, w: h.w - 0.02 }, 0, -0.36, f()); archivolt(S, h.w, 0, h.spring, 0.15, 0.05, m.clone().multiply(move(h.x ?? 0, 0, 0)), f()); } }
     // Its doors open for whoever comes (fittings.ts).
-    P.dressed.lathe([[pole, 0], [pole, DECK + 0.9], [pole * 1.3, DECK + 0.95], [pole * 1.3, DECK + 1.02], [pole, DECK + 1.06], [0, DECK + 1.16]], 18, c, f()); S.poly(Array.from({ length: 8 }, (_, k): V3 => at((k + 0.5) * (PI / 4), R, 0.004)), [0, 1, 0], c, f());
+    if (t === TURRETS[STORIED]) P.dressed.lathe([[pole, 0], [pole, DECK + 0.9], [pole * 1.3, DECK + 0.95], [pole * 1.3, DECK + 1.02], [pole, DECK + 1.06], [0, DECK + 1.16]], 18, c, f());
+    if (drawers) maze(P); else S.poly(Array.from({ length: 8 }, (_, k): V3 => at((k + 0.5) * (PI / 4), R, 0.004)), [0, 1, 0], c, f());
     for (let k = 0; k < steps; k++) {
       const a = foot + k * one, b = a + one, y = (k + 1) * h, nose = a - 0.035, out = f(), mid = (a + b) / 2, under = (g: number) => Math.max(0, ((g - foot) / one) * h - 0.09);
       S.poly([at(nose, pole * 0.9, y), at(nose, R, y), at(mid, R, y), at(b, R, y), at(b, pole * 0.9, y)], [0, 1, 0], c, out); const n: V3 = [Math.sin(t.a + a), 0, -Math.cos(t.a + a)];
@@ -144,7 +150,7 @@ function stairs(P: Kit, L: Kit, G: Kit, V: Kit, Q: Kit, r: () => number) {
     S.poly([at(end, pole * 0.9, DECK - 0.2), at(end, R, DECK - 0.2), at(end, R, DECK - 0.085), at(end, pole * 0.9, DECK - 0.085)], [Math.sin(t.a + end), 0, -Math.cos(t.a + end)], c, { seed: 0.5, extra: [1, 0], bevel: 0.01, ao: 0.8 });
     // A rail at the edge of the landing, and one along the wall.
     P.brass.tube([at(last, pole, DECK + 0.95), at(last, inner, DECK + 0.95)], 0.02, 8, c, f()); for (let k = 1; k < 11; k++) { const d = pole + ((inner - pole) * k) / 11; P.iron.tube([at(last, d, DECK), at(last, d, DECK + 0.94)], 0.009, 6, c, f()); } P.brass.tube(Array.from({ length: 60 }, (_, k): V3 => { const g = foot - 0.1 + ((climb - 0.1) * k) / 59; return at(g, inner - 0.07, Math.min(DECK, Math.max(0, ((g - foot) / one) * h)) + 0.95); }), 0.02, 8, c, f());
-    if (t === TURRETS[STORIED]) frieze(P); (t === TURRETS[STORIED] ? P.fresco : P.plaster).lathe([[0, 10.1], [0.9, 9.95], [1.6, 9.5], [R + 0.05, 8.95]], 24, c, f()); lantern(P, c.clone().multiply(move(0, 7.7, 0)), 0.8, 2.3); const [x, , z] = at(PI / 2, 1.45, 0); lantern(P, c.clone().multiply(move(x, 2.3, z)), 0.6, 0.22); P.brass.tube([at(PI / 2, 1.45, 2.5), at(PI / 2, 1.8, 2.56)], 0.012, 7, c, f());
+    if (t === TURRETS[STORIED]) frieze(P); if (garden) grove(P); if (station) metro(P); if (drawers) filing(P); (drawers ? P.plaster : coat_).lathe([[0, 10.1], [0.9, 9.95], [1.6, 9.5], [R + 0.05, 8.95]], 24, c, f()); lamp(P, c.clone().multiply(move(0, 7.7, 0)), 0.8, 2.3); const [x, , z] = at(PI / 2, 1.45, 0); lamp(P, c.clone().multiply(move(x, 2.3, z)), 0.6, 0.22); P.brass.tube([at(PI / 2, 1.45, 2.5), at(PI / 2, 1.8, 2.56)], 0.012, 7, c, f());
   }
 }
 /** The sides of the Sorting Hall's inner wall that have an opening, counted from its middle towards the west. */

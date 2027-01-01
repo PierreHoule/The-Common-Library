@@ -4,7 +4,7 @@
 
 import { BODY } from "./shaders.ts";
 
-const HUE = /* glsl */ `vec3 hue(float v){ float n = floor(v+.5), r = floor(n/2048.), g = floor((n-r*2048.)/32.), b = n-r*2048.-g*32.; vec3 c = vec3(r/31.,g/63.,b/31.); return c*c*(.3*c+.7); }`;
+export const HUE = /* glsl */ `vec3 hue(float v){ float n = floor(v+.5), r = floor(n/2048.), g = floor((n-r*2048.)/32.), b = n-r*2048.-g*32.; vec3 c = vec3(r/31.,g/63.,b/31.); return c*c*(.3*c+.7); }`;
 const SHEET = "uniform sampler2D uArt;";
 export const SORT_NEEDS: Record<string, string> = { hue: HUE, sheet: HUE, metal: HUE, bulb: HUE, inked: SHEET, woven: SHEET };
 const PAINT = /* glsl */ ` vec4 t = texture(uTex, vU*1.7+vD.y*5.), big = texture(uTex, vP.xz*.37+vP.y*.41+vD.y); albedo = hue(vX.x)*(.82+.2*t.z+.16*big.z); rough = clamp(vX.y+.22*(t.w-.6),.12,.97); n = bumped(n, vU, (t.xy*2.-1.)*.16*vX.y); ao = vD.x;`;

@@ -5,7 +5,7 @@ import { CABINET, spot } from "./cabinetplan.ts";
 import { DEN_LAMPS, HALL_LAMPS, spot as south } from "./sortingplan.ts";
 import { WORKS_LAMPS } from "./liftplan.ts";
 import { spot as within, VILLA } from "./villaplan.ts";
-import { DECK, DESKS, inLobby, LIGHTS, LOBBY, POSTS, TEMPLE, templeFloor, TURRETS, WALLS } from "./ring.ts";
+import { DECK, DESKS, inLobby, LETTERED, LIGHTS, LOBBY, POSTS, TEMPLE, templeFloor, TURRETS, WALLS } from "./ring.ts";
 
 export interface Ring { r: number; y: number; count: number; range: number; down: boolean; mask: number; colour: number[] }
 
@@ -76,7 +76,7 @@ export const SHINES: Shine[] = [
   { x: -28.7, y: 3.3, z: 0, range: 11, power: 5, down: false, part: "garden" }, { x: TEMPLE.x, y: templeFloor + 2.6, z: TEMPLE.z, range: 10, power: 3, down: false, part: "garden" },
   ...Array.from({ length: 16 }, (_, k): Shine => { const [x, z] = about(((k + 0.5) * Math.PI) / 8, 10.9); return { x, y: 8.35, z, range: 6, power: 0.95, down: false, part: "sun" }; }),
   ...DESKS.angles.map((a, k): Shine => { const s = k % 2 ? 0.52 : -0.52, r = DESKS.r + 0.1, c = Math.cos(a), q = Math.sin(a); return { x: c * r + q * s, y: DECK + DESKS.high + 0.32, z: q * r - c * s, range: 2.6, power: 0.42, down: true, part: "sun" }; }),
-  ...TURRETS.map((t): Shine => ({ x: t.x, y: 7.7, z: t.z, range: 8, power: 1.6, down: false, part: "wing" })), ...TURRETS.map((t): Shine => { const [x, z] = about(t.a + Math.PI / 2, 1.45); return { x: t.x + x, y: 2.3, z: t.z + z, range: 5, power: 0.9, down: false, part: "wing" }; }),
+  ...TURRETS.map((t): Shine => ({ x: t.x, y: 7.7, z: t.z, range: 8, power: 1.6, down: false, part: "wing" })), ...TURRETS.map((t, k): Shine => { const [x, z] = about(t.a + Math.PI / 2, 1.45); return { x: t.x + x, y: 2.3, z: t.z + z, range: 5, /* White tiles need less. */ power: k === LETTERED ? 0.55 : 0.9, down: false, part: "wing" }; }),
   // The lobby: its crowns of light, the lanterns on its inner wall, and the lamps on its tables.
   ...LOBBY.crowns.map(({ t, n }): Shine => { const [x, z] = inLobby(t, LOBBY.model.r); return { x, y: LOBBY.hang + 0.22, z, range: 9.5, power: n * 0.5, down: false, part: "hall" }; }),
   ...LOBBY.arms.map((t): Shine => { const [x, z] = inLobby(t, WALLS.inner + 0.72); return { x, y: 2.06, z, range: 6, power: 1.25, down: false, part: "hall" }; }),
@@ -136,7 +136,7 @@ export const BOUNCE: Record<string, number[]> = {
   plaster: [0.5, 0.46, 0.39], fresco: [0.42, 0.33, 0.25], brick: [0.28, 0.13, 0.08], deal: [0.36, 0.25, 0.14], screed: [0.32, 0.29, 0.24], sand: [0.42, 0.33, 0.2], paper: [0.6, 0.55, 0.44], grey: [0.4, 0.39, 0.365], flags: [0.3, 0.295, 0.28], carpet: [0.2, 0.06, 0.04], velvet: [0.2, 0.02, 0.018],
   painted: [0.74, 0.7, 0.58], faience: [0.12, 0.25, 0.17], wrought: [0.2, 0.34, 0.26], encaustic: [0.36, 0.32, 0.24], flagstone: [0.38, 0.35, 0.29], boards: [0.72, 0.7, 0.6], slate: [0.045, 0.055, 0.058], ebony: [0.035, 0.026, 0.02], butterflies: [0.6, 0.5, 0.36], card: [0.7, 0.64, 0.5], wax: [0.3, 0.17, 0.075], rings: [0.42, 0.25, 0.11], bark: [0.08, 0.05, 0.03], poolbed: [0.055, 0.062, 0.038], lawn: [0.075, 0.1, 0.035], gravel: [0.33, 0.29, 0.22], bed: [0.09, 0.1, 0.055],
   // The Sorting Hall. Paint, cloth and metal come in many colours: the calculation asks each part for its own.
-  timber: [0.2, 0.115, 0.055], honey: [0.42, 0.29, 0.16], red: [0.26, 0.09, 0.045], corbel: [0.4, 0.32, 0.215], hue: [0.4, 0.33, 0.22], sheet: [0.3, 0.25, 0.18], metal: [0.35, 0.25, 0.13], herring: [0.2, 0.11, 0.053], boarded: [0.32, 0.2, 0.1], inked: [0.2, 0.13, 0.07], woven: [0.16, 0.06, 0.045],
+  timber: [0.2, 0.115, 0.055], honey: [0.42, 0.29, 0.16], red: [0.26, 0.09, 0.045], corbel: [0.4, 0.32, 0.215], hue: [0.4, 0.33, 0.22], sheet: [0.3, 0.25, 0.18], metal: [0.35, 0.25, 0.13], herring: [0.2, 0.11, 0.053], boarded: [0.32, 0.2, 0.1], grove: [0.17, 0.235, 0.16], metro: [0.56, 0.56, 0.52], chart: [0.3, 0.31, 0.33], drawers: [0.27, 0.16, 0.08], thread: [0.5, 0.03, 0.03], filed: [0.42, 0.32, 0.2], inked: [0.2, 0.13, 0.07], woven: [0.16, 0.06, 0.045],
   // The villa, and what its pictures and its floors lend to the light.
   rouge: [0.27, 0.05, 0.03], redwall: [0.24, 0.085, 0.05], palewall: [0.6, 0.5, 0.36], gardenwall: [0.17, 0.24, 0.13], vistawall: [0.4, 0.36, 0.24], coffers: [0.24, 0.2, 0.13], stucco: [0.74, 0.65, 0.47], marble: [0.42, 0.38, 0.32], bronze: [0.2, 0.12, 0.055], wood: [0.12, 0.065, 0.035], wool: [0.19, 0.04, 0.04], mosaic: [0.5, 0.44, 0.33], redfloor: [0.26, 0.08, 0.045], seafloor: [0.14, 0.2, 0.18], poolfloor: [0.05, 0.1, 0.12], papyrus: [0.5, 0.36, 0.18],
   // The machine room of the lift.

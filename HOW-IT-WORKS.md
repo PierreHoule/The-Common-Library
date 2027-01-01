@@ -61,7 +61,10 @@ Most files begin with a few lines that say what they are for. Each part of the h
 |---|---|---|---|
 | Rotunda | `plan.ts` | `room.ts` | `shaders.ts`, `signs.ts` |
 | Ring, sun room, terrace | `ring.ts` | `shell.ts` (outside), `wings.ts` (inside), `instruments.ts` | `outshade.ts`, `stained.ts`, `skypaint.ts`, `stars.ts` |
-| Painted turret | `ring.ts` | `frieze.ts` | `friezepaint.ts`, `outshade.ts` |
+| Turret of the lost libraries | `ring.ts`, `climb.ts` | `frieze.ts` | `friezepaint.ts`, `outshade.ts` |
+| Turret with the painted garden | `ring.ts`, `climb.ts` | `grove.ts` | `grove.ts`, `grovepaint.ts` |
+| Turret of the Alphabet line | `ring.ts`, `climb.ts` | `metro.ts` | `metro.ts`, `metropaint.ts`, `letters.ts` |
+| Turret with the red thread | `ring.ts`, `climb.ts` | `filing.ts` | `filing.ts`, `filingpaint.ts` |
 | Lobby | `ring.ts` | `lobby.ts`, `vault.ts`, `model.ts`, `keepsakes.ts` | `carpet.ts`, `keeppaint.ts`, `trades.ts` (windows) |
 | Winter garden | `cabinetplan.ts` | `cabinet.ts`, `greenery.ts`, `ivy.ts`, `pondlife.ts`, `tank.ts` | `wintershade.ts`, `glasswork.ts` |
 | Villa of the Papyri | `villaplan.ts` | `villa.ts`, `villalife.ts`, `sculpt.ts` | `villashade.ts`, `villapaint.ts` |
@@ -95,6 +98,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 | the plants and flower beds | `web/src/garden.ts`, `species.ts` |
 | the words of the androids | `web/src/speech.ts`, `lines.ts` |
 | what stands in the niches, and its words | `web/src/keepsakes.ts` (lobby), `instruments.ts` (sun room) |
+| the pictures, stations and cards in the turrets, and their words | `web/src/frieze.ts`, `grove.ts`, `metro.ts`, `filing.ts` |
 
 ## Trying things out
 

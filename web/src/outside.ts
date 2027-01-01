@@ -29,6 +29,10 @@ import { drawn } from "./enginepaint.ts";
 import { instruments } from "./instruments.ts";
 import { kept } from "./keeppaint.ts";
 import { storied } from "./friezepaint.ts";
+import { filed } from "./filingpaint.ts";
+import { planted } from "./grovepaint.ts";
+import { WAY } from "./metro.ts";
+import { lettered } from "./metropaint.ts";
 import { charted } from "./skypaint.ts";
 import { assemble } from "./machine.ts";
 import { dwell } from "./villa.ts";
@@ -36,9 +40,9 @@ import { VILLA } from "./villaplan.ts";
 import { FLAME, flameVertex } from "./villashade.ts";
 import { Villa } from "./villalife.ts";
 
-const USE: Record<string, () => Texture[]> = { oak: () => [tex.oak], leather: () => [tex.leather], deal: () => [tex.oak], teak: () => [tex.oak], velvet: () => [tex.cloth], wax: () => [tex.oak], ebony: () => [tex.oak], boards: () => [tex.oak], wood: () => [tex.oak], wool: () => [tex.cloth], timber: () => [tex.oak], herring: () => [tex.oak], boarded: () => [tex.oak], woven: () => [tex.cloth] };
+const USE: Record<string, () => Texture[]> = { oak: () => [tex.oak], leather: () => [tex.leather], deal: () => [tex.oak], teak: () => [tex.oak], velvet: () => [tex.cloth], wax: () => [tex.oak], ebony: () => [tex.oak], boards: () => [tex.oak], wood: () => [tex.oak], wool: () => [tex.cloth], timber: () => [tex.oak], herring: () => [tex.oak], boarded: () => [tex.oak], drawers: () => [tex.oak], filed: () => [tex.oak], woven: () => [tex.cloth] };
 /** What only keeps the light out, and what throws no shadow worth drawing. */
-const UNSEEN = ["veil", "books"], NO_SHADE = ["clear", "stained", "glow", "shade", "paving", "tiles", "soil", "lit", "written", "flags", "carpet", "outlook", "encaustic", "flagstone", "pebble", "butterflies", "label", "pressed", "rings", "poolbed", "northlook", "southlook", "lattice", "still", "jet", "flame", "leads", "pipe", "bulb", "globe", "jade", "inked", "herring", "boarded", "woven", "cobalt", "band", "quarry", "opal"];
+const UNSEEN = ["veil", "books"], NO_SHADE = ["clear", "stained", "glow", "shade", "paving", "tiles", "soil", "lit", "written", "flags", "carpet", "outlook", "encaustic", "flagstone", "pebble", "butterflies", "label", "pressed", "rings", "poolbed", "northlook", "southlook", "lattice", "still", "jet", "flame", "leads", "pipe", "bulb", "globe", "jade", "inked", "herring", "boarded", "woven", "cobalt", "band", "quarry", "opal", "chart", "route", "knob", "filed"];
 /** What one sees through. */
 const SHEER: Record<string, number> = { outlook: 2, northlook: 2, southlook: 2, clear: 2, still: 1, lattice: 2.5, leads: 2.5, pipe: 3, jet: 3 };
 /** The words in the wings, one below another. */
@@ -72,6 +76,8 @@ export class Outside {
   private art: { uArt: { value: Texture } };
   /** The pictures in the turret beside the lobby. */
   private readonly storied = { uArt: { value: storied() as Texture } };
+  /** What is painted in the three other turrets. */
+  private readonly towers: Record<string, Record<string, IUniform>> = { grove: (({ garden, band }) => ({ uGrove: { value: garden }, uBand: { value: band } }))(planted()), chart: { uChart: { value: lettered() }, ...WAY }, route: WAY, ...((sheet) => ({ drawers: { uFiled: { value: sheet } }, filed: { uFiled: { value: sheet } } }))(filed()) };
   /** The painted skies in the sun room, and what is engraved on the instruments before them. */
   private charted: { uArt: { value: Texture } };
   /** What is written on the things in the lobby's niches. */
@@ -117,7 +123,7 @@ export class Outside {
     for (const [kind, part] of Object.entries(kit)) {
       if (!part.p.length || kind === "veil") continue;
       if (UNSEEN.includes(kind)) { const g = part.geometry(); put(g, this.blank, this.near); continue; }
-      const g = part.geometry(); if ((layer === stage.OUTSIDE && walls) || layer === stage.CROWN) this.little(kind, g); const m = surface(kind, (USE[kind] ?? (() => [tex.stone]))(), { ...(place === "villa" && this.villa.rooms), ...(kind === "written" ? { uWords: { value: words() } } : kind === "carpet" ? { uWoven: { value: woven() } } : kind === "outlook" ? this.outlook : kind === "northlook" ? this.northlook : kind === "southlook" ? this.southlook : kind === "inked" || kind === "woven" ? (place === "works" ? this.plates : place === "hall" ? this.kept : place === "within" ? this.storied : place === "crown" ? this.charted : this.art) : place === "winter" ? winterNeeds(kind) : {}) }, kind === "flame" ? flameVertex(VILLA.stand + FLAME.from) : ROOM_VERTEX, openFragment(kind, place, this.taps)), mesh = put(g, m, scene, layer); if (place in this.owned) this.owned[place as "villa"].push(mesh);
+      const g = part.geometry(); if ((layer === stage.OUTSIDE && walls) || layer === stage.CROWN) this.little(kind, g); const m = surface(kind, (USE[kind] ?? (() => [tex.stone]))(), { ...(place === "villa" && this.villa.rooms), ...(kind === "written" ? { uWords: { value: words() } } : kind === "carpet" ? { uWoven: { value: woven() } } : kind === "outlook" ? this.outlook : kind === "northlook" ? this.northlook : kind === "southlook" ? this.southlook : kind === "inked" || kind === "woven" ? (place === "works" ? this.plates : place === "hall" ? this.kept : place === "within" ? this.storied : place === "crown" ? this.charted : this.art) : place === "winter" ? winterNeeds(kind) : place === "within" ? this.towers[kind] ?? {} : {}) }, kind === "flame" ? flameVertex(VILLA.stand + FLAME.from) : ROOM_VERTEX, openFragment(kind, place, this.taps)), mesh = put(g, m, scene, layer); if (place in this.owned) this.owned[place as "villa"].push(mesh);
       if (kind in OUTLOOKS) this.panes.push(mesh); if (kind in SHEER) { Object.assign(m, { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }); mesh.renderOrder = SHEER[kind] + (kind === "clear" && place === "villa" ? 1 : 0); } if (kind === "still") this.villa.water(mesh);
       if (["stained", "outlook", "northlook", "southlook", "lattice", "leads", "sheet", "jade"].includes(kind)) m.side = DoubleSide; if (walls) mesh.layers.enable(stage.WITHIN);
       if (!NO_SHADE.includes(kind) && (place !== "works" || kind === "ivory" || kind === "vault")) for (const s of also ? [this.near, this.wide, also] : [this.near, this.wide]) put(g, this.blank, s);

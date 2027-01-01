@@ -3,15 +3,14 @@
 // outshade.ts paints the walls between them and the sky over them.
 
 import { Matrix4 } from "three";
-import { DECK, STORIED, TURRET, TURRETS } from "./ring.ts";
+import { tread } from "./climb.ts";
+import { STORIED, TURRET, TURRETS } from "./ring.ts";
 import { rotY, turretSide, type Kit } from "./shell.ts";
 
 /** The sheet, and where the pictures lie on it: seven squares, and in the place of an eighth two narrow ones and two ribbons with words. */
 export const WALLS = { w: 6144, h: 3072 }, CELL = 1536;
 const square = (k: number): [number, number, number, number] => [(k % 4) * CELL + 2, Math.floor(k / 4) * CELL + 2, CELL - 4, CELL - 4];
 export const PLACES = { nineveh: square(0), xianyang: square(1), alexandria: square(2), nalanda: square(3), baghdad: square(4), mani: square(5), sarajevo: square(6), dunhuang: [3 * CELL + 2, CELL + 2, 408, CELL - 4], timbuktu: [3 * CELL + 414, CELL + 2, 408, CELL - 4], lost: [3 * CELL + 826, CELL + 2, 706, 122], saved: [3 * CELL + 826, CELL + 128, 706, 122] } as const; export type Place = keyof typeof PLACES;
-/** How high the stair is at the middle of a side of the turret: the fourth is the first that it passes. */
-const tread = (k: number) => (DECK * (((k + 8 - 4) % 8) * 45 + 30)) / 390;
 /** Where each hangs: the side of the turret, the middle of the picture across and upwards, and its size. */
 export const HUNG: [Place, side: number, x: number, y: number, w: number, h: number][] = [
   ...(["nineveh", "xianyang", "alexandria", "nalanda", "baghdad", "mani", "sarajevo"] as Place[]).map((p, i): [Place, number, number, number, number, number] => { const k = (4 + i) % 8, s = k === 2 ? 1.12 : 1.24; return [p, k, 0, tread(k) + (k === 2 ? 1.74 : 2.06), s, s]; }),

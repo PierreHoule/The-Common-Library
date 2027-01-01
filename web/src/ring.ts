@@ -49,8 +49,8 @@ export const riseAt = (along: number) => GALLERY + (DECK - GALLERY) * Math.min(1
 /** Round stairs where two wings meet, from the garden and one of the wings up to the terrace. Angles within one are counted from the direction that leads outwards. */
 export const TURRET = { r: 26.3, inner: 1.78, outer: 2.12, foot: 150 * D, climb: 390 * D, steps: 33, garden: 0, wing: 127 * D, top: PI, walk: 1.05, pole: 0.16 };
 export const TURRETS = [0, 1, 2, 3].map((k) => { const a = PI / 4 + (k * PI) / 2; return { a, x: Math.cos(a) * TURRET.r, z: Math.sin(a) * TURRET.r }; });
-/** The turret between the lobby and the villa: its walls are painted (frieze.ts). */
-export const STORIED = 2;
+/** Each turret is a world of its own. Between the lobby and the villa its walls tell how libraries were lost (frieze.ts); between the villa and the winter garden a painted garden climbs with the stairs (grove.ts); between the winter garden and the Sorting Hall it is a station of the Alphabet line (metro.ts); and between the Sorting Hall and the lobby a red thread runs through a tower of drawers (filing.ts). */
+export const STORIED = 2, GARDENED = 3, LETTERED = 0, THREADED = 1;
 /** How far the ring reaches where a turret stands: angles from the middle of the turret, and how far out its wall is there. Floors and ceilings end within that wall. */
 export const REACH = (() => { const q = (TURRET.inner + TURRET.outer) / 2, t = q * Math.tan(PI / 8), side: [number, number] = [Math.atan2(q, TURRET.r - t), Math.hypot(q, TURRET.r - t)], front: [number, number] = [Math.atan2(t, TURRET.r - q), Math.hypot(t, TURRET.r - q)]; return [[-side[0], side[1]], [-front[0], front[1]], [0, TURRET.r - q], front, side] as [number, number][]; })();
 /** The nearest turret, and a place in it: how far from its pole, and the angle there. */

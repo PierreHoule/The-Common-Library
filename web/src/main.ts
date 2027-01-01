@@ -58,7 +58,11 @@ import { onStair, pointed, toLift, toShelf, under as deepPlan, wholeWay, Way } f
 import { floor, world } from "./walk.ts";
 import { Outside } from "./outside.ts";
 import { gaze } from "./flora.ts";
-import { abroad as beyond, BENCHES, DECK, DESKS, land, LOBBY, neighbours, outlook, type Pad, PADS, part as partOf, PARTING, TEMPLE, templeFloor } from "./ring.ts";
+import type { Told } from "./climb.ts";
+import { filingTold } from "./filing.ts";
+import { groveTold } from "./grove.ts";
+import { glide as glimmer, light as lightWay, metroTold } from "./metro.ts";
+import { abroad as beyond, BENCHES, DECK, DESKS, GARDENED, land, LETTERED, LOBBY, neighbours, outlook, type Pad, PADS, part as partOf, PARTING, TEMPLE, templeFloor, THREADED, TURRETS } from "./ring.ts";
 import { DRONE, FLIGHT } from "./droneplan.ts";
 import { held as bounded, Notches, viewAt, written as times, zoomAt } from "./zoom.ts";
 import { cut, Film } from "./film.ts";
@@ -871,6 +875,9 @@ const lens = {
 };
 const LAMP = [[-0.95, 0, -0.35], [0.95, 0.95, 0.4]] as const;
 /** The same in the sun room, the wings and the garden: seats, the lift, and what is not finished yet. */
+/** What can be asked about in the turret that one stands in. */
+const towers = new Map<number, Told[]>();
+const toldHere = () => { const k = TURRETS.reduce((b, t, i) => (Math.hypot(t.x - visitor.x, t.z - visitor.z) < Math.hypot(TURRETS[b].x - visitor.x, TURRETS[b].z - visitor.z) ? i : b), 0); if (!towers.has(k)) towers.set(k, k === GARDENED ? groveTold() : k === LETTERED ? metroTold() : k === THREADED ? filingTold() : []); return towers.get(k)!; };
 function roam(d: Vector3) {
   const p = camera.position, on = (says: string, act: () => unknown) => ({ book: null as Placed | null, says, act: () => void act() }), place = partOf(visitor.x, visitor.z, visitor.y), near: [number, ReturnType<typeof on>][] = [], add = (m: Matrix4, lo: readonly number[], hi: readonly number[], most: number, thing: () => ReturnType<typeof on>) => { const t = hitBox(m, [...lo], [...hi], p, d); if (t < most) near.push([t, thing()]); };
   if (visitor.y > DECK - 0.3 && inLift(visitor.x, visitor.z)) return d.x > -0.82 * Math.hypot(d.x, d.z) ? on("The buttons of the lift: down to the library, or to the Closed Stacks", choose) : null;
@@ -880,6 +887,7 @@ function roam(d: Vector3) {
     SKYWARD.forEach((m, k) => { const [name, , tells] = INSTRUMENTS[k], w = SKYLIT.w / 2; add(m, [-w, SKYLIT.sill, -SKYLIT.deep], [w, SKYLIT.shelf + 0.66, 0.26], 6, () => on(name, () => whisper(tells, 13000))); add(m, [-w, SKYLIT.shelf + 0.66, -SKYLIT.deep], [w, SKYLIT.spring + w, 0], 7, () => on(`The stars of the ${SIGNS[k][0]}`, () => whisper(`The stars of the ${SIGNS[k][0]}, as they really stand in the sky. Each niche round the drum has one of the twelve signs of the zodiac.`, 8000))); });
     for (const a of DESKS.angles) add(outward(a, DESKS.r, DECK), [-DESKS.w / 2, 0, -0.75], [DESKS.w / 2, 1.0, DESKS.d / 2], 5, () => on("A reading desk: sit down", () => sit([Math.cos(a) * 10.78, DECK, Math.sin(a) * 10.78], a, -0.62, 0.42)));
   }
+  if (place === "turret") for (const t of toldHere()) if (Math.abs(t.m.elements[13] + (t.lo[1] + t.hi[1]) / 2 - p.y) < 1.9) add(t.m, t.lo, t.hi, 3.4, () => on(t.says, () => { if (t.lights !== undefined) lightWay(t.lights); whisper(t.tells, 14000); }));
   if (place === "garden" || place === "terrace") add(outside.drone.matrix, [-1.0, 0, -1.5], [1.0, 1.3, 1.6], 9, () => outside.drone.bound ? on("The drone, on its way", () => undefined) : on("The drone: get in and fly", () => void embark()));
   // An empty pad calls it, from wherever it stands.
   if (!outside.drone.bound) for (const p of PADS) if (place === p.name && outside.drone.empty(p)) add(new Matrix4().setPosition(p.x, p.y, p.z), [-p.r * 0.9, -0.2, -p.r * 0.9], [p.r * 0.9, 0.04, p.r * 0.9], 12, () => on("The landing pad: call the drone", () => summon(p)));
@@ -1147,7 +1155,7 @@ async function open() {
   const world = (dt: number) => {
     lamps(dt); stage.advanceTweens(dt); lectern.update(dt); if (visitor.riding && down) visitor.air!.set(visitor.x, lift.y + EYE, visitor.z);
     const who = down ? { x: 99, y: -99, z: 99, eye: AWAY, seated: false, talking: talk.open } : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.y, z: camera.position.z, eye: camera.position, seated: reader.seated, talking: talk.open };
-    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); front.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
+    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); glimmer(dt, motion.still); front.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -1211,7 +1219,7 @@ async function open() {
     /** How far the eyes have grown used to the colour of the light. */ get white() { return U.uWhite.value.toArray(); },
     /** Once the aquarium has been set up. */ get tank() { return fill_().then(() => tank!.stock); },
     /** Once the volumes of the lobby stand on their shelves. */ get tomes() { return shelveTomes().then(() => tomes); }, get listed() { return listed; },
-    hour: setHour, views: Object.keys(VIEWS), get outside() { return outside; }, get front() { return front; }, get turrets() { return turrets; }, get books() { return placed.length; }, get left() { return stocked.left; }, get sorting() { return sorting || stale > 0; }, office, workshop, upkeep, wire, compare, visit: attend, doorway: doors, info: () => ({ ...gl.info.render, ...gl.info.memory, size: picture.size }),
+    hour: setHour, views: Object.keys(VIEWS), get outside() { return outside; }, get front() { return front; }, get turrets() { return turrets; }, way: lightWay, get books() { return placed.length; }, get left() { return stocked.left; }, get sorting() { return sorting || stale > 0; }, office, workshop, upkeep, wire, compare, visit: attend, doorway: doors, info: () => ({ ...gl.info.render, ...gl.info.memory, size: picture.size }),
     /** Milliseconds a frame takes, waiting for the graphics card each time. */
     time(frames = 40) { const c = gl.getContext() as WebGL2RenderingContext, b = new Uint8Array(4), one = () => { gl.info.reset(); U.uTime.value += 0.016; draw(); gl.setRenderTarget(null); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, b); };
       one(); const t: number[] = []; for (let k = 0; k < frames; k++) { const s = performance.now(); one(); t.push(performance.now() - s); } t.sort((a, z) => a - z); return { median: t[frames >> 1], worst: t[Math.floor(frames * 0.95)], best: t[0] }; },
