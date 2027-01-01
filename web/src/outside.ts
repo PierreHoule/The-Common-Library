@@ -14,6 +14,7 @@ import * as stage from "./stage.ts";
 import { put, scene, surface, tex, U } from "./stage.ts";
 import { glazing } from "./stained.ts";
 import { buildGrounds } from "./grounds.ts";
+import { Maze } from "./maze.ts";
 import { posted } from "./waymarks.ts";
 import { buildWings, SIGNS, WORDS } from "./wings.ts";
 import { furnish, hallAt } from "./lobby.ts";
@@ -66,7 +67,7 @@ export class Outside {
   private gl: WebGLRenderer; private taps: number; private sky: WebGLCubeRenderTarget; private paint: Scene; private maps: WebGLRenderTarget[]; private mirror = new Mirror(); private pool: WebGLRenderTarget; private water: Mesh; private blank: ShaderMaterial;
   /** What is only in one wing, and whether that wing is in sight: see `neighbours` in ring.ts. */
   private owned: Record<"winter" | "hall" | "villa" | "sorting" | "den" | "works", Mesh[]> = { winter: [], hall: [], villa: [], sorting: [], den: [], works: [] }; readonly near_ = { winter: true, hall: true, villa: true, sorting: true, den: true, works: true };
-  private flora: Flora; private beds: Beds; readonly greenery: Greenery; readonly pond: Pond; private grass: Grass; readonly drone: Drone; readonly stars: Stars; private probes = new Map<string, Data3DTexture[]>();
+  private flora: Flora; private beds: Beds; readonly greenery: Greenery; readonly pond: Pond; private grass: Grass; readonly drone: Drone; readonly maze: Maze; readonly stars: Stars; private probes = new Map<string, Data3DTexture[]>();
 
   /** The garden as one sees it from the bay of the winter garden, and from the villa: taken once for every hour. */
   private views = [4096, 5120, 5120].map((wide) => new WebGLRenderTarget(wide, 1408, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true })); private panes: Mesh[] = []; private seen = { value: 0 };
@@ -104,7 +105,7 @@ export class Outside {
     this.pool = new WebGLRenderTarget(2, 2, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
     this.water = put(waterMesh(), new ShaderMaterial({ name: "water", glslVersion: GLSL3, vertexShader: WATER_VERTEX, fragmentShader: waterFragment(taps, GARDEN_LIGHT), transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...U, uTex: { value: tex.stone }, uMirror: { value: this.pool.texture }, uMirrorMatrix: { value: this.mirror.matrix }, uMirrorOn: { value: 1 } } }), scene, stage.OUTSIDE);
     this.water.renderOrder = 1;
-    this.flora = new Flora(gl, TREES, taps, stage.OUTSIDE, this, reach); this.beds = new Beds(taps, this, this.flora.dark, reach); this.grass = new Grass(taps); this.greenery = new Greenery(taps, this, this.flora.dark, reach); this.pond = new Pond(taps, this, this.flora.dark);
+    this.flora = new Flora(gl, TREES, taps, stage.OUTSIDE, this, reach); this.beds = new Beds(taps, this, this.flora.dark, reach); this.maze = new Maze(taps, this, (kind, own) => this.skin(kind, "garden", own as Record<string, IUniform>), this.flora.dark, reach); this.grass = new Grass(taps); this.greenery = new Greenery(taps, this, this.flora.dark, reach); this.pond = new Pond(taps, this, this.flora.dark);
     this.stars = new Stars(gl, (kind, place, own) => this.skin(kind, place, own), { wide: this.wide, blank, again: () => { if (this.lit) this.shadow(1); } });
     this.drone = new Drone(gl, (kind, own) => this.skin(kind, "garden", own as Record<string, IUniform>), this.near, this.wide);
     // The sky.
@@ -204,7 +205,7 @@ export class Outside {
     view.viewport.set(0, 0, view.width, view.height); view.scissorTest = false; gl.autoClear = auto; this.water.visible = true; for (const m of this.panes) m.visible = true; U.uEye.value.copy(was);
   }
   /** What stands near is drawn whole, and what is far off more simply. */
-  update(x: number, y: number, z: number) { this.flora.update(x, z); this.beds.update(x, z); const r = Math.hypot(x, z), near = r < 13 || (x > 0 && (Math.abs(z) < x * 1.7 || r > 26)); this.greenery.show(near && this.near_.winter); this.pond.show(near && this.near_.winter); if (near && this.near_.winter) { this.greenery.update(x, z); this.pond.update(x, y, z); } this.villa.show(this.near_.villa && (r < 13 || (z < 0 && (Math.abs(x) < -z * 1.7 || r > 26)))); this.villa.update(x, y, z); this.grass.update(y, this.slit); }
+  update(x: number, y: number, z: number) { this.flora.update(x, z); this.beds.update(x, z); this.maze.update(x, z); const r = Math.hypot(x, z), near = r < 13 || (x > 0 && (Math.abs(z) < x * 1.7 || r > 26)); this.greenery.show(near && this.near_.winter); this.pond.show(near && this.near_.winter); if (near && this.near_.winter) { this.greenery.update(x, z); this.pond.update(x, y, z); } this.villa.show(this.near_.villa && (r < 13 || (z < 0 && (Math.abs(x) < -z * 1.7 || r > 26)))); this.villa.update(x, y, z); this.grass.update(y, this.slit); }
   resize(w: number, h: number) { this.pool.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); }
   /** Whether the lake may be in sight. Within the wings that is seldom so. */
   wet = true;

@@ -906,7 +906,7 @@ function roam(d: Vector3) {
   if (!outside.drone.bound) for (const p of PADS) if (place === p.name && outside.drone.empty(p)) add(new Matrix4().setPosition(p.x, p.y, p.z), [-p.r * 0.9, -0.2, -p.r * 0.9], [p.r * 0.9, 0.04, p.r * 0.9], 12, () => on("The landing pad: call the drone", () => summon(p)));
   // The teleportals: their boards, and the films one steps through.
   if (place === "garden" || place === "terrace") for (let k = 0; k < RINGS; k++) { const q = PORTALS[k], t = !!q.deck === (place === "terrace") && Math.hypot(q.x - p.x, q.z - p.z) < 26 ? portals.pointed(k, p, d) : null; if (t) near.push([t.far, t.line !== null ? on(t.line === portals.to[k] ? `It leads to ${PORTALS[t.line].to}` : `Let it lead to ${PORTALS[t.line].to}`, () => portals.lead(k, t.line!)) : on(`Teleportal to ${PORTALS[portals.to[k]].to}: step through`, () => passage(k))]); }
-  if (place === "garden") for (const t of marks()) if (Math.hypot(t.m.elements[12] - p.x, t.m.elements[14] - p.z) < 9) add(t.m, t.lo, t.hi, 6, () => on(t.says, () => whisper(t.tells, 13000)));
+  if (place === "garden") for (const t of [...marks(), ...outside.maze.told()]) if (Math.hypot(t.m.elements[12] - p.x, t.m.elements[14] - p.z) < 9) add(t.m, t.lo, t.hi, 6, () => on(t.says, () => whisper(t.tells, 13000)));
   if (place === "garden") for (const b of BENCHES) { if (Math.hypot(b.x - p.x, b.z - p.z) > 12) continue; const x = b.x + Math.cos(b.look) * 0.72, z = b.z + Math.sin(b.look) * 0.72; add(outward(b.look, 0).setPosition(b.x, b.y, b.z), LAMP[0], LAMP[1], 11, () => on("A bench: sit down", () => sit([x, floor(x, z, b.y) ?? land(x, z), z], b.look, 0.7, 0.44))); }
   if (place === "wing") {
     for (const [a, name] of ROOMS) add(outward((a * Math.PI) / 180, 13.36), [-0.6, 0, -0.3], [0.6, 2.4, 0.1], 5, () => (name === "Androids" ? on("The androids' room: one enters from the Sorting Hall", () => whisper("The androids' room. This door is walled up: one enters it by the arch in the Sorting Hall.", 6000)) : name === "Lift maintenance" ? on("Lift maintenance: one enters from the Sorting Hall", () => whisper("The lift's machine room. This door is kept locked: one enters it from the Sorting Hall.", 6000)) : on(`${name}: shut while the wings are being built`, () => whisper(`${name}. It opens when the wings are finished.`, 4000))));
@@ -1214,7 +1214,7 @@ async function open() {
     if (!digging && !posing && visitor.z > 7.4 && visitor.y < 1 && !far()) void dig().catch(() => {});          // on the way to the lift, so that it need not be waited for
     world(dt);
     visitor.hold = byKeys || Math.abs(mouse.x) > 1 || document.pointerLockElement === canvas ? [0, 0] : [mouse.x * camera.aspect, mouse.y];
-    if (!reader.seated) { advance(dt, Number(settings.speed)); through(); } if (!down) soar(dt); lens.update(dt); glass.update(dt);
+    if (!reader.seated) { advance(dt, Number(settings.speed)); through(); if (!down && !visitor.flying) outside.maze.follow(visitor.x, visitor.z); } if (!down) soar(dt); lens.update(dt); glass.update(dt);
     guide.update(dt, down ? AWAY : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.eye - EYE, z: camera.position.z }); aim();
     if (down) { attended(); below!.update(eye, facing, Math.min(20, Math.max(2.5, dt * 400))); }      // the slower the card, the longer this has nothing else to do
     else { adapt(arrived ? 1e3 : dt); arrived = false; lettered(); }

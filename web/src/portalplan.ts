@@ -1,4 +1,4 @@
-// The teleportals: five round rings of stone on the estate, each of which shows another of these places and leads there, and a round
+// The teleportals: six round rings of stone on the estate, each of which shows another of these places and leads there, and a round
 // window in the floor of the Rotunda that leads to all of them. Where they stand, and how one comes out on the other side. Plain
 // arithmetic, tested without a browser.
 
@@ -8,7 +8,8 @@ const at = (name: string, to: string, x: number, z: number, [p, q]: [number, num
 /** The rings, and last the window in the floor. */
 export const PORTALS: Portal[] = [
   at("FRONT DOOR", "the front door", -43, -9, [-29.5, 0.5], 12), at("TERRACE", "the terrace", 0, 21.8, [0, 0], 9.5, true), at("OBSERVATORY", "the observatory", 36.5, -40.5, [58, -58], 15),
-  at("TEMPLE", "the temple by the lake", -87, -80.5, [-84, -88], 4.8), at("FAR SHORE", "the far shore of the lake", -104, -4, [-30, 0], 50), at("ROTUNDA", "the Rotunda", 0, 4, [0, 0], 2.6),
+  at("TEMPLE", "the temple by the lake", -87, -80.5, [-84, -88], 4.8), at("FAR SHORE", "the far shore of the lake", -104, -4, [-30, 0], 50), at("MAZE", "the maze of forking paths", 50.9, 31.0, [54 - 10 * 0.145, 51 - 10 * 0.99], 9),
+  at("ROTUNDA", "the Rotunda", 0, 4, [0, 0], 2.6),
 ];
 export const RINGS = PORTALS.length - 1, ROTUNDA = RINGS;
 /** The opening of a ring, the height of its middle, how broad and how deep the stone is, and from how near one is taken through. */
@@ -18,7 +19,7 @@ export const WINDOW = { glass: 0.5, r: 0.74 };
 /** The board beside each ring: how far to the right of whoever looks in, how far before it, how high, and how large. */
 export const BOARD = { side: 1.86, before: 0.42, high: 1.02, size: 0.46 };
 /** Where each leads until somebody chooses otherwise. */
-export const FIRST = [2, 2, 0, 0, 3, 2];
+export const FIRST = [2, 2, 0, 0, 3, 0, 2];
 /** Where a ring can lead, in the order of its board. */
 export const choices = (k: number) => PORTALS.map((_, j) => j).filter((j) => j !== k);
 

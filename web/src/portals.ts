@@ -61,17 +61,17 @@ function write(c: Pen, k: number, to: number) {
 }
 /** The names round the window, those above its middle upright from the south, those below it too. */
 function names() {
-  const n = 1024, c = Object.assign(document.createElement("canvas"), { width: n, height: n }).getContext("2d")!, R = ((WINDOW.glass + WINDOW.r) / 2 / WINDOW.r) * (n / 2); c.fillStyle = "#000"; c.fillRect(0, 0, n, n); c.strokeStyle = c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `600 62px ${FACE}`;
+  const n = 1024, c = Object.assign(document.createElement("canvas"), { width: n, height: n }).getContext("2d")!, R = ((WINDOW.glass + WINDOW.r) / 2 / WINDOW.r) * (n / 2); c.fillStyle = "#000"; c.fillRect(0, 0, n, n); c.strokeStyle = c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `600 56px ${FACE}`;
   for (const r of [WINDOW.glass + 0.022, WINDOW.r - 0.022]) { c.lineWidth = 5; c.beginPath(); c.arc(n / 2, n / 2, (r / WINDOW.r) * (n / 2), 0, 7); c.stroke(); }
   PORTALS.slice(0, RINGS).forEach((p, k) => {
-    const mid = middle(k), low = Math.sin(mid) > 0.3, s = low ? -1 : 1, wide = [...p.name].map((l) => c.measureText(l).width + 7), all = wide.reduce((a, b) => a + b, 0); let w = -all / 2;
+    const { mid, half } = ROOM[k], low = Math.sin(mid) > 0.3, s = low ? -1 : 1, wide = [...p.name].map((l) => c.measureText(l).width + 7), all = wide.reduce((a, b) => a + b, 0); let w = -all / 2;
     [...p.name].forEach((l, i) => { const a = mid + (s * (w + wide[i] / 2)) / R; w += wide[i]; c.save(); c.translate(n / 2 + Math.cos(a) * R, n / 2 + Math.sin(a) * R); c.rotate(a + (low ? -PI / 2 : PI / 2)); c.fillText(l, 0, 3); c.restore(); });
-    for (const e of [-PI / 5, PI / 5]) { const a = mid + e; c.beginPath(); c.arc(n / 2 + Math.cos(a) * R, n / 2 + Math.sin(a) * R, 8, 0, 7); c.fill(); }
+    { const a = mid + half; c.beginPath(); c.arc(n / 2 + Math.cos(a) * R, n / 2 + Math.sin(a) * R, 8, 0, 7); c.fill(); }
   });
   return Object.assign(new CanvasTexture(c.canvas), { minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 12 });
 }
-/** Where the name of a ring stands in the brass: angles on the sheet, clockwise from the right. */
-const middle = (k: number) => ((([2, 0, 4, 1, 3] as const)[k] * 72 - 90) * PI) / 180;
+/** Where the name of each ring stands in the brass, and half of what it takes: angles on the sheet, clockwise from the right. Each has as much room as it has letters, in the order of the places on the ground, as far as that goes. */
+const ROOM = (() => { const order = [1, 3, 5, 0, 4, 2], need = order.map((k) => PORTALS[k].name.length + 2.6), one = PI / need.reduce((a, b) => a + b), out: { mid: number; half: number }[] = []; let a = -PI / 2 - need[0] * one; order.forEach((k, i) => { const half = need[i] * one; out[k] = { mid: a + half, half }; a += 2 * half; }); return out; })();
 const WINDOW_AT = new Matrix4().set(1, 0, 0, PORTALS[HOME].x, 0, 0, 1, 0.006, 0, -1, 0, PORTALS[HOME].z, 0, 0, 0, 1);
 
 /** A picture from another place, and the light it was taken in: how bright the eyes find it there, and what they take for white. */
@@ -124,6 +124,6 @@ export class Portals {
   /** What of the window in the floor lies there: one of its names, or the place it shows. */
   under(p: Vector3, d: Vector3): { far: number; to: number } | null {
     const f = pointedOn(WINDOW_AT, 2 * WINDOW.r, 2 * WINDOW.r, p, d, true); if (!f || f.far > 9) return null; const x = (f.x - 0.5) * 2 * WINDOW.r, y = (f.y - 0.5) * 2 * WINDOW.r, r = Math.hypot(x, y); if (r > WINDOW.r) return null; if (r < WINDOW.glass) return { far: f.far, to: this.to[HOME] };
-    const a = Math.atan2(y, x); let best = 0, least = 9; for (let k = 0; k < RINGS; k++) { const q = Math.abs(Math.atan2(Math.sin(a - middle(k)), Math.cos(a - middle(k)))); if (q < least) { least = q; best = k; } } return { far: f.far, to: best };
+    const a = Math.atan2(y, x); let best = 0, least = 9; for (let k = 0; k < RINGS; k++) { const q = Math.abs(Math.atan2(Math.sin(a - ROOM[k].mid), Math.cos(a - ROOM[k].mid))) / ROOM[k].half; if (q < least) { least = q; best = k; } } return { far: f.far, to: best };
   }
 }

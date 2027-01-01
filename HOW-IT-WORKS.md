@@ -74,6 +74,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 | Closed Stacks | `deep.ts` | `deepbuild.ts`, `below.ts` | `deepshade.ts` |
 | Garden and lake | `ring.ts` | `land.ts`, `garden.ts`, `flora.ts`, `herbs.ts`, `grounds.ts` | `outshade.ts` |
 | Round the observatory | `hillgarden.ts` | `garden.ts`, `waymarks.ts` | `land.ts`, `waymarks.ts` |
+| Maze | `forkplan.ts` | `maze.ts` | `maze.ts` |
 | Teleportals | `portalplan.ts` | `portals.ts` | `portals.ts` |
 
 `main.ts` joins it all. `stage.ts` holds what every part shares, and `build.ts` the small tools that shapes are made with. The files with measures are plain arithmetic without drawing, so they are tested without a browser.
@@ -106,6 +107,7 @@ To do only the observatory, run `node bake/stars.ts 768` in the folder `web`. Fi
 | the pictures, stations and cards in the turrets, and their words | `web/src/frieze.ts`, `grove.ts`, `metro.ts`, `filing.ts` |
 | the signs and words in the observatory | `web/src/starask.ts`, `starpaint.ts` |
 | the planets' stones and the signs on the hill | `web/src/waymarks.ts` |
+| the tales in the maze | `web/src/forkplan.ts` |
 | where the teleportals stand and what they are called | `web/src/portalplan.ts` |
 
 ## Trying things out
