@@ -162,8 +162,8 @@ async function storage() {
   try {
     const s = await (await fetch("/api/storage")).json();
     const gb = (n) => (n / 1024 ** 3).toFixed(2);
-    $("storage").textContent = `Storage: ${gb(s.used)} of ${gb(s.limit)} GB used; page cache ${gb(s.cache)} of ${gb(s.cache_limit)} GB.`
-      + (s.warning ? " Nearly full." : "") + (s.data_counted ? "" : ` Data is kept in ${s.data_dir} and not counted.`);
+    $("storage").textContent = `Storage: ${gb(s.used)} GB used, room for ${gb(s.left)} GB more; page cache ${gb(s.cache)} of ${gb(s.cache_limit)} GB.`
+      + (s.warning ? " Nearly full." : "") + (s.data_inside ? "" : ` Data is kept in ${s.data_dir}.`);
     $("storage").classList.toggle("warning", s.warning);
   } catch { $("storage").textContent = ""; }
 }

@@ -31,3 +31,5 @@ export const LEDGER = { t: 28.45, r: 21.28, y: 0.952 };
 export const ledgerAt = () => post(LEDGER.t, LEDGER.r, LEDGER.y, true), LEDGER_BOX = [[-0.26, -0.02, -0.2], [0.26, 0.1, 0.24]];
 /** An alcove of the androids' room, seen from the middle of the room. */
 export const alcoveAt = (t: number) => post(t, DEN.alcove.r, 0, true);
+/** From one number on the dial to the next, so that it holds at most twelve of them: 1, 2 or 5, or those with noughts. */
+export function marks(most: number) { for (let ten = 1; ; ten *= 10) for (const n of [1, 2, 5]) if (most <= 12 * n * ten) return n * ten; }

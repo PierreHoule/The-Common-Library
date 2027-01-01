@@ -4,7 +4,7 @@ import { bar, count, day, facts, field, line, Panel, plural, radios, row, size, 
 import { ask, button, make } from "./volume.ts";
 import type { Status } from "./wire.ts";
 
-interface Account { used: number; limit: number; warn_at: number; warning: string | boolean | null; data_dir: string; data_counted: boolean; cache: number; cache_limit: number; parts: Record<string, number>; programs: number; backups: { name: string; bytes: number; made: string | null; volumes: number | null; sound: boolean }[]; volumes: number; bin: number }
+interface Account { used: number; left: number; warning: boolean; data_dir: string; data_inside: boolean; cache: number; cache_limit: number; parts: Record<string, number>; programs: number; backups: { name: string; bytes: number; made: string | null; volumes: number | null; sound: boolean }[]; volumes: number; bin: number }
 const PARTS: Record<string, string> = { catalogue: "Catalogue, with every text and its index", maps: "Maps of the crawl", models: "Models", cache: "Records kept for a while", pinned: "Files you pinned", backups: "Back-ups" };
 const WORK: [string, string, string][] = [["words", "Rebuild the word index", "If a search misses what is plainly there."], ["meaning", "Read every volume again for its meaning", "If searches by meaning have gone astray. It is slow."], ["twins", "Look for doubles", "Volumes whose text is much the same. Cataloguing, in the Sorting Hall, shows the pairs."]];
 
@@ -19,7 +19,7 @@ export class Upkeep extends Panel {
     let a: Account;
     try { a = await ask<Account>("/api/upkeep"); } catch (e) { this.body.replaceChildren(line((e as Error).message, "warning")); if (this.hall.wire.status) this.task(this.hall.wire.status); return; }
     if (view !== this.view) return;
-    this.say(`${size(a.used)} of ${size(a.limit)} used${a.used >= a.warn_at ? ". That is past the point where I warn you" : ""}.`);
+    this.say(`The library takes up ${size(a.used)}, and there is room for ${size(a.left)} more.${a.warning ? " That is not much." : ""}`);
     const task = make("div", { className: "task" }), rest = view === "disk" ? this.disk(a) : view === "work" ? this.work() : view === "backups" ? this.backups(a) : this.move(a);
     this.body.replaceChildren(task, ...rest);
     if (this.hall.wire.status) this.task(this.hall.wire.status);
@@ -39,8 +39,8 @@ export class Upkeep extends Panel {
   private start(box: HTMLElement, what: object) { return this.attempt(box, async () => { await ask("/api/upkeep", what); await this.hall.wire.now(); }); }
 
   private disk(a: Account) {
-    const all = Object.entries(a.parts).filter(([, n]) => n > 0).map(([k, n]) => [PARTS[k] ?? k, size(n)] as const), paper = make("div", { className: "paper" }, bar(a.used / a.limit, "Disk used"), facts([...all, ["Programs and libraries", size(a.programs)], ["Together", `${size(a.used)}, of ${size(a.limit)} allowed`]]));
-    if (!a.data_counted) paper.append(line("The data lies outside the project folder, and does not count towards its limit.", "facts_"));
+    const all = Object.entries(a.parts).filter(([, n]) => n > 0).map(([k, n]) => [PARTS[k] ?? k, size(n)] as const), paper = make("div", { className: "paper" }, bar(a.used / Math.max(1, a.used + a.left), "Disk used"), facts([...all, ["Programs and libraries", size(a.programs)], ["Together", size(a.used)], ["Room for", `${size(a.left)} more`]]));
+    if (!a.data_inside) paper.append(line(`The data lies in ${a.data_dir}.`, "facts_"));
     paper.append(line(`${plural(a.volumes, "volume")} held${a.bin ? `, and ${count(a.bin)} in the bin, which take up space until it is emptied` : ""}.`, "facts_"));
     paper.append(row(button(`Clear the records kept for a while (${size(a.cache)})`, () => void this.attempt(paper, async () => { await ask("/api/upkeep/cache", undefined, "DELETE"); await this.draw("disk"); }), { disabled: !a.cache }), a.bin ? button("Look into the bin", () => this.hall.show("workshop", "bin")) : null));
     return [paper, line(`Books keep their text without these records. They are fetched again when a file is wanted, and never take more than ${size(a.cache_limit)}.`, "quiet")];

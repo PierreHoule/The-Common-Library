@@ -11,7 +11,7 @@ export interface Order {
 export interface Task { kind: string; said: string; stage?: string; done: number; total: number; job?: number; note?: string }
 export interface Status {
   shut: string | null; task: Task | null; waiting: string[]; past: { kind: string; said: string; error: string | null; at: number }[]; trouble: string | null; orders: Order[]; survey: { state: string; read: number; of: number } | null; surveyed: boolean; cart: number;
-  storage: { used: number; limit: number; warning: boolean };
+  storage: { used: number; left: number; warn: number; warning: boolean };
 }
 export const GB = 1024 ** 3;
 export const under = (s: Status | null) => s?.orders?.find((o) => ["running", "cataloguing"].includes(o.state)) ?? null;

@@ -1,6 +1,7 @@
 """Where data lives and how much of it there may be.
 
-Budget    12 GB for the whole project folder: warn at 10, refuse anything that would exceed 12
+Budget    as much as the drive with the data holds, less 2 GB that always stay free: warn when 10 GB are left.
+          Whoever wants the library to stay small sets LIMIT, for the programs and the data together
 Cache     disposable downloads, capped at 1 GB, oldest removed first
 move_data copy, verify, switch over, and only then remove the originals
 
@@ -21,12 +22,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GB = 1024 ** 3
-LIMIT, WARN, CACHE_LIMIT = 12 * GB, 10 * GB, 1 * GB
+LIMIT = None                           # bytes, such as 12 * GB; None: only the drive sets a bound
+WARN, CACHE_LIMIT = 10 * GB, 1 * GB
 DRIVE_RESERVE = 2 * GB                 # never fill a drive completely
 
 
 class StorageRefused(RuntimeError):
-    """The job would break the storage limit, or the data directory is unusable."""
+    """The drive or the storage limit has no room for the job, or the data directory is unusable."""
 
 
 def size_of(folder):
@@ -113,28 +115,33 @@ class Budget:
     def used(self):
         with self.lock:
             if self.at is None or time.monotonic() - self.at > self.rescan:
-                self.measured, self.at = size_of(self.root), time.monotonic()
+                self.measured = size_of(self.root) + (0 if self.data_inside else size_of(self.data))
+                self.at = time.monotonic()
             return self.measured
+
+    def left(self):
+        """Bytes that may still come."""
+        left = shutil.disk_usage(self.data).free - DRIVE_RESERVE
+        return max(0, left if self.limit is None else min(left, self.limit - self.used()))
 
     def require(self, estimate):
         """Raise unless `estimate` more bytes may be written to the data directory."""
-        if self.data_inside and self.used() + estimate > self.limit:
-            raise StorageRefused(f"This needs {estimate / GB:.2f} GB, but the project holds "
+        if self.limit is not None and self.used() + estimate > self.limit:
+            raise StorageRefused(f"This needs {estimate / GB:.2f} GB, but the library holds "
                                  f"{self.used() / GB:.2f} of its {self.limit / GB:.0f} GB limit.")
         free = shutil.disk_usage(self.data).free
         if estimate + DRIVE_RESERVE > free:
-            raise StorageRefused(f"Drive {self.data.anchor} has only {free / GB:.1f} GB free.")
+            raise StorageRefused(f"This needs {estimate / GB:.2f} GB, but drive {self.data.anchor} has only {free / GB:.1f} GB free, "
+                                 f"and {DRIVE_RESERVE / GB:.0f} GB always stay free.")
 
     def added(self, n):
-        if self.data_inside:
-            with self.lock:
-                self.measured += n
+        with self.lock:
+            self.measured += n
 
     def report(self, cache=None):
-        used = self.used()
-        return {"used": used, "limit": self.limit, "warn_at": self.warn,
-                "warning": used >= self.warn, "data_dir": str(self.data),
-                "data_counted": self.data_inside,
+        used, left = self.used(), self.left()
+        return {"used": used, "left": left, "warn": self.warn, "warning": left < self.warn,
+                "data_dir": str(self.data), "data_inside": self.data_inside,
                 "cache": cache.total if cache else None, "cache_limit": cache.limit if cache else None}
 
 
@@ -294,7 +301,7 @@ def main(argv):
         elif not argv:
             data = data_dir()
             r = Budget(data).report()
-            print(f"{r['used'] / GB:.2f} GB of {r['limit'] / GB:.0f} GB used. Data directory: {data}")
+            print(f"{r['used'] / GB:.2f} GB used, room for {r['left'] / GB:.0f} GB more. Data directory: {data}")
         else:
             print(__doc__)
             return 2

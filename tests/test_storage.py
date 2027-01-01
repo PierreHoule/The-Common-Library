@@ -20,7 +20,7 @@ def root(tmp_path, monkeypatch):
 def test_budget_counts_everything_and_refuses(root):
     (root / ".venv").mkdir()
     (root / ".venv" / "lib").write_bytes(b"x" * 200)
-    b = Budget(root / "data", root, limit=1500, warn=1200)
+    b = Budget(root / "data", root, limit=1500, warn=400)
     assert b.used() == 1000
     b.require(500)
     with pytest.raises(StorageRefused):
@@ -28,6 +28,23 @@ def test_budget_counts_everything_and_refuses(root):
     assert not b.report()["warning"]
     b.added(200)
     assert b.report()["warning"]
+
+
+def test_without_a_limit_only_the_drive_sets_a_bound(root, tmp_path, monkeypatch):
+    GB = storage.GB
+    monkeypatch.setattr(storage.shutil, "disk_usage", lambda path: type("Usage", (), {"free": 30 * GB}))
+    b = Budget(root / "data", root)
+    b.require(28 * GB)
+    with pytest.raises(StorageRefused, match="only 30.0 GB free"):
+        b.require(28 * GB + 1)
+    r = b.report()
+    assert (r["used"], r["left"], r["warning"]) == (800, 28 * GB, False)
+    monkeypatch.setattr(storage.shutil, "disk_usage", lambda path: type("Usage", (), {"free": 11 * GB}))
+    assert b.report()["left"] == 9 * GB and b.report()["warning"]
+    elsewhere = tmp_path / "drive"                          # books on another drive are part of the library too
+    elsewhere.mkdir()
+    (elsewhere / "book").write_bytes(b"b" * 50)
+    assert Budget(elsewhere, root).used() == 850
 
 
 def test_cache_stays_under_its_cap_oldest_first(root):

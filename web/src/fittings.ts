@@ -5,7 +5,7 @@ import { Box3, CanvasTexture, ExtrudeGeometry, LinearFilter, LinearMipmapLinearF
 import { instances, pick, setDown, Titles, type Book, type Placed } from "./books.ts";
 import { dice, Part, type Finish } from "./build.ts";
 import { CART, WING } from "./plan.ts";
-import { at, GAUGE, gaugeAt, hatchAt, trayAt } from "./posts.ts";
+import { at, GAUGE, gaugeAt, hatchAt, marks, trayAt } from "./posts.ts";
 import { DECK, OUT, TURRET, TURRETS } from "./ring.ts";
 import { move } from "./room.ts";
 import { door, frontAt, frontLeaf, kit, TURRET_DOORS, turretSide } from "./shell.ts";
@@ -246,20 +246,20 @@ export class Gauge {
       rim.forEach((v, k) => p.i.push(o, v, rim[(k + 1) % 64]));
     }, own), m);
     this.needle = made("figure", (p) => { p.poly([[-0.007, -0.07, 0], [0.007, -0.07, 0], [0.0045, 0.2, 0], [0, 0.262, 0], [-0.0045, 0.2, 0]], [0, 0, 1], I, { ao: 4, extra: [-1, 0] }); p.lathe([[0.02, -0.003], [0.02, 0.006], [0.008, 0.012], [0, 0.013]], 20, turnX(Math.PI / 2), brass); }, own);
-    this.read(0, 12, 10, ""); this.set();
+    this.read(0, 100, 10, ""); this.set();
   }
-  /** Bytes used, the limit, where the warning begins, and a line about the order in hand. */
-  read(used: number, limit: number, warn: number, line: string) {
-    this.want = Math.min(1.04, used / limit);
-    const label = `${limit}|${warn}|${used.toFixed(1)}|${line}`;
+  /** Gigabytes used, how many more there is room for, how few of them call for a warning, and a line about the order in hand. */
+  read(used: number, left: number, few: number, line: string) {
+    const limit = Math.max(1, used + left), step = marks(limit), warn = Math.max(0, limit - few); this.want = used / limit;
+    const label = `${Math.round(limit)}|${used.toFixed(1)}|${Math.round(left)}|${line}`;
     if (label === this.drawn) return;
     this.drawn = label;
     const { c } = this, serif = '"Palatino Linotype",Palatino,Georgia,serif', from = Math.PI * 0.78, sweep = Math.PI * 1.44, a = (v: number) => from + (v / limit) * sweep;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#fff"; c.fillRect(0, 0, 1024, 1024); c.translate(512, 512); c.textAlign = "center"; c.textBaseline = "middle"; c.letterSpacing = "0px";
     c.lineWidth = 34; c.strokeStyle = "#9c3a22"; c.beginPath(); c.arc(0, 0, 402, a(warn), a(limit)); c.stroke();
     c.strokeStyle = c.fillStyle = "#1a2230"; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 424, from, from + sweep); c.stroke(); c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 380, from, from + sweep); c.stroke();
-    for (let v = 0; v <= limit * 4 + 1e-6; v++) { const g = a(v / 4), big = v % 4 === 0; c.lineWidth = big ? 7 : 3; c.beginPath(); c.moveTo(Math.cos(g) * 424, Math.sin(g) * 424); c.lineTo(Math.cos(g) * (big ? 362 : 396), Math.sin(g) * (big ? 362 : 396)); c.stroke(); if (big && (limit <= 14 || v % 20 === 0)) { c.font = `600 56px ${serif}`; c.fillText(String(v / 4), Math.cos(g) * 318, Math.sin(g) * 318); } }
-    c.font = `600 50px ${serif}`; c.letterSpacing = "8px"; c.fillText("DISK · DISQUE", 0, 116, 420); c.letterSpacing = "0px"; c.font = `italic 46px ${serif}`; c.fillStyle = "#5a2a1c"; c.fillText(`${used.toFixed(1)} of ${limit} GB`, 0, 172, 380);
+    for (let v = 0; v <= (limit / step) * 4 + 1e-6; v++) { const g = a((v / 4) * step), big = v % 4 === 0; c.lineWidth = big ? 7 : 3; c.beginPath(); c.moveTo(Math.cos(g) * 424, Math.sin(g) * 424); c.lineTo(Math.cos(g) * (big ? 362 : 396), Math.sin(g) * (big ? 362 : 396)); c.stroke(); if (big) { c.font = `600 ${limit < 1000 ? 56 : 44}px ${serif}`; c.fillText(String((v / 4) * step), Math.cos(g) * 318, Math.sin(g) * 318); } }
+    c.font = `600 50px ${serif}`; c.letterSpacing = "8px"; c.fillText("DISK · DISQUE", 0, 116, 420); c.letterSpacing = "0px"; c.font = `italic 46px ${serif}`; c.fillStyle = "#5a2a1c"; c.fillText(`${used.toFixed(1)} GB · room for ${Math.round(left)}`, 0, 172, 380);
     c.fillStyle = "#1a2230"; c.fillRect(-190, 250, 380, 92); c.fillStyle = "#f4ead2"; c.font = `600 50px ${serif}`; c.fillText(line || "no order in hand", 0, 298, 350);
     this.texture.needsUpdate = true;
   }

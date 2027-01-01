@@ -139,6 +139,4 @@ def account(library, root=ROOT):
     data = library.folder
     parts = {"catalogue": size_of(data / "catalogue"), "maps": size_of(data / "index"), "models": size_of(data / "models"),
              "cache": size_of(data / "cache"), "pinned": size_of(data / "pinned"), "backups": size_of(data / "backups")}
-    whole = library.budget.used()
-    inside = sum(parts.values()) if library.budget.data_inside else 0
-    return {"parts": parts, "programs": max(0, whole - inside)}
+    return {"parts": parts, "programs": max(0, library.budget.used() - sum(parts.values()))}

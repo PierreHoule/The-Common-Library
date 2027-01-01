@@ -709,7 +709,7 @@ function worked(s: Status, before: Status | null) {
   if (before?.shut) { said(""); stale = 1; carted = 0; }
   const o = under(s), first = !before, waiting = s.orders.filter((x) => x.state === "planned").length, busy = s.orders.filter((x) => ["queued", "running", "cataloguing"].includes(x.state)).length;
   trays.show([waiting, busy, s.cart ? Math.max(1, Math.ceil(s.cart / 25)) : 0]); goods.lit = slings.lit = busy > 0;
-  gauge.read(s.storage.used / GB, Math.round(s.storage.limit / GB), upkeepWarn, o ? `order ${o.id}: ${Math.floor(share(o) * 100)}%` : busy ? "an order waits" : "");
+  gauge.read(s.storage.used / GB, s.storage.left / GB, s.storage.warn / GB, o ? `order ${o.id}: ${Math.floor(share(o) * 100)}%` : busy ? "an order waits" : "");
   registrar.mood = s.cart ? 4 : busy ? 3 : waiting ? 2 : 0;
   // Books that came while the room was open are brought in on the cart. Those that were here before stand there already.
   if (s.cart !== carted && !sorting) {
@@ -718,8 +718,6 @@ function worked(s: Status, before: Status | null) {
     else if (cart.here) void registrar.take();
   }
 }
-/** Gigabytes at which the dial turns red. The service warns at the same point. */
-const upkeepWarn = 10;
 
 async function visit(cabinet: number) { await ashore(); const s = cards.stand(cabinet); done(); show(null); alone(cards); await glide(s.at, s.look); cards.show("look"); }
 /** Stand before the lectern. */

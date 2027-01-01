@@ -99,7 +99,7 @@ Press O, or go through the south doors into the Sorting Hall and click Aquinas, 
 6. Aquinas fetches the books on a cart from the hatch. Look them over if you like, then press "Shelve them".
 
 An order can be stopped and taken up again, and it survives closing the library. "Only when I have left the library" makes it wait until the page has been closed
-for about 45 seconds; the program in its window has to stay open. A download over 1 GB needs a second tick, and an order that would go past the storage limit is refused.
+for about 45 seconds; the program in its window has to stay open. A download over 1 GB needs a second tick, and an order for which the drive has no room is refused: 2 GB always stay free on it. The books can lie on another drive: "Upkeep", "Move the data".
 
 "Crawls" shows whether a newer crawl is out, and fetches its map if you ask.
 

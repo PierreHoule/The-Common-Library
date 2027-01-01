@@ -42,7 +42,7 @@ Everything slow happens one thing at a time, in the one thread of `works.py`.
 - **Pages are strangers.** Their text only ever reaches the screen as plain text (`textContent`), never as markup. The room may load nothing from outside, which the security policy in `service.py` enforces. Links in a page go through the library.
 - **Page text never decides anything.** With a language model turned on, one call plans and another speaks. The planner never sees page text, and the service checks whatever it proposes. The speaker sees page text, and can do nothing (`librarian.py`, `mind.py`).
 - **Two steps** for whatever downloads, deletes or changes many volumes: first what it would do, then a signature (`workrooms.py`). Changes by hand can be undone (`curation.py`).
-- **A storage limit** of 12 GB for the whole project folder, with a warning at 10 (`LIMIT` and `WARN` in `storage.py`).
+- **Room on the drive.** Nothing is written that would leave less than 2 GB free on the drive with the books, and a warning comes when there is room for less than 10 GB more. To keep the library small, set `LIMIT` in `storage.py`, for example to `12 * GB`.
 
 ## The Closed Stacks
 
@@ -88,7 +88,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 |---|---|
 | which pages the first collection has | `seeds.yaml` |
 | the crawl that is used | "Crawls" at the registrar's counter; the first one is `CRAWL` in `commonlibrary/__init__.py` |
-| the size limit | `commonlibrary/storage.py` |
+| how large the library may grow | `LIMIT` in `commonlibrary/storage.py` |
 | which sites count as adult | `commonlibrary/restricted.py` |
 | the hours, the lamps, the sun | `web/src/light.ts`, then bake |
 | the plants and flower beds | `web/src/garden.ts`, `species.ts` |

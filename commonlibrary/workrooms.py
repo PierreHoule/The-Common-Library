@@ -255,7 +255,7 @@ def add_routes(app: FastAPI, library, works):
     @app.get("/api/upkeep")
     def account():
         r = library.storage()
-        return {k: r[k] for k in ("used", "limit", "warn_at", "warning", "data_dir", "data_counted", "cache", "cache_limit")} | upkeep.account(library, library.root) | {
+        return {k: r[k] for k in ("used", "left", "warning", "data_dir", "data_inside", "cache", "cache_limit")} | upkeep.account(library, library.root) | {
             "backups": upkeep.backups(library), "volumes": library.catalogue.db.execute("SELECT count(*) FROM volume WHERE withdrawn IS NULL").fetchone()[0],
             "bin": library.catalogue.db.execute("SELECT count(*) FROM volume WHERE withdrawn IS NOT NULL").fetchone()[0]}
 

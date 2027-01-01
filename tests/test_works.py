@@ -11,7 +11,7 @@ from commonlibrary import orders
 from commonlibrary.library import Library
 from commonlibrary.net import Blocked
 from commonlibrary.service import create_app
-from commonlibrary.storage import GB, Lock
+from commonlibrary.storage import Lock
 from commonlibrary.works import Works
 from fakecrawl import Crawl, Net, Reader, article, sorter
 
@@ -280,7 +280,7 @@ def test_the_limit_and_the_large_download(house, monkeypatch):
     h.library.budget.limit = 1
     assert "limit" in say(h, "GET", f"/api/orders/{q['id']}")["refused"]
     say(h, "POST", f"/api/orders/{q['id']}/sign", {}, 507)
-    h.library.budget.limit = 12 * GB
+    h.library.budget.limit = None
     monkeypatch.setattr("commonlibrary.works.LARGE", 1000)
     assert "GB" in say(h, "POST", f"/api/orders/{q['id']}/sign", {}, 409)["error"]
     say(h, "POST", f"/api/orders/{q['id']}/sign", {"large": True})

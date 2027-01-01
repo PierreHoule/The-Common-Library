@@ -342,13 +342,11 @@ class Works:
             return {"shut": self.shut, "task": self.task}
         q = self.library.catalogue.db.execute
         ids = [r[0] for r in q("SELECT id FROM job WHERE kind IS NOT NULL ORDER BY state = 'planned' DESC, id DESC LIMIT 20")]
-        budget = self.library.budget
-        used = budget.used()
         return {"shut": None, "task": self.task, "waiting": [UPKEEP[t["kind"]] for t in self.asked], "past": self.past, "trouble": self.trouble,
                 "orders": [self.order(n) for n in ids], "survey": self.survey and self.survey.report() if self.survey and self.survey.state != "done" else None,
                 "surveyed": bool(self.survey and self.survey.state == "done"),
                 "cart": q(f"SELECT count(*) FROM volume WHERE {OPEN} AND {ON_CART}").fetchone()[0],
-                "storage": {"used": used, "limit": budget.limit, "warning": used >= budget.warn}}
+                "storage": {k: v for k, v in self.library.budget.report().items() if k in ("used", "left", "warn", "warning")}}
 
 
 def explain(e):
