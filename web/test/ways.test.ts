@@ -153,4 +153,17 @@ test("off the stairs of a turret one looks as high as before them, above and bel
   const top = at(TURRET.top, 2.5); put([top[0], DECK, top[2]], towards(top, t.x, t.z), -0.1); assert.ok(walk(false)[0] < -0.6, "the view sinks on the way"); rest(6); assert.ok(Math.abs(visitor.pitch + 0.1) < 0.01, `on the floor: ${visitor.pitch}`);
   // Whoever turns the view themselves once they are there keeps it as they want it.
   start(); walk(true); look(0, 0.2); const own = visitor.pitch; rest(4); assert.equal(visitor.pitch, own);
+  // Turning sideways on the way, and again above, with a hand that is not quite steady, changes none of this.
+  start(); keys.add("KeyW"); let most = 0, n = 0; const shaky = () => { look(0.01, n++ % 2 ? 0.004 : -0.004); was = 0; const q = visitor.pitch; advance(1 / 60, 1.9); was = (visitor.pitch - q) * 60; };
+  for (let k = 0; k < 40 * 60 && (k < 60 || visitor.rail); k++) { if (k % 120 < 20) shaky(); else frame(); most = Math.max(most, visitor.pitch); } keys.delete("KeyW"); assert.ok(most > 0.35, `with turns of the head: ${most}`);
+  for (let k = 0; k < 30; k++) shaky(); rest(6); assert.ok(Math.abs(visitor.pitch - 0.09) < 0.02, `after turns of the head: ${visitor.pitch}`);
+  // Up arrow held, and the left arrow to steer: on the way in, on the first steps, and again just before the top.
+  for (const t of TURRETS) for (const late of [0, 0.5, 1.2]) {
+    const on = (g: number, r = TURRET.walk): Point => [t.x + Math.cos(t.a + g) * r, 0, t.z + Math.sin(t.a + g) * r], p = on(TURRET.foot - 50 * D), q = on(TURRET.foot); was = 0; put(p, towards(p, q[0], q[2]) + 0.35, 0.09); keys.add("ArrowUp"); let high = 0, aside = 0, on_ = 0;
+    for (let k = 0; k < 40 * 60 && (k < 120 || visitor.rail); k++) { const r = visitor.rail; if (r) on_ += 1 / 60; if ((!r && k < 14) || (r && on_ > late && on_ < late + 0.3) || visitor.y > DECK - 0.5) keys.add("ArrowLeft"); else keys.delete("ArrowLeft"); frame(); high = Math.max(high, visitor.pitch); if (r && on_ > late + 4.5 && visitor.y < DECK - 0.6) aside = Math.max(aside, Math.abs(Math.sin((visitor.yaw - r.way.heading(r.s)) / 2))); }
+    keys.clear(); assert.equal(visitor.y, DECK, `turret ${TURRETS.indexOf(t)}`); assert.ok(high > 0.35, `steering with the arrows: ${high}`); assert.ok(aside < 0.15, `looks along the stairs: ${aside}`); rest(6); assert.ok(Math.abs(visitor.pitch - 0.09) < 0.01, `after steering: ${visitor.pitch}`);
+  }
+  // Whoever clicks the stairs is taken along them, and the view comes back as well.
+  start(); void follow(wholeWay([visitor.x, visitor.y, visitor.z], true)); most = 0; for (let k = 0; k < 40 * 60 && visitor.rail; k++) { frame(); most = Math.max(most, visitor.pitch); }
+  assert.equal(visitor.y, DECK); assert.ok(most > 0.35); rest(6); assert.ok(Math.abs(visitor.pitch - 0.09) < 0.01, `after a click: ${visitor.pitch}`);
 });
