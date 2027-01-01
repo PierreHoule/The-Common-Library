@@ -137,8 +137,8 @@ test("at the top of the stacks one can stand on the landing, and leave it by the
   // On the floors below there is no landing.
   const l = on(1.0, 0.6); assert.notEqual(ground(PLAN, l[0], l[2], -LEVEL), -LEVEL);
 });
-test("on the way up a turret one looks up a little, at the steps and at the walls, and on the way down at both as before", () => {
+test("on the way up a turret one looks up, at the steps and at the walls, and on the way down at both as before", () => {
   for (const t of TURRETS) { const at = (g: number): Point => [t.x + Math.cos(t.a + g) * TURRET.walk, 0, t.z + Math.sin(t.a + g) * TURRET.walk], way = (stairs: Point[]) => new Way(stairs);
     const p: Point[] = []; for (let k = 0; k <= 110; k++) { const q = at(TURRET.foot + (TURRET.climb * k) / 110); p.push([q[0], (DECK * k) / 110, q[2]]); }
-    for (const up of [true, false]) { const w = way(up ? p : [...p].reverse()); put(w.p[0], w.heading(0), 0); void follow(w); let last = 9; for (let s = 0; s < 9; s += 1 / 60) { advance(1 / 60, 1.9); last = visitor.rail ? visitor.pitch : last; } if (up) assert.ok(last > 0.05 && last < 0.2, `up: ${last}`); else assert.ok(last < -0.6, `down: ${last}`); visitor.rail = null; } }
+    for (const up of [true, false]) { const w = way(up ? p : [...p].reverse()); put(w.p[0], w.heading(0), 0); void follow(w); let last = 9; for (let s = 0; s < 9; s += 1 / 60) { advance(1 / 60, 1.9); last = visitor.rail ? visitor.pitch : last; } if (up) assert.ok(last > 0.35 && last < 0.45, `up: ${last}`); else assert.ok(last < -0.6, `down: ${last}`); visitor.rail = null; } }
 });

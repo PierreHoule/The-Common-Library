@@ -56,7 +56,7 @@ function carry(r: Rail, dt: number, ahead: number, pace: number) {
   visitor.yaw += way.heading(r.s) - was;
   // Look along the way, unless they would rather look elsewhere. Whoever only follows is turned back to it after a while.
   if (move > 0 && r.looked > (r.auto ? 3 : 8)) {
-    const steep = way.steep(r.s + sense * 0.3), off = swing(way.heading(r.s) + (r.sense < 0 ? Math.PI : 0) - visitor.yaw), tilt = (steep ? (r.sense > 0 && way.place(r.s + 0.2)[1] > way.place(r.s - 0.2)[1] || r.sense < 0 && way.place(r.s - 0.2)[1] > way.place(r.s + 0.2)[1] ? /* In the turrets the steps and the walls are both in view. */ (storied(visitor.x, visitor.z) ? 0.12 : -0.42) : -0.72) : -0.04) - visitor.pitch;
+    const steep = way.steep(r.s + sense * 0.3), off = swing(way.heading(r.s) + (r.sense < 0 ? Math.PI : 0) - visitor.yaw), tilt = (steep ? (r.sense > 0 && way.place(r.s + 0.2)[1] > way.place(r.s - 0.2)[1] || r.sense < 0 && way.place(r.s - 0.2)[1] > way.place(r.s + 0.2)[1] ? /* In the turrets the steps and the walls are both in view. */ (storied(visitor.x, visitor.z) ? 0.4 : -0.42) : -0.72) : -0.04) - visitor.pitch;
     visitor.yaw += Math.sign(off) * Math.min(Math.abs(off) * dt * 2.6, dt * 1.7); visitor.pitch += Math.sign(tilt) * Math.min(Math.abs(tilt) * dt * 1.6, dt * 0.5);
   }
   if (left - go > 1e-6) return;
