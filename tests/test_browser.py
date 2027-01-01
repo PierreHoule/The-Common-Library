@@ -241,6 +241,18 @@ def test_the_room(room, outside):
     tab.keyboard.press("Escape")
     assert tab.is_hidden("#card")
 
+    # A click beside the settings closes them and does nothing else; dragging to look round leaves them open.
+    tab.click("#open")
+    where = tab.evaluate("[room.visitor.x, room.visitor.z]")
+    tab.mouse.move(300, 500); tab.mouse.down(); tab.mouse.move(360, 500, steps=4); tab.mouse.up()
+    assert tab.is_visible("#settings")
+    tab.click("#settings legend >> nth=0")
+    assert tab.is_visible("#settings")
+    tab.mouse.click(300, 600)
+    assert tab.is_hidden("#settings") and tab.get_attribute("#open", "aria-expanded") == "false"
+    tab.wait_for_timeout(400)
+    assert tab.evaluate("[room.visitor.x, room.visitor.z]") == where and tab.is_hidden("#card")
+
     # Settings are kept.
     tab.click("#open")
     tab.check("[name=hour][value=night]")

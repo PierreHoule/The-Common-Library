@@ -984,6 +984,7 @@ function controls() {
     const click = from && travelled <= 4;
     from = null;
     if (!click) return;
+    if (!form.hidden) return toggle(false);          // the first click beside the settings only closes them; dragging leaves them open
     const d = ray();
     if (reader.seated) return reader.click(camera.position, d);
     if ((visitor.air && !visitor.flying) || travelling) return;
@@ -1048,6 +1049,7 @@ function controls() {
   for (const [id, p] of [["orders", office], ["cataloguing", workshop], ["keeping", upkeep], ["deep", stacks]] as const) $(id).addEventListener("click", () => { alone(p); if (p.open) p.hide(true); else p.show(); });
   const form = $<HTMLFormElement>("settings"), toggle = (open: boolean) => { form.hidden = !open; $("open").setAttribute("aria-expanded", String(open)); if (open) hidePanels(); };
   $("open").addEventListener("click", () => { toggle(Boolean(form.hidden)); if (form.hidden) canvas.focus({ preventScroll: true }); });
+  document.addEventListener("pointerdown", (e) => { if (!form.hidden && e.target !== canvas && !(e.target as Element).closest("#settings,#open")) toggle(false); });
   for (const [k, v] of Object.entries(settings)) { const f = form.elements.namedItem(k); if (f instanceof RadioNodeList) f.value = String(v); else if (f instanceof HTMLInputElement) { if (f.type === "checkbox") f.checked = Boolean(v); else f.value = String(v); } }
   form.addEventListener("input", (e) => {
     const f = e.target as HTMLInputElement;
