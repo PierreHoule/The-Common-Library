@@ -429,8 +429,7 @@ def test_the_cellars_list_lies_on_the_cataloguers_table(tab):
     tab.mouse.move(x, y)
     until(tab, "document.querySelector('#caption').textContent.startsWith(\"The Cellar's ledger\")", 5)
     tab.mouse.click(x, y)
-    until(tab, "!document.querySelector('#workshop').hidden", 15)
-    assert "Cellar" in tab.inner_text("#workshop")
+    until(tab, "document.querySelector('#workshop').innerText.includes('Cellar')", 15)
 
 
 def test_the_cart_comes_up_in_the_hatch_and_goes_down_again(tab):

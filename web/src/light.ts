@@ -70,21 +70,23 @@ export const sky = (h: Hour, y: number) => {
 // ---- The ring and the garden ----
 
 /** Lamps outside the old rooms: where, how far they reach, how strong, and which part of the place they belong to. */
-export interface Shine { x: number; y: number; z: number; range: number; power: number; down: boolean; part: "garden" | "sun" | "wing" | "hall" | "winter" | "villa" | "sorting" | "den" | "works" }
+export interface Shine { x: number; y: number; z: number; range: number; power: number; down: boolean; /** In the garden, a colour of its own: see TINTS. */ hue?: number; part: "garden" | "sun" | "wing" | "hall" | "winter" | "villa" | "sorting" | "den" | "works" }
 const about = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+/** The colours of lamps in the garden: warm white by the house, red at the observatory, which spares the eyes of whoever looks at stars, blue-green by the lake, and green at the maze. */
+export const TINTS = [[1.0, 0.74, 0.48], [1.0, 0.11, 0.035], [0.4, 0.86, 0.92], [0.5, 0.95, 0.42]];
 export const SHINES: Shine[] = [
-  ...PORCH_LIGHTS.map(([u, v, h, range, power]): Shine => { const [x, z] = outOf(u, v); return { x, y: OBSERVATORY.floor + h, z, range, power, down: false, part: "garden" }; }),
-  ...POSTS.map((p): Shine => ({ x: p.x, y: p.y + 2.72, z: p.z, range: 11, power: 3.4, down: false, part: "garden" })),
-  { x: -28.7, y: 3.3, z: 0, range: 11, power: 5, down: false, part: "garden" }, { x: TEMPLE.x, y: templeFloor + 2.6, z: TEMPLE.z, range: 10, power: 3, down: false, part: "garden" },
+  ...PORCH_LIGHTS.map(([u, v, h, range, power]): Shine => { const [x, z] = outOf(u, v); return { x, y: OBSERVATORY.floor + h, z, range, power, down: false, hue: 1, part: "garden" }; }),
+  ...POSTS.map((p): Shine => ({ x: p.x, y: p.y + 2.72, z: p.z, range: 11, power: p.power, down: false, hue: p.hue, part: "garden" })),
+  { x: -28.7, y: 3.3, z: 0, range: 11, power: 3.6, down: false, part: "garden" }, { x: TEMPLE.x, y: templeFloor + TEMPLE.bowl, z: TEMPLE.z, range: 10, power: 1.3, down: false, hue: 2, part: "garden" },
   ...Array.from({ length: 16 }, (_, k): Shine => { const [x, z] = about(((k + 0.5) * Math.PI) / 8, 10.9); return { x, y: 8.35, z, range: 6, power: 0.95, down: false, part: "sun" }; }),
   ...DESKS.angles.map((a, k): Shine => { const s = k % 2 ? 0.52 : -0.52, r = DESKS.r + 0.1, c = Math.cos(a), q = Math.sin(a); return { x: c * r + q * s, y: DECK + DESKS.high + 0.32, z: q * r - c * s, range: 2.6, power: 0.42, down: true, part: "sun" }; }),
-  ...TURRETS.map((t): Shine => ({ x: t.x, y: 7.7, z: t.z, range: 8, power: 1.6, down: false, part: "wing" })), ...TURRETS.map((t, k): Shine => { const [x, z] = about(t.a + Math.PI / 2, 1.45); return { x: t.x + x, y: 2.3, z: t.z + z, range: 5, /* White tiles need less. */ power: k === LETTERED ? 0.55 : 0.9, down: false, part: "wing" }; }),
+  ...TURRETS.map((t): Shine => ({ x: t.x, y: 7.7, z: t.z, range: 8, power: 1.15, down: false, part: "wing" })), ...TURRETS.map((t, k): Shine => { const [x, z] = about(t.a + Math.PI / 2, 1.45); return { x: t.x + x, y: 2.3, z: t.z + z, range: 5, /* White tiles need less. */ power: k === LETTERED ? 0.55 : 0.9, down: false, part: "wing" }; }),
   // The lobby: its crowns of light, the lanterns on its inner wall, and the lamps on its tables.
   ...LOBBY.crowns.map(({ t, n }): Shine => { const [x, z] = inLobby(t, LOBBY.model.r); return { x, y: LOBBY.hang + 0.22, z, range: 9.5, power: n * 0.5, down: false, part: "hall" }; }),
   ...LOBBY.arms.map((t): Shine => { const [x, z] = inLobby(t, WALLS.inner + 0.72); return { x, y: 2.06, z, range: 6, power: 1.25, down: false, part: "hall" }; }),
   ...LIGHTS.map((t, j): Shine => { const r = LOBBY.table.r + 0.12, s = j % 2 ? 0.56 : -0.56, [x, z] = inLobby(t, r); return { x: x + Math.sin(-t) * s, y: LOBBY.table.high + 0.32, z: z + Math.cos(t) * s, range: 3.6, power: 0.85, down: true, part: "hall" }; }),
   // The winter garden: lanterns among its arches.
-  ...CABINET.lamps.map(([t, r]): Shine => { const [x, z] = spot(t, r); return { x, y: CABINET.hang, z, range: 9.5, power: 3.0, down: false, part: "winter" }; }),
+  ...CABINET.lamps.map(([t, r]): Shine => { const [x, z] = spot(t, r); return { x, y: CABINET.hang, z, range: 9.5, power: 2.3, down: false, part: "winter" }; }),
   // The villa: a flame on each of its lamp stands.
   ...VILLA.lamps.map(([t, r]): Shine => { const [x, z] = within(t, r); return { x, y: VILLA.stand + 0.2, z, range: 8, power: 1.9, down: false, part: "villa" }; }),
   // The Sorting Hall and the androids' room.
@@ -96,7 +98,9 @@ export const SHINES: Shine[] = [
 export const shines = (part: Shine["part"]) => [SHINES.findIndex((l) => l.part === part), SHINES.findLastIndex((l) => l.part === part) + 1];
 export const SHINE_COLOUR = lamp(1, 1);
 /** The lobby's lamps are whiter, or its grey stone would look brown. */
-export const colourOf = (part: Shine["part"], clouded = false) => (part === "hall" ? [0.96, 0.75, 0.54] : part === "winter" ? (clouded ? [0.78, 0.82, 0.86] : [1.0, 0.78, 0.54]) : part === "villa" ? [1.0, 0.62, 0.3] : part === "sorting" || part === "den" ? [1.0, 0.72, 0.43] : part === "works" ? [1.0, 0.79, 0.55] : SHINE_COLOUR);
+export const colourOf = (part: Shine["part"], clouded = false) => (part === "hall" ? [0.96, 0.75, 0.54] : part === "winter" ? (clouded ? [0.78, 0.82, 0.86] : [1.0, 0.78, 0.54]) : part === "villa" ? [1.0, 0.62, 0.3] : part === "sorting" || part === "den" ? [1.0, 0.72, 0.43] : part === "works" ? [1.0, 0.79, 0.55] : part === "garden" ? TINTS[0] : SHINE_COLOUR);
+/** The colour of one of these lamps. */
+export const colourFrom = (l: Shine, clouded = false) => (l.hue ? TINTS[l.hue] : colourOf(l.part, clouded));
 /** How brightly the lamps of a part burn when it is so dark outside. Within doors they are never put out. */
 export const burning = (part: Shine["part"], dark: number) => (part === "hall" ? Math.max(dark, 0.3) : part === "wing" ? Math.max(dark, 0.42) : part === "winter" ? Math.max(dark, 0.22) : part === "villa" || part === "sorting" ? Math.max(dark, 0.3) : part === "den" ? Math.max(dark, 0.7) : part === "works" ? 1 : dark);
 /**

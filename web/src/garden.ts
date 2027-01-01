@@ -5,7 +5,7 @@ import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Data
 import { dice } from "./build.ts";
 import { gaze, LEAF_LIGHT, PLANT_HEAD, PLANT_VERTEX, span, Stand } from "./flora.ts";
 import { herb, HERBS, type Herbs } from "./herbs.ts";
-import { ARMS, pale, stars } from "./hillgarden.ts";
+import { WHITE, ARMS, pale, stars } from "./hillgarden.ts";
 import { MEADOW, READ_PLAN } from "./land.ts";
 import { HILL } from "./observatoryplan.ts";
 import { BEDS, BENCHES, border, DECK, land, LOW, offPath, OUT, PALM, PALMS, PLANTED, swing, TEMPLE, TREES, WATER } from "./ring.ts";
@@ -71,14 +71,16 @@ void swing;
 
 const PLANT = /* glsl */ `
 in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vD; flat in vec4 vI; in vec2 vShare; in float vAo; in vec3 vC;
-void main(){ float k = ign(gl_FragCoord.xy); if(k > vShare.x || k < vShare.y) discard; V = normalize(uEye-vP); vec3 n = normalize(vN); if(dot(n,V) < -.2) n = -n; vec3 c = vC*(.84+.32*vI.z)*(.9+.2*fract(vD.y*13.)); vec3 l = leafLit(vP, n, c, c*.75, vAo, .35); o = vec4(min(far_(l,vP),vec3(14.)),1.); }`;
+void main(){ float k = ign(gl_FragCoord.xy); if(k > vShare.x || k < vShare.y) discard; V = normalize(uEye-vP); vec3 n = normalize(vN); if(dot(n,V) < -.2) n = -n; vec3 c = vC*(.84+.32*vI.z)*(.9+.2*fract(vD.y*13.)); vec3 l = leafLit(vP, n, c, c*.75, vAo, .35);
+  // The pale petals of the white garden give light of their own when it is dark.
+  if(vD.w > .5 && uDark > 0.){ float here = smoothstep(${(WHITE.r + WHITE.wide + 1.2).toFixed(1)},${(WHITE.r + WHITE.wide + 0.4).toFixed(1)},distance(vP.xz,vec2(${HILL.x.toFixed(1)},${HILL.z.toFixed(1)}))), pale = smoothstep(.2,.5,min(vC.r,min(vC.g,vC.b))); l += mix(vC, vec3(.45,.8,1.), .5)*here*pale*uDark*(.8+.2*sin(uTime*.45+vP.x*.9+vP.z*.7))*.26; } o = vec4(min(far_(l,vP),vec3(14.)),1.); }`;
 /** All the smaller plants. */
 export class Beds {
   private stands: Stand[] = [];
   constructor(taps: number, casters: { near: Scene; wide: Scene }, dark: () => ShaderMaterial, grade = 1) {
     // Tall ones lean against the house. None of them may reach through its wall into a room.
     const outdoors = `{ vec3 at_ = q+iPlace.xyz; float r_ = length(at_.xz); if(at_.y < ${(DECK - 0.5).toFixed(2)} && r_ > 10. && r_ < ${(OUT + 0.06).toFixed(2)}) q.xz += at_.xz*(${(OUT + 0.06).toFixed(2)}/r_-1.); }`;
-    const plants = planting(), head = PLANT_HEAD(Math.min(taps, 4)), wind = { value: 1 }, still = { value: 0 }, vertexShader = `in vec3 colour; out vec3 vC;${PLANT_VERTEX(`vC = colour; ${outdoors}`)}`;
+    const plants = planting(), head = PLANT_HEAD(Math.min(taps, 4)), wind = { value: 1 }, still = { value: 0 }, vertexShader = `in vec3 colour; out vec3 vC;${PLANT_VERTEX(`vC = colour; ${outdoors}`, true)}`;
     for (const [n, list] of Object.entries(plants) as [Herbs, Plant[]][]) {
       const g = herb(n), a = (n === "climber" ? 9 : n === "palm" ? 7 : n === "reeds" ? 14 : 5) * grade, b = (n === "climber" || n === "palm" ? 34 : n === "reeds" ? 40 : 19) * grade, far = n === "reeds" || n === "lily" ? 190 : 120;
       for (const [part, layer] of [[list.filter((p) => p.y < DECK), OUTSIDE], [list.filter((p) => p.y >= DECK), CROWN]] as const) {

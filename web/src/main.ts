@@ -333,7 +333,15 @@ function choose() {
     up ? button("Down to the library", () => void hoist(false)) : button("Up to the sun room", () => void hoist(true)), button("Down to the Closed Stacks", () => { reader.slip(null); void (async () => { if (up) await hoist(false); await descend(); })(); }));
 }
 /** Something said for a while, unless something else is said meanwhile. */
-function whisper(text: string, ms: number) { said(text); setTimeout(() => { if ($("said").textContent === text) said(""); }, ms); }
+let lasting: { text: string; ms: number; since: number; from: { at: Vector3; way: Quaternion; lens: number } | null } | null = null;
+const carried_ = () => visitor.flying || visitor.riding || !!visitor.air || !!visitor.rail || !!visitor.goal || travelling;
+/** Before every picture: whether the text that stays has been left. A nudge of the hand does not count, nor the moment in which the view comes to rest. */
+function linger(now: number) {
+  const l = lasting; if (!l) return; if ($("said").textContent !== l.text) { lasting = null; return; } if (now - l.since < 350) return; if (carried_()) { l.from = null; if (now - l.since > l.ms) { lasting = null; said(""); } return; }
+  const lens = glass.step; if (!l.from) { l.from = { at: camera.position.clone(), way: camera.quaternion.clone(), lens }; return; } if (camera.position.distanceTo(l.from.at) > 0.15 || camera.quaternion.angleTo(l.from.way) > 0.05 || lens !== l.from.lens) { lasting = null; said(""); }
+}
+/** What explains something stays until the visitor moves, looks elsewhere or changes the lens. Brief notices, and what is said to somebody who is being carried, go by themselves. */
+function whisper(text: string, ms: number) { said(text); lasting = null; if (ms >= 5000 && !carried_()) { lasting = { text, ms, since: performance.now(), from: null }; return; } setTimeout(() => { if ($("said").textContent === text) said(""); }, ms); }
 
 /** The volume of the stacks whose card is shown. */
 let spine: Spine | null = null;
@@ -1227,7 +1235,7 @@ async function open() {
       const text = page?.link ? page.link.url ? `Request ${page.link.url}` : `To page ${page.link.page}` : met && !chosen && !spine ? met.says : "";
       if ($("caption").textContent !== text) $("caption").textContent = text;
     }
-    hand.update(dt, down ? eye.x : camera.position.x, down ? eye.z : camera.position.z, visitor.yaw, visitor.pitch, !visitor.air, camera.aspect, down ? "dusk" : settings.hour);
+    linger(now); hand.update(dt, down ? eye.x : camera.position.x, down ? eye.z : camera.position.z, visitor.yaw, visitor.pitch, !visitor.air, camera.aspect, down ? "dusk" : settings.hour);
     draw();
     if (!stopped) requestAnimationFrame(loop);
   };

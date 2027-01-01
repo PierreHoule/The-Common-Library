@@ -136,7 +136,7 @@ function arch(P: Parts, corner: number, r: () => number) {
   const lamp = frame(corner * STEP, 10.3, 2.38);
   P.iron.tube([[0, 0.12, 0], [0, 0.45, 0]], 0.006, 6, lamp);
   P.brass.lathe([[0.0, 0.16], [0.02, 0.15], [0.09, 0.09], [0.095, 0.08], [0.02, 0.09]].reverse() as [number, number][], 12, lamp);
-  P.glow.lathe([[0, -0.09], [0.045, -0.07], [0.062, 0], [0.05, 0.07], [0, 0.085]], 12, lamp, { extra: [0.55, 0] });
+  P.glow.lathe(globe(0.064, 0), 28, lamp, { extra: [0.55, 0] });
   P.brass.lathe([[0, -0.125], [0.012, -0.11], [0.05, -0.09], [0.055, -0.08], [0.02, -0.075]], 12, lamp);
 }
 /** The shaft of the lift to the stacks, and the doorway to it. x runs from the middle of the passage into the wall. */
@@ -377,7 +377,7 @@ function stair(P: Parts, r: () => number) {
   P.iron.lathe([[0.085, 0], [0.085, 0.03], [0.055, 0.06], [0.036, 0.1], [0.03, 0.2], [0.03, 0.92], [0.044, 0.95], [0.044, 0.99], [0.024, 1.03], [0.02, 1.9], [0.034, 1.93], [0.02, 1.97], [0.017, H - 0.17], [0.05, H - 0.13], [0.03, H - 0.105]], 16, post);
   const top = move(NEWEL.top[0], GALLERY, NEWEL.top[2]);
   P.iron.lathe([[0.03, 0], [0.03, 0.02], [0.016, 0.04], [0.013, 2.2], [0.026, 2.22], [0.0, 2.27]], 12, top);
-  P.glow.lathe([[0, H - 0.1], [0.05, H - 0.09], [0.078, H - 0.045], [0.085, H], [0.076, H + 0.04], [0.045, H + 0.078], [0, H + 0.085]], 20, post, { extra: [0.42, 0] });
+  P.glow.lathe(globe(0.086, H), 32, post, { extra: [0.42, 0] });
   P.brass.lathe([[0.042, H - 0.115], [0.056, H - 0.1], [0.05, H - 0.085]], 16, post); P.brass.lathe([[0.034, H + 0.076], [0.024, H + 0.09], [0.008, H + 0.1], [0.012, H + 0.118], [0, H + 0.13]], 14, post);
   for (const board of [footSign(), headSign()]) P.oak.box(0, 0, 0, 0.66, 0.19, 0.046, board, { grain: 0, seed: r(), bevel: 0.007 });
 }
@@ -570,6 +570,8 @@ function chandelier(P: Parts) {
   P.iron.tube([[0, y + 1.15, 0], [0, 18, 0]], 0.009, 6, I);
 }
 
+/** A ball of glass as a profile. */
+export const globe = (r: number, y: number) => Array.from({ length: 15 }, (_, k): [number, number] => [Math.sin((k / 14) * Math.PI) * r, y - Math.cos((k / 14) * Math.PI) * r]);
 export const parts = () => Object.fromEntries(["oak", "stone", "floor", "brass", "iron", "paint", "leather", "glass", "glow", "shade", "shell"].map((k) => [k, new Part()])) as Parts;
 export function buildRoom() {
   const P = parts();

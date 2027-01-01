@@ -31,7 +31,7 @@ test("from every wing, stair, terrace and turret there is a way back to the entr
 });
 test("and from every bench and the temple", () => {
   for (const [k, b] of BENCHES.entries()) { const x = b.x + Math.cos(b.look) * 0.72, z = b.z + Math.sin(b.look) * 0.72, y = floor(x, z, b.y); assert.ok(y !== null, `bench ${k}`); const way = homewards([x, y, z], BEGIN); sound(way, `bench ${k}`); assert.ok(long(way!) < 200); }
-  sound(homewards([TEMPLE.x, templeFloor, TEMPLE.z], BEGIN), "temple");
+  sound(homewards([TEMPLE.x + Math.cos(TEMPLE.front) * 1.7, templeFloor, TEMPLE.z + Math.sin(TEMPLE.front) * 1.7], BEGIN), "temple");
 });
 test("whoever is in the garden can come up to the terrace by a turret", () => {
   for (const t of TURRETS) { const from = at(t.a, 32, 0); from[1] = floor(from[0], from[2], land(from[0], from[2]))!; const up = trek(from, at(t.a, 21, DECK)); sound(up, "garden"); const near = (p: Point) => Math.hypot(p[0] - t.x, p[2] - t.z) < 12; assert.ok(Math.abs(up!.at(-1)![1] - DECK) < 0.01 && up!.some((p) => p[1] > 2.5 && p[1] < 3.5) && up!.every(near), "by its own stair"); const down = trek(at(t.a, 21, DECK), from); sound(down, "terrace"); assert.ok(down!.every(near), "and down again"); }

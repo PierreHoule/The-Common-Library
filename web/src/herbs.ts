@@ -10,9 +10,9 @@ const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (
 
 /** A plant in the making. `fine`: 0 whole, 1 plainer, 2 only its colours. */
 class Herb {
-  p: number[] = []; n: number[] = []; c: number[] = []; d: number[] = []; index: number[] = []; r: () => number; fine: number;
+  p: number[] = []; n: number[] = []; c: number[] = []; d: number[] = []; index: number[] = []; r: () => number; fine: number; /** 1 while petals are made. */ private petal = 0;
   constructor(seed: number, fine: number) { this.r = dice(seed * 13 + 5); this.fine = fine; }
-  private at(v: Vector3, n: Vector3, c: V3, ao: number, seed: number, sway: number) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(...c); this.d.push(ao, seed, sway, 0); return this.p.length / 3 - 1; }
+  private at(v: Vector3, n: Vector3, c: V3, ao: number, seed: number, sway: number) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(...c); this.d.push(ao, seed, sway, this.petal); return this.p.length / 3 - 1; }
   /** A leaf or a petal: from a point, along a way, facing somewhere, broadest at `belly` of its length. */
   leaf(at: Vector3, along: Vector3, face: Vector3, l: number, w: number, root: V3, tip: V3, o: { ao?: number; belly?: number; bend?: number; fold?: number; sway?: number } = {}) {
     const { ao = 1, belly = 0.5, bend = 0.15, fold = 0.25, sway = 1 } = o, a = along.clone().normalize(), s = a.clone().cross(face).normalize(), f = s.clone().cross(a).normalize(), seed = this.r(), mid = at.clone().addScaledVector(a, l * belly).addScaledVector(f, l * bend * 0.6), end = at.clone().addScaledVector(a, l).addScaledVector(f, -l * bend * 0.5), c = mix(root, tip, 0.55), N = f;
@@ -31,9 +31,9 @@ class Herb {
   }
   /** Petals round a middle. `cup`: how far they stand up, from flat (0) to closed (1). */
   bloom(at: Vector3, face: Vector3, r: number, n: number, heart: V3, rim: V3, cup = 0.25, wide = 1.15, eye?: V3) {
-    const f = face.clone().normalize(), x = (Math.abs(f.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0)).cross(f).normalize(), y = f.clone().cross(x), t = this.r() * TAU; if (this.fine === 2) { n = Math.min(n, 3); wide *= 1.5; } else if (this.fine) n = Math.min(n, 4);
+    this.petal = 1; const f = face.clone().normalize(), x = (Math.abs(f.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0)).cross(f).normalize(), y = f.clone().cross(x), t = this.r() * TAU; if (this.fine === 2) { n = Math.min(n, 3); wide *= 1.5; } else if (this.fine) n = Math.min(n, 4);
     for (let k = 0; k < n; k++) { const g = t + (k / n) * TAU, way = x.clone().multiplyScalar(Math.cos(g)).addScaledVector(y, Math.sin(g)).multiplyScalar(1 - cup * 0.8).addScaledVector(f, cup), w = ((TAU * r) / n) * wide * 0.75; this.leaf(at, way, f, r, w, heart, rim, { belly: 0.66, bend: 0.1, fold: 0.06 }); }
-    if (eye && this.fine < 2) this.bud(at.clone().addScaledVector(f, r * 0.12), r * 0.26, eye);
+    if (eye && this.fine < 2) this.bud(at.clone().addScaledVector(f, r * 0.12), r * 0.26, eye); this.petal = 0;
   }
   /** Something round. */
   bud(at: Vector3, r: number, c: V3, tall = 1) { const seed = this.r(), top = this.at(at.clone().addScaledVector(UP, r * tall), UP, c, 1, seed, 1), low = this.at(at.clone().addScaledVector(UP, -r * tall), v3(0, -1, 0), shade(c, 0.6), 0.7, seed, 1), n = this.fine ? 3 : 6, ring = Array.from({ length: n }, (_, k) => { const w = polar((k / n) * TAU, 1, 0); return this.at(at.clone().addScaledVector(w, r), w, shade(c, 0.85), 0.9, seed, 1); }); for (let k = 0; k < n; k++) this.index.push(ring[k], top, ring[(k + 1) % n], ring[k], ring[(k + 1) % n], low); }

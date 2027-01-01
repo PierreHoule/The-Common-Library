@@ -9,6 +9,7 @@ import { SEATS } from "./hillgarden.ts";
 import { placeMaze } from "./maze.ts";
 import { placePortals } from "./portals.ts";
 import { placeMarks } from "./waymarks.ts";
+import { named } from "./words.ts";
 import { placeLost } from "./lostbooks.ts";
 import { BENCHES, POSTS, TEMPLE, templeFloor } from "./ring.ts";
 import { column, kit, lantern, outward, rotY, rotZ, type Kit, type V2, type V3 } from "./shell.ts";
@@ -41,7 +42,7 @@ function bench(P: Kit, m: Matrix4, r: () => number) {
 }
 
 /** A cast-iron lamp post. Its light is 2.72 m above the ground. */
-function post(P: Kit, m: Matrix4, r: () => number) {
+function post(P: Kit, m: Matrix4, r: () => number, hue = 0) {
   const f = (): Finish => ({ seed: r() });
   P.dressed.box(0, -0.08, 0, 0.5, 0.24, 0.5, m, { seed: r(), extra: [1, 0], bevel: 0.02 });
   P.iron.lathe([[0.17, 0.04], [0.17, 0.09], [0.145, 0.12], [0.135, 0.34], [0.15, 0.37], [0.15, 0.4], [0.105, 0.44], [0.08, 0.52]] as V2[], 8, m, f());
@@ -50,7 +51,7 @@ function post(P: Kit, m: Matrix4, r: () => number) {
   // The bar for the lamplighter's ladder, and the four arms that hold the lamp.
   P.iron.tube([[-0.26, 2.02, 0], [0.26, 2.02, 0]], 0.013, 7, m); for (const s of [-1, 1]) P.iron.lathe([[0, -0.03], [0.022, -0.018], [0.026, 0], [0.022, 0.018], [0, 0.03]] as V2[], 10, m.clone().multiply(move(s * 0.27, 2.02, 0)).multiply(rotZ(PI / 2)));
   for (let k = 0; k < 4; k++) { const q = m.clone().multiply(rotY((k * PI) / 2 + PI / 4)); P.iron.tube(new CatmullRomCurve3([[0.03, 2.2, 0], [0.12, 2.24, 0], [0.18, 2.34, 0], [0.165, 2.45, 0]].map(([x, y, z]) => new Vector3(x, y, z))).getPoints(8).map((p): V3 => [p.x, p.y, p.z]), 0.009, 5, q); }
-  lantern(P, m.clone().multiply(move(0, 2.72, 0)), 1.5, 0); P.iron.lathe([[0, 3.32], [0.018, 3.29], [0.03, 3.25], [0.012, 3.21], [0.02, 3.17]].reverse() as V2[], 10, m);
+  lantern(P, m.clone().multiply(move(0, 2.72, 0)), 1.5, 0, hue); P.iron.lathe([[0, 3.32], [0.018, 3.29], [0.03, 3.25], [0.012, 3.21], [0.02, 3.17]].reverse() as V2[], 10, m);
 }
 
 /** The round temple: three steps, eight columns, a beam, and a shallow dome of lead. */
@@ -60,22 +61,23 @@ function temple(P: Kit, r: () => number) {
   P.paving.poly(Array.from({ length: 40 }, (_, k): V3 => [Math.cos((k / 40) * TAU) * 3.35, 0.003, Math.sin((k / 40) * TAU) * 3.35]), [0, 1, 0], m, { seed: 0.4 });
   for (let k = 0; k < 8; k++) { const a = (k * PI) / 4; column(S, move(TEMPLE.x + Math.cos(a) * TEMPLE.columns, templeFloor, TEMPLE.z + Math.sin(a) * TEMPLE.columns).multiply(rotY(-a + PI / 2)), 0.2, high, r()); }
   const c = TEMPLE.columns, y = high;
-  S.lathe([[c - 0.2, y + 0.62], [c - 0.2, y], [c + 0.2, y], [c + 0.2, y + 0.12], [c + 0.225, y + 0.125], [c + 0.225, y + 0.24], [c + 0.25, y + 0.26], [c + 0.21, y + 0.29], [c + 0.21, y + 0.5], [c + 0.3, y + 0.56], [c + 0.32, y + 0.6], [c + 0.48, y + 0.64], [c + 0.5, y + 0.72], [c + 0.44, y + 0.78], [c + 0.1, y + 0.82]] as V2[], 72, m, f());
-  for (let k = 0; k < 56; k++) S.box(0, y + 0.575, c + 0.27, 0.09, 0.07, 0.11, m.clone().multiply(rotY((k / 56) * TAU)), f({ bevel: 0.006 }));
+  S.lathe([[c - 0.2, y + 0.74], [c - 0.2, y], [c + 0.2, y], [c + 0.2, y + 0.12], [c + 0.225, y + 0.125], [c + 0.225, y + 0.24], [c + 0.25, y + 0.26], [c + 0.21, y + 0.29], [c + 0.21, y + 0.62], [c + 0.3, y + 0.68], [c + 0.32, y + 0.72], [c + 0.46, y + 0.76], [c + 0.48, y + 0.84], [c + 0.42, y + 0.9], [c + 0.1, y + 0.94]] as V2[], 72, m, f());
+  for (let k = 0; k < 66; k++) S.box(0, y + 0.695, c + 0.27, 0.09, 0.07, 0.11, m.clone().multiply(rotY((k / 66) * TAU)), f({ bevel: 0.006 }));
   // The dome, with ribs over the lead, and coffers within.
-  const R = c + 0.12, rise = 1.45, arc = (k: number, n: number, d = 0): V2 => [Math.cos((k / n) * (PI / 2)) * (R + d), y + 0.82 + Math.sin((k / n) * (PI / 2)) * (rise + d)];
-  P.lead.lathe([[R, y + 0.8], ...Array.from({ length: 15 }, (_, k) => arc(k, 14))] as V2[], 64, m, { seed: 0.3 });
+  const R = c + 0.12, rise = 1.6, arc = (k: number, n: number, d = 0): V2 => [Math.cos((k / n) * (PI / 2)) * (R + d), y + 0.94 + Math.sin((k / n) * (PI / 2)) * (rise + d)];
+  P.lead.lathe([[R, y + 0.92], ...Array.from({ length: 15 }, (_, k) => arc(k, 14))] as V2[], 64, m, { seed: 0.3 });
   for (let k = 0; k < 16; k++) P.lead.tube(Array.from({ length: 12 }, (_, j): V3 => { const [d, h] = arc(j, 12, 0.012); return [d, h, 0]; }), 0.028, 5, m.clone().multiply(rotY((k / 16) * TAU)), { seed: r() });
-  const inner = (k: number): V2 => [Math.cos((k / 14) * (PI / 2)) * (c - 0.2), y + 0.6 + Math.sin((k / 14) * (PI / 2)) * (rise - 0.12)]; S.lathe(Array.from({ length: 15 }, (_, k) => inner(k)).reverse(), 48, m, f({ ao: 0.8 }));
+  const inner = (k: number): V2 => [Math.cos((k / 14) * (PI / 2)) * (c - 0.2), y + 0.72 + Math.sin((k / 14) * (PI / 2)) * (rise - 0.12)]; S.lathe(Array.from({ length: 15 }, (_, k) => inner(k)).reverse(), 48, m, f({ ao: 0.8 }));
   for (let j = 1; j < 10; j += 2) { const [d, h] = inner(j); S.tube(Array.from({ length: 48 }, (_, k): V3 => [Math.cos((k / 48) * TAU) * (d - 0.02), h - 0.02, Math.sin((k / 48) * TAU) * (d - 0.02)]), 0.032, 6, m, f({ ao: 0.8 }), true); }
   for (let k = 0; k < 16; k++) S.tube(Array.from({ length: 9 }, (_, j): V3 => { const [d, h] = inner(1 + j); return [d - 0.02, h - 0.02, 0]; }), 0.028, 6, m.clone().multiply(rotY((k / 16) * TAU)), f({ ao: 0.8 }));
-  P.gilt.lathe([[0.12, 0], [0.16, 0.03], [0.1, 0.08], [0.06, 0.12], [0.11, 0.18], [0.14, 0.27], [0.12, 0.38], [0.06, 0.48], [0, 0.54]] as V2[], 18, m.clone().multiply(move(0, y + 0.8 + rise, 0)), { seed: 0.2 });
-  lantern(P, m.clone().multiply(move(0, 2.6, 0)), 1.4, 2.25);
+  P.gilt.lathe([[0.12, 0], [0.16, 0.03], [0.1, 0.08], [0.06, 0.12], [0.11, 0.18], [0.14, 0.27], [0.12, 0.38], [0.06, 0.48], [0, 0.54]] as V2[], 18, m.clone().multiply(move(0, y + 0.92 + rise, 0)), { seed: 0.2 });
+  // Its name, three times round the beam, with a star between.
+  for (let k = 0; k < 3; k++) { const a = TEMPLE.front + (k * TAU) / 3, q = (g: number) => outward(g, c + 0.214).premultiply(move(TEMPLE.x, templeFloor + y + 0.455, TEMPLE.z)); named(P.written, "MEMORIAL TO LOST BOOKS", q(a), 4.5, 1, c + 0.214); for (let j = 0; j < 8; j++) P.gilt.poly([[-0.02, 0, 0.012], [0.02, 0, 0.012], [0, j % 2 ? 0.06 : 0.11, 0.004]], [0, 0, 1], q(a + PI / 3).multiply(rotZ((j / 8) * TAU)), { seed: 0.4 }); }
 }
 
 export function buildGrounds(): Kit {
   const P = kit(), r = dice(1753);
   const later = dice(1610); BENCHES.forEach((b, k) => bench(P, outward(b.look, 0).setPosition(b.x, b.y, b.z), k < BENCHES.length - SEATS.length ? r : later));
-  for (const p of POSTS) post(P, move(p.x, p.y, p.z).multiply(rotY(r() * TAU)), r);
+  for (const p of POSTS) post(P, move(p.x, p.y, p.z).multiply(rotY(r() * TAU)), r, p.hue);
   temple(P, r); pads(P); placeObservatory(P); placeMarks(P); placePortals(P); placeMaze(P); placeLost(P); return P;
 }

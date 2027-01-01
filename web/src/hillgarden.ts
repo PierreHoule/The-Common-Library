@@ -1,28 +1,13 @@
-// The garden on the observatory's hill and the way up to it: where the planets stand along the path, at their true distances; the
+// The garden on the observatory's hill: the
 // meadow, whose flowers grow in the two arms of a galaxy with mown walks between them; and the white garden round the building, for
 // the night. Plain arithmetic, tested without a browser.
 
 import { HILL, into, outOf } from "./observatoryplan.ts";
 
-const PI = Math.PI, D = PI / 180, S2 = Math.SQRT1_2;
+const PI = Math.PI, D = PI / 180;
 /** The same dice as in ring.ts, which needs this file first. */
 const dice = (seed: number) => { let s = (seed * 2654435761) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const ease = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-// ---- The planets along the path ----
-
-/** So many million kilometres are one metre. */
-export const SCALE = 140;
-/** Their distance from the sun and their breadth, in millions of kilometres. */
-export const PLANETS: { name: string; far: number; wide: number }[] = [
-  { name: "Mercury", far: 57.9, wide: 0.00488 }, { name: "Venus", far: 108.2, wide: 0.0121 }, { name: "Earth", far: 149.6, wide: 0.01276 }, { name: "Mars", far: 227.9, wide: 0.00679 },
-  { name: "Jupiter", far: 778.5, wide: 0.143 }, { name: "Saturn", far: 1432, wide: 0.1205 }, { name: "Uranus", far: 2867, wide: 0.0511 }, { name: "Neptune", far: 4515, wide: 0.0495 },
-];
-/** A place on the way from the door of the painted garden to the hill: so far from the middle of the house, and so far to the right of whoever walks out. */
-export const along = (r: number, right: number): [number, number] => [(r + right) * S2, (right - r) * S2];
-const SUN = 31.4, ASIDE = 1.36;
-/** The stones: the sun first, then the planets. */
-export const STONES: { name: string; x: number; z: number }[] = [{ name: "Sun", far: 0 }, ...PLANETS].map(({ name, far }) => { const [x, z] = along(SUN + far / SCALE, ASIDE); return { name, x, z }; });
 
 // ---- The galaxy ----
 

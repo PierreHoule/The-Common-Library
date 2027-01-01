@@ -1,3 +1,4 @@
+import { insideObservatory } from "../src/observatory.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { away, dated, eclipses, far, jovians, LASTS, NORTON, PROFILE, pull, RINGS, rolled, slid, stands, TARGETS, tonight } from "../src/foretell.ts";
@@ -45,4 +46,10 @@ test("one walks from the path up the steps into the hall, up the tower, over the
   const down = wholeWay(top, false); assert.ok(Math.abs(down.place(down.long)[1] - F) < 0.02); const out = trek(q(-6, 0), before); assert.ok(out); sound(out);
   // Nobody walks through its walls, off its terrace or up its plinth.
   for (let a = 0; a < 360; a += 3) { const g = (a * Math.PI) / 180, [u, v] = round(g, 8.4); if (Math.abs(v) > 1 || Math.abs(u) < 7) assert.equal(floor(...flat(q(u, v)), F), null); const [s, t] = round(g, 8.9); if (s > -8.3) assert.equal(floor(...flat(q(s, t)), F + O.deck), null); }
+});
+
+test("the wall between the stair and the building is whole but for its two doorways", () => {
+  const { p, i } = insideObservatory().hue, u = -10.3 + 1.6 * Math.cos(24 * (Math.PI / 180)); let area = 0;
+  for (let k = 0; k < i.length; k += 3) { const t = [0, 1, 2].map((j) => [0, 1, 2].map((e) => p[i[k + j] * 3 + e])); if (t.some((q) => Math.abs(q[0] - u) > 1e-3)) continue; const [a, b, c] = t; /* Seen from the stair, or it counts against it. */ area -= ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) / 2; }
+  const wide = 2 * 1.6 * Math.sin(24 * (Math.PI / 180)), doorway = 1.5 + Math.PI / 8; assert.ok(Math.abs(area - (wide * 7.75 - 2 * doorway)) < 0.05, `${area}`);
 });

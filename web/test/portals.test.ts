@@ -10,8 +10,8 @@ const high = (k: number) => (k === ROTUNDA ? 0 : PORTALS[k].deck ? DECK : land(P
 test("every teleportal stands free, and there is room before it and behind it", () => {
   for (let k = 0; k < RINGS; k++) {
     const p = PORTALS[k]; for (const t of TREES) if (!p.deck) assert.ok(Math.hypot(t.x - p.x, t.z - p.z) > 3, `${p.name}: a ${t.kind} stands in the way`);
-    for (const far of [-1.1, -0.7, -0.4, 0.4, 0.7, 1.1, 1.6]) for (const s of [-0.5, 0, 0.5]) { const [x, z] = beforeIt(p, far), y = floor(x + Math.sin(p.look) * s, z - Math.cos(p.look) * s, high(k)); assert.ok(typeof y === "number" && Math.abs(y - high(k)) < 0.35, `${p.name}: nobody can stand ${far} m before it`); }
-    const [x, z] = boardAt(p); assert.equal(floor(x, z, high(k)), null, `${p.name}: one walks through its board`); assert.equal(floor(p.x + Math.sin(p.look) * 1.4, p.z - Math.cos(p.look) * 1.4, high(k)), null, `${p.name}: one walks through its stones`);
+    for (const far of [-1.1, -0.7, -0.4, 0.4, 0.7, 1.1, 1.6]) for (const s of [-0.9, -0.5, 0, 0.5, 0.9]) { const [x, z] = beforeIt(p, far), y = floor(x + Math.sin(p.look) * s, z - Math.cos(p.look) * s, high(k)); assert.ok(typeof y === "number" && Math.abs(y - high(k)) < 0.35, `${p.name}: nobody can stand ${far} m before it`); }
+    const [x, z] = boardAt(p); assert.equal(floor(x, z, high(k)), null, `${p.name}: one walks through its board`); assert.equal(floor(p.x + Math.sin(p.look) * 1.45, p.z - Math.cos(p.look) * 1.45, high(k)), null, `${p.name}: one walks through its stones`);
   }
 });
 

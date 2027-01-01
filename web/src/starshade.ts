@@ -34,6 +34,8 @@ float starsun(vec3 p, vec3 geo){ vec3 q = own(p), s = turned_(uSun); if(s.y < .0
 export const STAR_LIGHT = /* glsl */ `${OWN}
 uniform highp sampler3D uStarR, uStarG, uStarB; uniform float uStarBaked, uStarEnvOn, uBaked, uPower; uniform samplerCube uStarEnv, uDomeEnv; ${list(all)}
 void probes(vec3 p, out vec4 r, out vec4 g, out vec4 b){ vec3 q = own(p); bool up = q.y > ${f(O.deck - 0.1)}; vec3 t = vec3((q.xz-vec2(${f(G.u)},${f(G.v)}))/vec2(${f(G.U)},${f(G.V)}), (up ? ${f(G.hall.n)}+clamp((q.y-${f(G.dome.h)})/${f(G.dome.high)}*${f(G.dome.n)},.5,${f(G.dome.n - 0.5)}) : clamp((q.y-(${f(G.hall.h)}))/${f(G.hall.high)}*${f(G.hall.n)},.5,${f(G.hall.n - 0.5)}))/${f(STAR_LAYERS)});
+  // On the stair the light of the hall passes into that of the dome without an edge.
+  { float lo = ${f(G.hall.h + (G.hall.high * (G.hall.n - 0.5)) / G.hall.n)}, hi = ${f(G.dome.h + (G.dome.high * 0.5) / G.dome.n)}; if(q.x < -8.7 && q.y > lo && q.y < hi) t.z = (${f(G.hall.n - 0.5)}+(q.y-lo)/(hi-lo))/${f(STAR_LAYERS)}; }
   if(uStarBaked > .5){ r = texture(uStarR,t); g = texture(uStarG,t); b = texture(uStarB,t); } else { float k = up ? uDark*.02+(1.-uDark)*.3 : .16; r = vec4(k,0.,k*.1,0.); g = r*.8; b = r*.66; } }
 ${HIDDEN} ${SUN}
 vec3 V; float gA; vec3 gF0, gDiffuse, gSpec;
@@ -46,8 +48,8 @@ void lamps(vec3 p, vec3 n){ vec3 q = own(p), m = turned_(n), w = turned_(V); boo
   for(int k = up ? ${HALL_LIGHTS.length} : 0; k < (up ? ${all.length} : ${HALL_LIGHTS.length}); k++){ vec3 L = STAR[k].xyz-q; float range = STAR[k].w, d2 = dot(L,L); if(d2 > range*range) continue; float d = sqrt(d2); L /= d; if(dot(m,L) <= 0.) continue; float f_ = 1.-pow(d/range,4.), cone = BURN[k] > 0. ? smoothstep(.02,.62,L.y) : 1.; if(cone <= 0.) continue; cone *= hidden(q,L,d); lit(m, L, colour*(abs(BURN[k])*f_*f_*cone/(d2+.03))); }
   V = keep; }
 /** What lies on polished things. The picture was taken from one place, so the way from there to what is seen is worked out: the wall, the roof or the floor. */
-vec3 room(vec3 p, vec3 R, float rough){ vec3 q = own(p), d = turned_(R); if(q.y > ${f(O.deck - 0.1)}) return textureLod(uDomeEnv, R, rough*7.5).rgb; float a = dot(d.xz,d.xz), b = dot(q.xz,d.xz), c = dot(q.xz,q.xz)-62.; float t = a > 1e-5 ? (-b+sqrt(max(b*b-a*c,0.)))/a : 99.; if(d.y > 1e-4) t = min(t, (${f(O.high)}-q.y)/d.y); else if(d.y < -1e-4) t = min(t, -q.y/d.y);
-  vec3 h = q+d*max(t,.05)-vec3(${f(round(O.hole.a, O.hole.r)[0])},${f(O.hole.high)},${f(round(O.hole.a, O.hole.r)[1])}); return textureLod(uStarEnv, vec3(-.70710678*(h.x+h.z), h.y, .70710678*(h.x-h.z)), rough*8.5).rgb; }
+vec3 room(vec3 p, vec3 R, float rough){ vec3 q = own(p), d = turned_(R); vec3 c_; if(q.y > ${f(O.deck - 0.1)}) c_ = textureLod(uDomeEnv, R, rough*7.5).rgb; else { float a = dot(d.xz,d.xz), b = dot(q.xz,d.xz), c = dot(q.xz,q.xz)-62.; float t = a > 1e-5 ? (-b+sqrt(max(b*b-a*c,0.)))/a : 99.; if(d.y > 1e-4) t = min(t, (${f(O.high)}-q.y)/d.y); else if(d.y < -1e-4) t = min(t, -q.y/d.y);
+  vec3 h = q+d*max(t,.05)-vec3(${f(round(O.hole.a, O.hole.r)[0])},${f(O.hole.high)},${f(round(O.hole.a, O.hole.r)[1])}); c_ = textureLod(uStarEnv, vec3(-.70710678*(h.x+h.z), h.y, .70710678*(h.x-h.z)), rough*8.5).rgb; } return c_; }
 vec3 shade(vec3 p, vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float ao){
   vec3 nx = dFdx(n), ny = dFdy(n); gA = sqrt(clamp(rough*rough*rough*rough + min(.35*(dot(nx,nx)+dot(ny,ny)),.2), 9e-6, 1.)); rough = sqrt(gA); gF0 = mix(vec3(.04), albedo, metal); gDiffuse = vec3(0.); gSpec = vec3(0.);
   if(dot(geo,uSun) > 0. && uSunColour.r > 0.){ float s = starsun(p,geo); if(s > 0.) lit(n, uSun, uSunColour*s); }

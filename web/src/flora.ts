@@ -62,11 +62,12 @@ export const BAND = 0.09;
 export const span = (from: number, to: number, band = BAND) => ({ value: [from ? from * (1 - band) : -2, from ? from * (1 + band) : -1, to * (1 - band), to * (1 + band)] });
 
 /** What every plant's corners go through: its place and size, its form's share of the pixels, and the wind. `data`: how open it stands, chance, how much it sways, and what it is. */
-export const PLANT_VERTEX = (own = "") => /* glsl */ `
+/** `whole`: the plant bends as one in the wind, and its petals keep together. */
+export const PLANT_VERTEX = (own = "", whole = false) => /* glsl */ `
 in vec4 data; in vec4 iPlace, iLook; out vec3 vP; out vec3 vN; out vec2 vU; flat out vec4 vD; flat out vec4 vI; out vec2 vShare; out float vAo; uniform vec4 uSpan; uniform vec3 uEye; uniform float uTime, uWind, uLens;
 void main(){ mat3 turn = mat3(iLook.x,0.,-iLook.y, 0.,1.,0., iLook.y,0.,iLook.x); vec3 q = turn*position*iPlace.w; float d = distance(uEye.xz, iPlace.xz)*uLens; vShare = vec2(smoothstep(uSpan.x,uSpan.y,d), smoothstep(uSpan.z,uSpan.w,d));
   vec3 w = q+iPlace.xyz; float gust = .55+.45*sin(uTime*.31+w.x*.021+w.z*.013), a = uTime*1.15+iPlace.x*.7+iPlace.z*.4; float up = max(q.y,0.);
-  q.xz += vec2(sin(a)+.6*sin(a*1.9+w.y*.4), cos(a*.83)+.5*sin(a*2.3))*uWind*gust*data.z*up*.0045; q += vec3(sin(uTime*3.1+data.y*60.+w.x),.6*sin(uTime*3.7+data.y*47.),cos(uTime*2.9+data.y*53.+w.z))*uWind*gust*data.z*.011; ${own}
+  q.xz += vec2(sin(a)+.6*sin(a*1.9+w.y*.4), cos(a*.83)+.5*sin(a*2.3))*uWind*gust*${whole ? "min(up,1.3)*min(up,1.3)*.026" : "data.z*up*.0045"}; q += vec3(sin(uTime*3.1+data.y*60.+w.x),.6*sin(uTime*3.7+data.y*47.),cos(uTime*2.9+data.y*53.+w.z))*uWind*gust*data.z*${whole ? ".0012" : ".011"}; ${own}
   vP = q+iPlace.xyz; vN = turn*normal; vU = uv; vD = data; vAo = data.x; vI = iLook; gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 /** The share of the pixels, and the edge of a leaf: kept as sharp far away as close by. */
 export const PLANT_EDGE = /* glsl */ `

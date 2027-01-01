@@ -16,6 +16,8 @@ export const kit = (): Kit => new Proxy({} as Kit, { get: (t, k: string) => (t[k
 export const rotX = (a: number) => new Matrix4().makeRotationX(a), rotY = (a: number) => new Matrix4().makeRotationY(a), rotZ = (a: number) => new Matrix4().makeRotationZ(a);
 /** A frame at an angle and a distance from the middle whose z looks outwards. */
 export const outward = (a: number, d: number, y = 0) => frame(a + PI, -d, y);
+/** A bulb of glass as a profile: a ball of radius `r` round the height `y`, drawn out into a neck that ends at `top`. */
+export const bulb = (r: number, y: number, top: number): V2[] => Array.from({ length: 19 }, (_, k): V2 => { const a = (k / 18) * PI, c = -Math.cos(a); return [k === 18 ? 0 : Math.sin(a) * r * (c > 0 ? 1 - 0.3 * c * c : 1), y + (c > 0 ? c * (top - y) : c * r)]; });
 export const polar = (a: number, r: number): V2 => [Math.cos(a) * r, Math.sin(a) * r];
 
 export interface Hole { w: number; sill: number; spring: number; x?: number }
@@ -310,11 +312,12 @@ export function frontLeaf(s: number) { const P = kit(); door(P, new Matrix4(), F
 export const frontAt = (s: number, open: number) => outward(PI, OUT * Math.cos(9 * D)).multiply(move((s * FRONT.w) / 2, 0, 0.06)).multiply(rotY(s * open * 112 * D));
 /** The outline of a leaf that lies along x. */
 export const leaf = (l: number, w: number) => { const s = new Shape(); s.moveTo(0, 0); s.quadraticCurveTo(l * 0.35, w * 0.75, l, 0); s.quadraticCurveTo(l * 0.35, -w * 0.75, 0, 0); return s; };
-export function lantern(P: Kit, m: Matrix4, k: number, chain: number) {
+/** `hue`: the colour of its light, as in TINTS in light.ts. */
+export function lantern(P: Kit, m: Matrix4, k: number, chain: number, hue = 0) {
   if (chain > 0) P.iron.tube([[0, 0.3 * k, 0], [0, chain, 0]], 0.012, 6, m);
-  P.brass.lathe(([[0, 0.34], [0.03, 0.32], [0.05, 0.28], [0.17, 0.2], [0.19, 0.17], [0.16, 0.165], [0.0, 0.2]] as V2[]).map(([a, b]): V2 => [a * k, b * k]).reverse(), 6, m); P.brass.lathe(([[0, -0.3], [0.03, -0.28], [0.03, -0.24], [0.12, -0.2], [0.13, -0.17], [0.0, -0.165]] as V2[]).map(([a, b]): V2 => [a * k, b * k]), 6, m);
+  P.brass.lathe(([[0, 0.34], [0.03, 0.32], [0.05, 0.28], [0.17, 0.2], [0.19, 0.17], [0.16, 0.165], [0.0, 0.2]] as V2[]).map(([a, b]): V2 => [a * k, b * k]).reverse(), 28, m); P.brass.lathe(([[0, -0.3], [0.03, -0.28], [0.03, -0.24], [0.12, -0.2], [0.13, -0.17], [0.0, -0.165]] as V2[]).map(([a, b]): V2 => [a * k, b * k]), 28, m);
   for (let j = 0; j < 6; j++) { const a = (j / 6) * TAU; P.brass.tube([[Math.cos(a) * 0.12 * k, -0.17 * k, Math.sin(a) * 0.12 * k], [Math.cos(a) * 0.165 * k, 0.17 * k, Math.sin(a) * 0.165 * k]], 0.008 * k, 5, m); }
-  P.glow.lathe(([[0, -0.15], [0.05, -0.12], [0.075, 0], [0.05, 0.1], [0, 0.13]] as V2[]).map(([a, b]): V2 => [a * k, b * k]), 14, m, { extra: [0.55, 0] });
+  P.glow.lathe(bulb(0.094 * k, -0.045 * k, 0.15 * k), 32, m, { extra: [0.26, hue] });
 }
 
 // ---- The turrets ----
@@ -467,7 +470,7 @@ function sunroom(P: Kit, r: () => number) {
   }
   DESKS.angles.forEach((a, k) => readingTable(P, outward(a, DESKS.r, DECK), r, k)); for (const a of PALMS) pot(P, move(...((q) => [q[0], DECK, q[1]] as V3)(polar(a, PALM))), 0.34, r());
   // Round globes hang under the ribs. They are the lamps of the place after sunset.
-  for (let k = 0; k < 16; k++) { const a = ((k + 0.5) * TAU) / 16, m = outward(a, 10.9, 0); const y = 8.35; P.brass.tube([[0, y + 0.14, 0], [0, 9.95, 0]], 0.007, 5, m); P.brass.lathe([[0.03, y + 0.09], [0.05, y + 0.1], [0.045, y + 0.13], [0.012, y + 0.16]], 12, m); P.glow.lathe([[0, y - 0.13], [0.07, y - 0.11], [0.12, y - 0.04], [0.13, y], [0.12, y + 0.04], [0.07, y + 0.1], [0, y + 0.11]], 18, m, { extra: [0.3, 0] }); }
+  for (let k = 0; k < 16; k++) { const a = ((k + 0.5) * TAU) / 16, m = outward(a, 10.9, 0); const y = 8.35; P.brass.tube([[0, y + 0.14, 0], [0, 9.95, 0]], 0.007, 5, m); P.brass.lathe([[0.03, y + 0.09], [0.05, y + 0.1], [0.045, y + 0.13], [0.012, y + 0.16]], 12, m); P.glow.lathe(bulb(0.13, y, y + 0.14), 36, m, { extra: [0.3, 0] }); }
   cage(P, r);
 }
 /** How far the sides of the lift's opening are from its middle. */

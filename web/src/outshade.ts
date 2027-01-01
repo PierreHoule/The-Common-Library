@@ -1,11 +1,11 @@
 // Light and surfaces of everything round the Rotunda: the ring, the sun room, the garden and the sky over them.
 // The old rooms keep their own in shaders.ts. What both have in common is taken from there.
 
-import { AROUND, colourOf, LAYERS, SHINE_COLOUR, SHINES, shines, type Shine } from "./light.ts";
+import { AROUND, colourOf, LAYERS, SHINES, shines, TINTS, type Shine } from "./light.ts";
 import { DRONE } from "./droneplan.ts";
 import { OBSERVATORY } from "./observatoryplan.ts";
 import { modelSurface } from "./model.ts";
-import { DECK, DRUM, FLOODS, IN, STORIED, TURRET, TURRETS } from "./ring.ts";
+import { DECK, DRUM, FLOODS, IN, SPOT, STORIED, TEMPLE, templeFloor, TURRET, TURRETS } from "./ring.ts";
 import { BODY, NOISE, SURFACE, v3 } from "./shaders.ts";
 import { WINTER, WINTER_NEEDS } from "./wintershade.ts";
 import { SPOUT } from "./villa.ts";
@@ -64,6 +64,11 @@ const FLOOD = /* glsl */ `
 void floods(vec3 p, vec3 n, float up){ float step_ = ${f((Math.PI * 2) / FLOODS.n)}, at = floor(atan(p.z,p.x)/step_);
   for(float k=-2.;k<2.5;k++){ float a = (at+k+.5)*step_; vec3 L = vec3(cos(a)*${f(FLOODS.r)}, ${f(DECK + FLOODS.high)}, sin(a)*${f(FLOODS.r)})-p; float d2 = dot(L,L); L /= sqrt(d2);
     float c = dot(-L, normalize(vec3(-cos(a)*${f(FLOODS.r - 4)}, 17., -sin(a)*${f(FLOODS.r - 4)}))); lit(n, L, vec3(1.,.79,.54)*up*44.*(.07+.93*smoothstep(.90,.995,c))/(d2+20.)); } }`;
+/** The eight small lamps under the beam of the temple, each of which shines on one side of the column with the lost books and on nothing behind it. */
+const SPOTS = /* glsl */ `
+void spots(vec3 p, vec3 n, float up){ vec2 c = p.xz-vec2(${f(TEMPLE.x)},${f(TEMPLE.z)}); if(dot(c,c) > 12. || p.y > ${f(templeFloor + 3.1)}) return; const float S = ${f(Math.PI / 4)}; float at = floor(atan(c.y,c.x)/S);
+  for(float k=-1.;k<1.5;k++){ float a = (at+k+.5)*S; vec2 d = vec2(cos(a),sin(a)); if(dot(c,d) < ${f(TEMPLE.pillar - 0.06)}) continue; vec3 L = vec3(${f(TEMPLE.x)}+d.x*${f(SPOT.r)}, ${f(templeFloor + SPOT.high)}, ${f(TEMPLE.z)}+d.y*${f(SPOT.r)})-p; float d2 = dot(L,L); L /= sqrt(d2);
+    float e = dot(-L, normalize(vec3(-d.x*${f(SPOT.r - TEMPLE.pillar)}, ${f(SPOT.aim - SPOT.high)}, -d.y*${f(SPOT.r - TEMPLE.pillar)}))); lit(n, L, vec3(1.,.84,.64)*up*1.5*smoothstep(.87,.97,e)/(d2+.2)); } }`;
 const LIGHT = (lamps: Shine["part"][], within: boolean) => {
   const spans = lamps.map(shines);
   return /* glsl */ `
@@ -83,8 +88,9 @@ void lit(vec3 n, vec3 l, vec3 e){
   gDiffuse += e*nl; gSpec += e*nl*min(D*G*.25, 40.)*(gF0+(1.-gF0)*pow(1.-vh,5.)); }
 ${lamps[0] === "villa" ? FLICKER : ""}
 ${within ? "" : DRONE_LAMPS + FLOOD}
-void lamps(vec3 p, vec3 n){ float up = ${LIT[lamps[0]]}; if(up <= 0.) return;${within ? "" : " if(uDroneRun.y > .004) droneLamps(p,n); if(p.y > 10.6 && dot(p.xz,p.xz) < 130.) floods(p,n,up);"}
-  ${spans.map(([a, b]) => `${lamps.includes("garden") && a === 0 ? "" : `if(p.y > ${within ? "-1." : f(DECK - 0.5)} && ${within ? "true" : `p.y < 10.5 && dot(p.xz,p.xz) < ${f((IN + 0.4) ** 2)}`})`} for(int k=${a};k<${b};k++){ vec3 L = SHINE[k].xyz-p; float range = SHINE[k].w, d2 = dot(L,L); if(d2 > range*range) continue; float d = sqrt(d2); L /= d; float w = 1.-pow(d/range,4.), cone = BURN[k] > 0. ? smoothstep(-.05,.5,L.y) : 1.;${lamps[0] === "sorting" ? " cone *= under(p,L);" : lamps[0] === "works" ? " cone *= hidden(p,L,d);" : ""} lit(n, L, ${lamps[0] === "winter" ? `mix(${v3(colourOf("winter"))},${v3(colourOf("winter", true))},uClouded)` : v3(colourOf(lamps[0]))}*(abs(BURN[k])*up*w*w*cone${lamps[0] === "villa" ? `*mix(1.,flicker(uTime,fract(float(k-${a})*.37)),.7)` : ""}/(d2+${lamps[0] === "villa" ? ".35" : ".03"}))); }`).join("\n  ")} }
+${lamps.includes("garden") ? `const vec3 HUES[4] = vec3[](${TINTS.map(v3).join(",")}); const int HUE_[${shines("garden")[1]}] = int[](${SHINES.slice(0, shines("garden")[1]).map((l) => l.hue ?? 0).join(",")}); ${SPOTS}` : ""}
+void lamps(vec3 p, vec3 n){ float up = ${LIT[lamps[0]]}; if(up <= 0.) return;${within ? "" : " if(uDroneRun.y > .004) droneLamps(p,n); if(p.y > 10.6 && dot(p.xz,p.xz) < 130.) floods(p,n,up);"}${lamps.includes("garden") ? " spots(p,n,up);" : ""}
+  ${spans.map(([a, b]) => `${lamps.includes("garden") && a === 0 ? "" : `if(p.y > ${within ? "-1." : f(DECK - 0.5)} && ${within ? "true" : `p.y < 10.5 && dot(p.xz,p.xz) < ${f((IN + 0.4) ** 2)}`})`} for(int k=${a};k<${b};k++){ vec3 L = SHINE[k].xyz-p; float range = SHINE[k].w, d2 = dot(L,L); if(d2 > range*range) continue; float d = sqrt(d2); L /= d; float w = 1.-pow(d/range,4.), cone = BURN[k] > 0. ? smoothstep(-.05,.5,L.y) : 1.;${lamps[0] === "sorting" ? " cone *= under(p,L);" : lamps[0] === "works" ? " cone *= hidden(p,L,d);" : ""} lit(n, L, ${lamps[0] === "winter" ? `mix(${v3(colourOf("winter"))},${v3(colourOf("winter", true))},uClouded)` : lamps[0] === "garden" && a === 0 ? "HUES[HUE_[k]]" : v3(colourOf(lamps[0]))}*(abs(BURN[k])*up*w*w*cone${lamps[0] === "villa" ? `*mix(1.,flicker(uTime,fract(float(k-${a})*.37)),.7)` : ""}/(d2+${lamps[0] === "villa" ? ".35" : ".03"}))); }`).join("\n  ")} }
 /** Colour that the sun brings through a window of the ring: see glazing in the fragment itself. */
 SUN_TINT
 ${lamps[0] === "villa" ? MIRRORED(ROOMS) : ""}
@@ -236,7 +242,7 @@ export const OUT: Record<string, string> = {
       else ao = mix(.12,.75,smoothstep(.06,0.,deep));
       albedo = mix(albedo, vec3(.98,.7,.3), gold); metal = gold; rough = mix(rough,.3,gold); }`,
   velvet: /* glsl */ ` vec4 t = texture(uTex, vU*1.7+vD.y); float lay = texture(uTex, vP.xz*1.1+vP.y).z; albedo = mix(vec3(.13,.008,.01), vec3(.3,.022,.022), lay)*(.85+.3*t.z); n = bumped(n, vU, (t.xy*2.-1.)*.3); albedo *= .72+1.5*pow(1.-max(dot(n,V),0.),2.2); rough = .92; ao = vD.x;`,
-  glow: /* glsl */ ` glow = vec3(1.,.63,.3)*7.*LAMPS_ON*vX.x + vec3(.62,.6,.53)*(1.-LAMPS_ON)*2.2; albedo = vec3(0.);`,
+  glow: /* glsl */ ` glow = (vX.y < .5 ? vec3(1.,.7,.42) : vX.y < 1.5 ? vec3(.55,.04,.012) : vX.y < 2.5 ? vec3(.3,.86,.95) : vec3(.42,.95,.34))*7.*LAMPS_ON*vX.x + vec3(.62,.6,.53)*(1.-LAMPS_ON)*2.2; albedo = vec3(0.);`,
   shade: /* glsl */ ` if(vX.x > .5){ albedo = vec3(.8,.78,.7); rough = .5; glow = vec3(1.,.66,.34)*1.5*LAMPS_ON; } else { albedo = vec3(.006,.045,.024); rough = .1; glow = mix(vec3(.004,.03,.014), vec3(.03,.09,.032), .5)*LAMPS_ON; }`,
   // A window of the turrets, the attic and the dome: dark by day, and lamplight behind it later.
   lit: /* glsl */ `
@@ -339,6 +345,7 @@ void main(){ vec3 d = normalize(vRay), c = textureLod(uSky, d, 0.).rgb; float mu
   if(uClouded > .5) ;
   else if(uSunColour.r > .5) c += uSunColour*26.*smoothstep(.99994,.99997,mu)*(1.-.5*veil);
   else { vec3 a = abs(d); vec2 u = a.x > a.y && a.x > a.z ? d.yz/d.x+3. : a.y > a.z ? d.xz/d.y+9. : d.xy/d.z+17.;
-    for(int k=0;k<2;k++){ vec2 q = u*(k==0 ? 34. : 78.), i = floor(q); vec2 h = hash2(i+float(k)*71.); float m = hash(i+3.7), s = k==0 ? .11 : .15, l = length(q-i-.15-h*.7); float e = max(fwidth(q.x),.001); c += (1.-smoothstep(s*.4, s*.4+max(e,.02), l))*pow(m,k==0 ? 7. : 4.)*(k==0 ? 1.1 : .32)*mix(vec3(.75,.85,1.),vec3(1.,.86,.7),fract(m*37.))*(.8+.2*sin(uTime*2.+m*90.))*smoothstep(-.01,.14,d.y)*(1.-veil); }
+    /* How much of the sky a pixel takes is reckoned from the way one looks, not from the place on a side: that jumps where two sides meet, and drew a line of light there. */ float wide = (length(dFdx(d))+length(dFdy(d)))*.8/max(a.x,max(a.y,a.z));
+    for(int k=0;k<2;k++){ vec2 q = u*(k==0 ? 34. : 78.), i = floor(q); vec2 h = hash2(i+float(k)*71.); float m = hash(i+3.7), s = k==0 ? .11 : .15, l = length(q-i-.15-h*.7); float e = max(wide*(k==0 ? 34. : 78.),.001); c += (1.-smoothstep(s*.4, s*.4+max(e,.02), l))*pow(m,k==0 ? 7. : 4.)*(k==0 ? 1.1 : .32)*mix(vec3(.75,.85,1.),vec3(1.,.86,.7),fract(m*37.))*(.8+.2*sin(uTime*2.+m*90.))*smoothstep(-.01,.14,d.y)*(1.-veil); }
     float r = acos(clamp(mu,-1.,1.))/.0125; if(r < 1.2){ vec3 T = normalize(cross(uSun,vec3(0.,1.,0.))), B = cross(T,uSun); vec2 m = vec2(dot(d,T),dot(d,B))/.0125; float sea = smoothstep(.42,.62,fbm(m*1.7+5.,vec2(64.))); c = mix(c, vec3(1.7,1.75,1.8)*(1.-.45*sea)*(1.-.25*r*r), smoothstep(1.04,.96,r)); } }
   o = vec4(min(c,vec3(30.)), 1.); }`;

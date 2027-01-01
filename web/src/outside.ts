@@ -16,6 +16,7 @@ import { glazing } from "./stained.ts";
 import { buildGrounds } from "./grounds.ts";
 import { Maze } from "./maze.ts";
 import { posted } from "./waymarks.ts";
+import { halos } from "./halo.ts";
 import { buildWings, SIGNS, WORDS } from "./wings.ts";
 import { furnish, hallAt } from "./lobby.ts";
 import { inModel, modelAt, modelLand } from "./model.ts";
@@ -57,7 +58,7 @@ function words() {
       // Capitals with the proportions of Roman inscriptions: some narrow, some as broad as they are high, and a point with three corners between the words.
       g.font = "88px 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"; const broad: Record<string, number> = { S: 0.98, E: 0.86, L: 0.88, C: 1.12, T: 1, D: 1.08, O: 1.1, I: 1, N: 1.02 }, gap = 9, long = (c: string) => (c === " " ? 44 : g.measureText(c).width * broad[c]) + gap, all = [...s].reduce((n, c) => n + long(c), -gap), fit = Math.min(1, (w * 0.96) / all); g.scale(fit, fit); let x = -all / 2; g.textAlign = "left";
       for (const c of s) { if (c === " ") { g.beginPath(); g.moveTo(x + 10, -9); g.lineTo(x + 34, -9); g.lineTo(x + 22, 13); g.fill(); } else { g.save(); g.translate(x, 0); g.scale(broad[c], 1); g.fillText(c, 0, 0); g.restore(); } x += long(c); }
-    } else { g.font = sign === 0 ? "italic 600 104px Georgia, serif" : `600 ${sign > 0 ? 74 : 84}px Georgia, serif`; g.letterSpacing = sign === 0 ? "3px" : sign > 0 ? "8px" : "0px"; const wide = g.measureText(s).width; g.scale(Math.min(1, (w * 0.94) / wide), 1); g.fillText(s, 0, 0); }
+    } else { g.font = sign === 0 ? "italic 600 104px Georgia, serif" : `600 ${sign > 0 || k >= WORDS.length - 2 ? 74 : 84}px Georgia, serif`; g.letterSpacing = sign === 0 ? "3px" : sign > 0 || k >= WORDS.length - 2 ? "8px" : "0px"; const wide = g.measureText(s).width; const fit = Math.min(1, (w * (k >= WORDS.length - 2 ? 0.97 : 0.94)) / wide); g.scale(fit, /* The long names keep their shape. */ sign < 0 && k >= WORDS.length - 2 ? fit : 1); g.fillText(s, 0, 0); }
     g.restore(); });
   return Object.assign(new CanvasTexture(c), { minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8 });
 }
@@ -107,7 +108,7 @@ export class Outside {
     this.water.renderOrder = 1;
     this.flora = new Flora(gl, TREES, taps, stage.OUTSIDE, this, reach); this.beds = new Beds(taps, this, this.flora.dark, reach); this.maze = new Maze(taps, this, (kind, own) => this.skin(kind, "garden", own as Record<string, IUniform>), this.flora.dark, reach); this.grass = new Grass(taps); this.greenery = new Greenery(taps, this, this.flora.dark, reach); this.pond = new Pond(taps, this, this.flora.dark);
     this.stars = new Stars(gl, (kind, place, own) => this.skin(kind, place, own), { wide: this.wide, blank, again: () => { if (this.lit) this.shadow(1); } });
-    this.drone = new Drone(gl, (kind, own) => this.skin(kind, "garden", own as Record<string, IUniform>), this.near, this.wide);
+    halos(); this.drone = new Drone(gl, (kind, own) => this.skin(kind, "garden", own as Record<string, IUniform>), this.near, this.wide);
     // The sky.
     this.sky = new WebGLCubeRenderTarget(1024, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }); U.uSky.value = this.sky.texture;
     this.paint = new Scene(); const box = new BoxGeometry(2, 2, 2), skin = (fragmentShader: string) => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: SKY_VERTEX, fragmentShader, uniforms: U, side: BackSide, depthWrite: false });

@@ -3,6 +3,7 @@
 // the rest of it is in cabinet.ts. Those of the Sorting Hall in the south are of honey-coloured brick; see sorting.ts. Those of the
 // villa in the north are red, and carry the paintings; the rest of it is in villa.ts. Pure geometry.
 
+import { ROOMS, SIGNS, WORDS, word } from "./words.ts";
 import { frieze } from "./frieze.ts";
 import { filing, maze } from "./filing.ts";
 import { grove } from "./grove.ts";
@@ -22,14 +23,7 @@ const DEEP = -0.34, TOP = CEILING + 0.34, RI = OUT - THICK - 0.003, RB = BAYS.r 
 /** How high the walls of the wings are, up to the boards. */
 export const WALLS_HIGH = TOP;
 const back = (m: Matrix4, z: number) => m.clone().multiply(move(0, 0, z)).multiply(rotY(PI));
-/** The rooms for the androids and their machines, behind doors in the inner wall: where each is, seen from the middle. The androids' own room is entered from the Sorting Hall. */
-export const ROOMS: [number, string][] = [[-30, "Stores"], [30, "Androids"], [165, "Lift maintenance"], [195, "Lamp room"], [240, "Lamp room"], [300, "Post room"]];
-/** The names of the four wings, as they are written on the signs in the arches between them. */
-export const SIGNS = ["Winter Garden", "SORTING HALL", "LOBBY", "SELECTED COLLECTION"];
-/** What is written on the plates beside those doors, and on those signs. */
-export const WORDS = [...ROOMS.map(([, name]) => name), ...SIGNS];
-/** A rectangle that shows one of those words. */
-function word(P: Part, k: number, corners: V3[], n: V3, m: Matrix4, tone = 1) { const f: Finish = { seed: 0.5, extra: [tone, 0] }, a = new Vector3(), first = P.p.length / 3, N = new Vector3(...n).transformDirection(m), row = 1 - k / WORDS.length, low = row - 1 / WORDS.length; ([[0, low], [1, low], [1, row], [0, row]] as V2[]).forEach((uv, j) => { a.set(...corners[j]).applyMatrix4(m); P.vertex([a.x, a.y, a.z], [N.x, N.y, N.z], uv, f); }); P.i.push(first, first + 1, first + 2, first, first + 2, first + 3); }
+export { ROOMS, SIGNS, WORDS };
 
 type Fin = (more?: Finish) => Finish;
 const SIGN = ROOMS.length, plate = (w: number, z: number, y = 0): V3[] => [[-w, y - w / 8, z], [w, y - w / 8, z], [w, y + w / 8, z], [-w, y + w / 8, z]];

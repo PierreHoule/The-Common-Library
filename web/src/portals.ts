@@ -18,17 +18,17 @@ export const footing = (k: number) => (k === HOME ? 0 : PORTALS[k].deck ? DECK :
 const frameOf = (p: Portal, y: number) => { const c = Math.cos(p.look), s = Math.sin(p.look); return new Matrix4().set(s, 0, c, p.x, 0, 1, 0, y, -c, 0, s, p.z, 0, 0, 0, 1); };
 const RINGS_AT = PORTALS.slice(0, RINGS).map((p, k) => frameOf(p, footing(k) + PASS.up));
 /** The boards, which lean back a little. */
-const BOARDS_AT = PORTALS.slice(0, RINGS).map((p, k) => { const [x, z] = boardAt(p); return frameOf({ ...p, x, z }, footing(k) + BOARD.high).multiply(new Matrix4().makeRotationY(-0.22)).multiply(new Matrix4().makeRotationX(-0.75)); });
+const BOARDS_AT = PORTALS.slice(0, RINGS).map((p, k) => { const [x, z] = boardAt(p); return frameOf({ ...p, x, z }, footing(k) + BOARD.high).multiply(new Matrix4().makeRotationY(-BOARD.turn)).multiply(new Matrix4().makeRotationX(-BOARD.lean)); });
 
 /** The stones, the hoops and the stands of the boards. */
 export function placePortals(K: Kit) {
   const J = joiner(1802, new Labels()), { box, group, sect, rod, add } = J, slab: Stuff = ["dressed", 1, 0], iron: Stuff = ["iron"], gilt: Stuff = ["gilt"];
   PORTALS.slice(0, RINGS).forEach((p, k) => {
-    const g = group(V(0, 0, 0)); g.applyMatrix4(RINGS_AT[k]); const o = group(V(0, 0, 0), 0, g); o.rotation.x = PI / 2; const n = 18, e = 360 / n, { r, rim, deep, up } = PASS;
-    // Eighteen stones, every other one a little prouder than its neighbours.
-    for (let i = 0; i < n; i++) { const a = -90 + (i - 0.5) * e, q = i % 2 ? 0.02 : 0; sect(r, r + rim + q, a + 0.16, a + e - 0.16, -deep - q, deep + q, slab, o); }
-    for (const y of [-deep * 0.45, deep * 0.45]) sect(r - 0.016, r + 0.01, 0, 359.9, y - 0.012, y + 0.012, gilt, o);
-    for (const s of [-1, 1]) { box(g, s * (r + 0.16), 0.26 - up, 0, 0.52, 0.62, 0.52, slab); box(g, s * (r + 0.16), 0.6 - up, 0, 0.44, 0.07, 0.44, slab); } box(g, 0, -up - 0.06, 0, 2 * r, 0.2, 0.7, slab);
+    const g = group(V(0, 0, 0)); g.applyMatrix4(RINGS_AT[k]); const o = group(V(0, 0, 0), 0, g); o.rotation.x = PI / 2; const { r, rim, deep, up, half } = PASS, low = (Math.asin(up / (r + 0.1)) * 180) / Math.PI, n = 17, e = (180 + 2 * low) / n;
+    // Stones from the one foot over the top to the other, every other one a little prouder than its neighbours. Nothing of it goes deep into the ground: under the terrace there are rooms.
+    for (let i = 0; i < n; i++) { const a = 180 - low + i * e, q = i % 2 ? 0.02 : 0; sect(r, r + rim + q, a + 0.16, a + e - 0.16, -deep - q, deep + q, slab, o); }
+    for (const y of [-deep * 0.45, deep * 0.45]) sect(r - 0.016, r + 0.01, 180 - low, 360 + low, y - 0.012, y + 0.012, gilt, o);
+    for (const s of [-1, 1]) { box(g, s * (half + 0.29), 0.2 - up, 0, 0.58, 0.5, 0.56, slab); box(g, s * (half + 0.29), 0.48 - up, 0, 0.5, 0.07, 0.48, slab); } box(g, 0, -up - 0.06, 0, 2 * half + 0.1, 0.2, 0.9, slab);
     const b = group(V(0, 0, 0)); b.applyMatrix4(BOARDS_AT[k]); box(b, 0, 0, -0.016, BOARD.size + 0.03, BOARD.size + 0.03, 0.026, gilt); const [x, z] = boardAt(p), y = footing(k); rod(V(x, y - 0.25, z), V(x, y + BOARD.high - 0.05, z), 0.021, iron); add(new CircleGeometry(0.1, 20).rotateX(-PI / 2), iron, V(x, y + 0.012, z));
   });
   J.finish(K, new Matrix4());
@@ -84,7 +84,7 @@ export class Portals {
     this.gl = gl; this.take = take; this.size = size; this.copy.frustumCulled = false;
     const film = (fragmentShader: string) => new ShaderMaterial({ name: "film", glslVersion: GLSL3, side: DoubleSide, vertexShader: FILM_VERTEX, fragmentShader, uniforms: { ...U, uView: { value: null }, uThere: { value: new Vector3(1, 1, 1) }, uBright: { value: 1 }, uMist: { value: 1 }, uDeep: { value: 9 } } });
     PORTALS.forEach((_, k) => {
-      const home = k === HOME, mesh = put(new CircleGeometry(home ? WINDOW.glass : PASS.r - 0.004, 72), film(home ? POOL : FILM), scene, home ? ROTUNDA : OUTSIDE); mesh.matrix.copy(home ? WINDOW_AT : RINGS_AT[k]); mesh.matrixWorldNeedsUpdate = true; this.films.push({ mesh, mist: 1, next: this.to[k] }); if (home) return;
+      const home = k === HOME, mesh = put(new CircleGeometry(home ? WINDOW.glass : PASS.r - 0.004, 72), film(home ? POOL : FILM), scene, home ? ROTUNDA : OUTSIDE); if (!home) { const q = mesh.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, Math.max(q.getY(i), 0.03 - PASS.up)); } mesh.matrix.copy(home ? WINDOW_AT : RINGS_AT[k]); mesh.matrixWorldNeedsUpdate = true; this.films.push({ mesh, mist: 1, next: this.to[k] }); if (home) return;
       const pen = Object.assign(document.createElement("canvas"), { width: 512, height: 512 }).getContext("2d")!, texture = Object.assign(new CanvasTexture(pen.canvas), { colorSpace: SRGBColorSpace, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8 }); write(pen, k, this.to[k]); this.boards.push({ pen, texture });
       // The sheet of a board is a part of its own, in the measure of the garden.
       const part = new Part(), o = [[-1, -1], [1, -1], [1, 1], [-1, 1]], m = BOARDS_AT[k], up = new Vector3(0, 0, 1).transformDirection(m); for (const [i, j] of o) { const v = new Vector3((i * BOARD.size) / 2, (j * BOARD.size) / 2, 0).applyMatrix4(m); part.vertex([v.x, v.y, v.z], [up.x, up.y, up.z], [(i + 1) / 2, (j + 1) / 2], { seed: 0.5, extra: [1, 0] }, [1, 0]); } part.i.push(0, 1, 2, 0, 2, 3);
@@ -119,7 +119,7 @@ export class Portals {
   /** What of a ring lies in a direction: its film, or a line of its board. */
   pointed(k: number, p: Vector3, d: Vector3): { far: number; line: number | null } | null {
     const b = pointedOn(BOARDS_AT[k], BOARD.size, BOARD.size, p, d, true); if (b && b.far < 5 && b.y > TITLE) { const list = choices(k); return { far: b.far, line: list[Math.min(list.length - 1, Math.floor(((b.y - TITLE) / (1 - TITLE)) * list.length))] }; }
-    const f = pointedOn(RINGS_AT[k], 2 * PASS.r, 2 * PASS.r, p, d, true); return f && f.far < 30 && Math.hypot(f.x - 0.5, f.y - 0.5) < 0.5 ? { far: f.far, line: null } : null;
+    const f = pointedOn(RINGS_AT[k], 2 * PASS.r, 2 * PASS.r, p, d, true); return f && f.far < 30 && Math.hypot(f.x - 0.5, f.y - 0.5) < 0.5 && p.y + d.y * f.far > footing(k) ? { far: f.far, line: null } : null;
   }
   /** What of the window in the floor lies there: one of its names, or the place it shows. */
   under(p: Vector3, d: Vector3): { far: number; to: number } | null {

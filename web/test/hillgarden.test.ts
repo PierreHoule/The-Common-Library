@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { along, arms, GALAXY, HERE, LABEL, pale, PLANETS, SCALE, SEATS, stars, STONES, whitebed } from "../src/hillgarden.ts";
+import { arms, GALAXY, HERE, LABEL, pale, SEATS, stars, whitebed } from "../src/hillgarden.ts";
 import { HILL, outOf } from "../src/observatoryplan.ts";
 import { land, offPath, outer } from "../src/ring.ts";
 
 const walks = (x: number, z: number) => outer(x, z, land(x, z));
 
-test("the planets stand at their true distances, beside the path and not on it", () => {
-  const [sun, ...rest] = STONES; assert.equal(rest.length, 8);
-  rest.forEach((p, k) => { assert.equal(p.name, PLANETS[k].name); assert.ok(Math.abs(Math.hypot(p.x - sun.x, p.z - sun.z) * SCALE - PLANETS[k].far) < 0.01, p.name); });
-  for (const p of STONES) { assert.ok(offPath(p.x, p.z) > 0.1, `${p.name} stands on a path`); assert.equal(walks(p.x, p.z), null, p.name); }
-  for (let r = 31; r < 67; r += 0.25) { const [x, z] = along(r, 0); assert.ok(typeof walks(x, z) === "number", `the way is blocked ${r} m from the house`); }
+test("the way up to the observatory is free", () => {
+  for (let r = 31; r < 67; r += 0.25) assert.ok(typeof walks(r * Math.SQRT1_2, -r * Math.SQRT1_2) === "number", `the way is blocked ${r} m from the house`);
 });
 
 test("the galaxy has two arms that trail, and the sun lies between them", () => {

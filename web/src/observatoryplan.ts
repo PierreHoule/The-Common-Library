@@ -112,7 +112,7 @@ export const HALL_LIGHTS: StarLamp[] = [
   { u: O.tower.u + 0.9, v: -1.1, h: 2.3, range: 4.6, power: 1.3, down: false }, { u: O.tower.u - 0.9, v: 1.05, h: 6.9, range: 5.2, power: 1.5, down: false },
 ];
 /** Under its porch, and on either side of the steps: across, to the side, height, reach and strength. */
-export const PORCH_LIGHTS: [number, number, number, number, number][] = [[9.95, 0, 2.62, 9, 3.0], ...[-1, 1].map((s): [number, number, number, number, number] => [O.porch.u + O.porch.deep - 0.12, s * (O.porch.half + 0.18), 1.22, 8, 1.9])];
+export const PORCH_LIGHTS: [number, number, number, number, number][] = [[9.95, 0, 2.62, 9, 1.3], ...[-1, 1].map((s): [number, number, number, number, number] => [O.porch.u + O.porch.deep - 0.12, s * (O.porch.half + 0.18), 1.22, 8, 0.75])];
 export const DOME_LIGHTS: StarLamp[] = [25, 118, 222, 305].map((a) => { const [u, v] = round(a * D, O.room - 0.3); return { u, v, h: O.deck + 1.72, range: 6.5, power: 1.5, down: false }; }).concat([{ u: round(O.desk.a + 0.13, O.desk.r)[0], v: round(O.desk.a + 0.13, O.desk.r)[1], h: O.deck + 1.2, range: 2.6, power: 0.7, down: false }]);
 /** The probes of its light: a grid in its own measure, for the hall with the stair and then for the room under the dome. A floor lies between, so neither may take light from the other. */
 export const STARGRID = { u: -12.4, v: -8.8, U: 21.6, V: 17.6, nu: 48, nv: 40, hall: { h: -0.1, high: 4.8, n: 8 }, dome: { h: 4.95, high: 7.6, n: 10 } };

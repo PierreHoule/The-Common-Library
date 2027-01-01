@@ -2,7 +2,7 @@ import { parentPort } from "node:worker_threads";
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { dice, Part } from "../src/build.ts";
-import { AROUND, BOUNCE, burning, colourOf, GLASS_TINT, HOURS, openAir, openSky, SHINES, standAround } from "../src/light.ts";
+import { AROUND, BOUNCE, burning, colourFrom, GLASS_TINT, HOURS, openAir, openSky, SHINES, standAround } from "../src/light.ts";
 import { BAYS, border, DECK, inTurret, land, offPath, OUT, TURRET } from "../src/ring.ts";
 import { buildShell, kit, type Kit } from "../src/shell.ts";
 import { buildWings, WALLS_HIGH } from "../src/wings.ts";
@@ -71,7 +71,7 @@ parentPort!.on("message", ({ from, to, rays, pass, before, after, valid }) => {
           if (facing > 0 && Math.hypot(P.x, P.z) < 90 && free(P, L, 90)) { const g2 = through(P, L, 60); for (const ch of up) out[ch] += hour.sunColour[ch] * facing * (g2 < 0 ? 1 : GLASS_TINT[g2][ch]); }
           if (pass) { indirect(before, P, N, h, soft); for (const ch of up) out[ch] += soft[ch]; }
         }
-        for (const l of SHINES) { L.set(l.x - P.x, l.y - P.y, l.z - P.z); const d = L.length(); if (d > l.range) continue; L.divideScalar(d); const edge = 1 - (d / l.range) ** 4, cone = l.down ? Math.max(0, Math.min(1, (L.y + 0.05) / 0.55)) : 1, e = (l.power * Math.max(0, N.dot(L)) * edge * edge * cone * cone * (3 - 2 * cone)) / (d * d + 0.03); if (e > 1e-3 && free(P, L, Math.max(0, d - 0.3))) for (let h = 0; h < H; h++) for (const ch of up) light[h][ch] += colourOf(l.part, HOURS[h].clouded)[ch] * e * burn(l.part, h); }
+        for (const l of SHINES) { L.set(l.x - P.x, l.y - P.y, l.z - P.z); const d = L.length(); if (d > l.range) continue; L.divideScalar(d); const edge = 1 - (d / l.range) ** 4, cone = l.down ? Math.max(0, Math.min(1, (L.y + 0.05) / 0.55)) : 1, e = (l.power * Math.max(0, N.dot(L)) * edge * edge * cone * cone * (3 - 2 * cone)) / (d * d + 0.03); if (e > 1e-3 && free(P, L, Math.max(0, d - 0.3))) for (let h = 0; h < H; h++) for (const ch of up) light[h][ch] += colourFrom(l, HOURS[h].clouded)[ch] * e * burn(l.part, h); }
         for (let h = 0; h < H; h++) for (const ch of up) light[h][ch] *= tint[ch];
       }
       // Seen through a stained window, everything has its colour.

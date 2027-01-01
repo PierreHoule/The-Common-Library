@@ -2,11 +2,11 @@
 // turrets, and the grounds. Plain arithmetic, tested without a browser. Angles run from +x towards +z, as in plan.ts.
 // The Selected Collection's side (-z) is north, so the lobby is to the west, with the lake, and the sun goes round by the south.
 
-import { ADDED, HERE, LABEL, SEATS, STONES, whitebed } from "./hillgarden.ts";
+import { ADDED, HERE, LABEL, SEATS, whitebed } from "./hillgarden.ts";
 import { chamber, hill, outOf, starry } from "./observatoryplan.ts";
 import { crossing, grown } from "./cabinetplan.ts";
 import { ARCHES, CASE, GALLERY, STEP, WING } from "./plan.ts";
-import { GRAVEL, grownIn, SIGN } from "./forkplan.ts";
+import { GRAVEL, grownIn, MAZE, SIGN } from "./forkplan.ts";
 import { barred, beforeIt, PORTALS, RINGS } from "./portalplan.ts";
 import { annexed, crammed, inHall } from "./sortingplan.ts";
 import { housed, spot as inVilla, VILLA } from "./villaplan.ts";
@@ -131,7 +131,9 @@ export function border(x: number, z: number) {
 }
 
 /** The round temple across the water. */
-export const TEMPLE = { x: -84, z: -88, r: 3.5, columns: 2.55, step: 0.5, /** Before each column, a desk for a lost book: see lostbooks.ts. */ desks: 2.1 };
+export const TEMPLE = { x: -84, z: -88, r: 3.5, columns: 3.06, step: 0.5, /** In the middle, a column with eight sides for the lost books: how far its sides are from its middle, and how high the bowl of light on it is. See lostbooks.ts. */ pillar: 0.75, bowl: 3.0, /** The gap between two columns through which one comes from the path: there the name is read, and the first book. */ front: 112.5 * D };
+/** The small lamps under its beam: how far from the middle, how high, and how high the places are on which they shine. */
+export const SPOT = { r: 2.5, high: 2.93, aim: 1.5 };
 export const templeFloor = land(TEMPLE.x, TEMPLE.z) + TEMPLE.step;
 
 export interface Bench { x: number; z: number; y: number; /** The way whoever sits there looks. */ look: number }
@@ -143,7 +145,7 @@ export const BENCHES: Bench[] = ([["round", 0.04, 1], ["round", 0.2, 1], ["round
   const bx = x + nx * (w / 2 + 0.75), bz = z + nz * (w / 2 + 0.75); return { x: bx, z: bz, y: land(bx, bz), look: Math.atan2(-nz, -nx) };
 });
 /** Lamps in the garden: at the doors, before the portico, and here and there on the walk. */
-export const POSTS: { x: number; y: number; z: number }[] = [...TURRETS.flatMap((t) => [-1, 1].map((s) => [Math.cos(t.a) * 30.2 - Math.sin(t.a) * 1.35 * s, Math.sin(t.a) * 30.2 + Math.cos(t.a) * 1.35 * s])), [-33.6, -6.6], [-33.6, 6.6], ...[8, 68, 112, 200, 250, 292].map((a) => on(a, round(a * D) + 1.7))].map(([x, z]) => ({ x, z, y: land(x, z) }));
+export const POSTS: { x: number; y: number; z: number; /** How strong its lamp is, and its colour: see TINTS in light.ts. */ power: number; hue?: number }[] = [...TURRETS.flatMap((t) => [-1, 1].map((s) => [Math.cos(t.a) * 30.2 - Math.sin(t.a) * 1.35 * s, Math.sin(t.a) * 30.2 + Math.cos(t.a) * 1.35 * s])), [-33.6, -6.6], [-33.6, 6.6], ...[8, 68, 112, 200, 250, 292].map((a) => on(a, round(a * D) + 1.7))].map(([x, z], k) => ({ x, z, y: land(x, z), power: k < 8 ? 1.35 : 2.3 }));
 
 // ---- Trees ----
 
@@ -191,15 +193,20 @@ export const PADS: Pad[] = [{ name: "terrace", x: -19.6, z: 0, y: DECK + 0.03, r
 // The lanes of the maze, and the way to its gate.
 for (const g of GRAVEL) { PATHS.push({ name: "maze", ...g }); trodden(PATHS.at(-1)!); }
 // Round each teleportal on the ground there is gravel, and a short way from it to the nearest walk.
-for (const p of PORTALS.slice(0, RINGS)) if (!p.deck) { const [a, b] = beforeIt(p, 0.7); let near: [number, number] = [a, b], best = 9; for (const w of PATHS) for (const q of w.p) { const d = Math.hypot(q[0] - a, q[1] - b); if (d < best) { best = d; near = q; } } PATHS.push({ name: "portal", w: 3.1, p: [[p.x, p.z]] }, { name: "portal", w: 1.5, p: through([[a, b], [(a + near[0]) / 2, (b + near[1]) / 2], near]) }); PATHS.slice(-2).forEach(trodden); }
+for (const p of PORTALS.slice(0, RINGS)) if (!p.deck) { const [a, b] = beforeIt(p, 0.7); let near: [number, number] = [a, b], best = 9; for (const w of PATHS) for (const q of w.p) { const d = Math.hypot(q[0] - a, q[1] - b); if (d < best) { best = d; near = q; } } PATHS.push({ name: "portal", w: 4.2, p: [[p.x, p.z]] }, { name: "portal", w: 1.5, p: through([[a, b], [(a + near[0]) / 2, (b + near[1]) / 2], near]) }); PATHS.slice(-2).forEach(trodden); }
+// A shrub that stood where there is gravel now has moved back to its edge.
+for (const p of PORTALS.slice(0, RINGS)) if (!p.deck) for (const t of TREES) { const far = Math.hypot(t.x - p.x, t.z - p.z), least = 2.1 + Math.max(0.1, t.h * 0.7 - 0.35); if (t.kind === "shrub" && far < least) { t.x = p.x + ((t.x - p.x) / far) * least; t.z = p.z + ((t.z - p.z) / far) * least; t.y = land(t.x, t.z) - 0.12; } }
 /** Where nobody can walk because something grows or stands there: x, z and radius, by squares of the park. */
 const solid = new Map<string, [number, number, number][]>(), SQUARE = 4;
 const block = (x: number, z: number, r: number) => { for (let i = Math.floor((x - r - BODY) / SQUARE); i <= Math.floor((x + r + BODY) / SQUARE); i++) for (let j = Math.floor((z - r - BODY) / SQUARE); j <= Math.floor((z + r + BODY) / SQUARE); j++) { const k = `${i},${j}`; if (!solid.has(k)) solid.set(k, []); solid.get(k)!.push([x, z, r]); } };
 for (const t of TREES) if (Math.hypot(t.x, t.z) < 130) block(t.x, t.z, t.kind === "shrub" ? t.h * 0.5 : t.h * 0.024 + 0.08);
 for (const b of BENCHES) for (const s of [-0.6, 0, 0.6]) block(b.x - Math.sin(b.look) * s, b.z + Math.cos(b.look) * s, 0.3);
+// A green lamp at the gate of the maze, over against its sign.
+{ const a = MAZE.gate + 0.17, r = MAZE.walls[4] + 1.0, x = MAZE.x + Math.cos(a) * r, z = MAZE.z + Math.sin(a) * r; POSTS.push({ x, z, y: land(x, z), power: 1.5, hue: 3 }); }
 for (const p of POSTS) block(p.x, p.z, 0.12);
-for (const p of [...STONES, HERE, LABEL, SIGN]) block(p.x, p.z, 0.12);
-for (let k = 0; k < 8; k++) block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.columns, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.columns, 0.26), block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.desks, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.desks, 0.2);
+for (const p of [HERE, LABEL, SIGN]) block(p.x, p.z, 0.12);
+for (let k = 0; k < 8; k++) block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.columns, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.columns, 0.26);
+block(TEMPLE.x, TEMPLE.z, TEMPLE.pillar + 0.14);
 /** The doors of the turrets stand in one's way on the terrace, since they are open whenever somebody is near. */
 const AJAR = TURRETS.map((t) => [-1].map((way) => [0.25, 0.5, 0.75, 0.95].map((k) => { const c = Math.cos(t.a), s = Math.sin(t.a), over = 0.5 + 0.375 * k, out = way * (TURRET.outer + 0.06 + 0.927 * k); return [t.x + s * over + c * out, t.z - c * over + s * out]; })));
 const clear = (x: number, z: number) => !(solid.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`) ?? []).some(([a, b, r]) => Math.hypot(x - a, z - b) < r + BODY);

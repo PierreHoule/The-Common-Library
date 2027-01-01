@@ -36,7 +36,7 @@ export class Stacks extends Panel {
     this.say("The stacks cannot be entered yet.");
     const paper = make("div", { className: "paper" }, make("h3", { textContent: "Draw up the plan" }), line(`Before the first visit the library must learn where each part of the crawl begins and ends. That takes about ${size(plan.download)} from Common Crawl and a few minutes, once.`));
     const watch = () => { const t = this.hall.wire.status?.task; paper.querySelector(".doing")?.remove(); if (t) paper.append(make("div", { className: "doing" }, line(`${t.stage ?? t.said}…`), bar(t.total ? t.done / t.total : 0, t.said))); };
-    paper.append(row(button("Draw it up", () => void this.attempt(paper, async () => { await ask("/api/upkeep", { kind: "plan" }); await this.hall.wire.now(); watch(); }))));
+    paper.append(row(button("Draw it up", () => void this.attempt(paper, async () => { await ask("/api/upkeep", { kind: "plan" }); await this.hall.wire.now(); watch(); /* It may be done already, before anybody saw it at work. */ const s = this.hall.wire.status; if (s && !s.task && !s.shut && !s.waiting.length) void this.draw(this.view); }))));
     this.watching = setInterval(watch, 1000) as unknown as number; watch();
     this.body.replaceChildren(paper);
   }
