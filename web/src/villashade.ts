@@ -8,9 +8,11 @@ import { mixed } from "./wintershade.ts";
 const f = (v: number) => v.toFixed(4), c = (hex: string) => `vec3(${mixed(hex).map(f).join(",")})`, W = PLAN.wall;
 
 /** Small things in one colour each: eyes, wandering stars, labels, a line of paint. How rough each is stands behind its colour. */
-export const ENAMEL = { ivory: 0, iris: 1, pupil: 2, mercury: 3, venus: 4, mars: 5, jupiter: 6, saturn: 7, moon: 8, earth: 9, sea: 10, red: 11, tag0: 12, tag1: 13, tag2: 14, tag3: 15, tag4: 16, tag5: 17, tag6: 18, tag7: 19, tag8: 20, tag9: 21 };
+export const ENAMEL = { ivory: 0, iris: 1, pupil: 2, mercury: 3, venus: 4, mars: 5, jupiter: 6, saturn: 7, moon: 8, earth: 9, sea: 10, red: 11, tag0: 12, tag1: 13, tag2: 14, tag3: 15, tag4: 16, tag5: 17, tag6: 18, tag7: 19, tag8: 20, tag9: 21, bone: 22, hazel: 23, grey: 24 };
 const COLOURS: [string, number][] = [["#efe4c8", 0.45], ["#4a2d16", 0.16], ["#0c0a09", 0.1], ["#c9c2b2", 0.35], ["#e8d9c0", 0.35], ["#d86a3a", 0.4], ["#e9c98a", 0.35], ["#b8a88a", 0.4], ["#f4f0e4", 0.4], ["#3f7fa0", 0.35], ["#1f5266", 0.6], ["#97291a", 0.7],
-  ["#a5301f", 0.8], ["#d29a3c", 0.8], ["#21446e", 0.8], ["#50744a", 0.8], ["#efe3c6", 0.8], ["#5a2530", 0.8], ["#3872a6", 0.8], ["#c9774a", 0.8], ["#8d7fb8", 0.8], ["#1b1714", 0.8]];
+  ["#a5301f", 0.8], ["#d29a3c", 0.8], ["#21446e", 0.8], ["#50744a", 0.8], ["#efe3c6", 0.8], ["#5a2530", 0.8], ["#3872a6", 0.8], ["#c9774a", 0.8], ["#8d7fb8", 0.8], ["#1b1714", 0.8],
+  // Eyes: old bone, and two more kinds of stone.
+  ["#cdbb96", 0.38], ["#5d4a22", 0.16], ["#4a5552", 0.16]];
 export const WOOL = { wine: 0, blue: 1, cream: 2, gold: 3 };
 /** The colours of the ten sites, for the labels on their scrolls and in the captions. */
 export const TAGS = 10;
@@ -33,10 +35,11 @@ export const VILLA_NEEDS: Record<string, string> = {
 const TESSERA = /* glsl */ `
     // Every stone by itself: its colour, how it leans, and the mortar round it. From afar they run together.
     vec2 q = vU*uStones, id = floor(q), e = fract(q)-.5; float w = max(length(fwidth(q))*.75,1e-4), near = smoothstep(.95,.3,w), h = hash(mod(id,997.)+3.1); vec2 k = hash2(mod(id,997.)+17.7)-.5; e += k*.09;
-    float a = k.x*.16, half_ = .425+.03*(h-.5); e = mat2(cos(a),sin(a),-sin(a),cos(a))*e; float d = half_-max(abs(e.x),abs(e.y)), on = smoothstep(-w*.6,w*.6+.012,d); vec3 away_ = texture(uArt, vU).rgb, own = textureLod(uArt, (id+.5)/uStones, 0.).rgb;
-    vec4 t = texture(uTex, vU*uStones*.013+h*3.), wide = texture(uTex, vP.xz*.11+.3); own *= .82+.32*fract(h*13.)+.22*(t.z-.5); vec3 mortar = vec3(.3,.26,.2)*(.7+.5*t.z); albedo = mix(away_*.9, mix(mortar, own, on), near); albedo *= .93+.2*(wide.z-.5);
-    rough = clamp(mix(.56, mix(.9,.4+.24*fract(h*7.),on), near)+.24*(wide.w-.6)+vX.x, .16, .95); vec2 lip = sign(e)*smoothstep(.09,.0,d)*step(abs(abs(e.x)-abs(e.y)),.9)*vec2(step(abs(e.y),abs(e.x)),step(abs(e.x),abs(e.y)));
-    n = normalize(geo+vec3(k.x,0.,k.y)*.05*near+vec3(lip.x,0.,-lip.y)*.35*near*on*step(.5,geo.y)); ao = vD.x;`;
+    bool flat_ = geo.y > .5; float a = k.x*.16, half_ = (flat_ ? .425 : .452)+.03*(h-.5); e = mat2(cos(a),sin(a),-sin(a),cos(a))*e; float d = half_-max(abs(e.x),abs(e.y)), on = smoothstep(-w*.6,w*.6+.012,d); vec3 away_ = texture(uArt, vU).rgb, own = textureLod(uArt, (id+.5)/uStones, 0.).rgb;
+    vec4 t = texture(uTex, vU*uStones*.013+h*3.), wide = texture(uTex, vP.xz*.11+.3); own *= .82+.32*fract(h*13.)+.22*(t.z-.5); vec3 mortar = (flat_ ? vec3(.3,.26,.2) : vec3(.085,.09,.1))*(.7+.5*t.z); /* On the wall it is glass, set close. */ albedo = mix(away_*.9, mix(mortar, own, on), near); albedo *= .93+.2*(wide.z-.5);
+    rough = clamp(mix(flat_ ? .56 : .44, mix(.9,(flat_ ? .4 : .2)+.24*fract(h*7.),on), near)+.24*(wide.w-.6)+vX.x, .16, .95); vec2 lip = sign(e)*smoothstep(.09,.0,d)*step(abs(abs(e.x)-abs(e.y)),.9)*vec2(step(abs(e.y),abs(e.x)),step(abs(e.x),abs(e.y)));
+    vec3 right = geo.y > .5 ? vec3(1.,0.,0.) : normalize(vec3(geo.z,0.,-geo.x)+1e-5), up = geo.y > .5 ? vec3(0.,0.,-1.) : vec3(0.,1.,0.);
+    n = normalize(geo+(right*k.x+up*k.y)*(geo.y > .5 ? .05 : .11)*near+(right*lip.x+up*lip.y)*.35*near*on); ao = vD.x;`;
 
 export const VILLA: Record<string, string> = {
   // The painted walls where no picture hangs over them: a black foot, red, a black line, and the blue of the frieze.

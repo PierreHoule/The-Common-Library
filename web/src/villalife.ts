@@ -21,7 +21,7 @@ import { motion, place, put, scene, smooth, surface, tex, U, WITHIN } from "./st
 import { THINKERS } from "./thinkers.ts";
 import { painting } from "./threads.ts";
 import { BASKET_AT, CASE_AT, DIAL_Z, EMBLEMS, FRIEZE, HUB, LABEL, lying, MACHINE_AT, OPEN_AT, shelf, wheel, WHEELS, type Panel, type Picture, type Statue } from "./villa.ts";
-import { ashore, SEA_STONES, type Isle } from "./villapaint.ts";
+import { ashore, SEA_STONES, WALL_STONES, type Isle } from "./villapaint.ts";
 import { about, arrange, girth } from "./papyri.ts";
 import { spot, VILLA as V } from "./villaplan.ts";
 import { ENAMEL, TAGS } from "./villashade.ts";
@@ -57,7 +57,7 @@ function cast(f: Figure) { const g = skin(f); g.setAttribute("data", new BufferA
 // ---- All of it ----
 
 const tone = (name: string) => { const [r, g, b] = BOUNCE[name] ?? [0.4, 0.3, 0.2]; return Object.assign(new DataTexture(new Float32Array([r, g, b, 1]), 1, 1, undefined, FloatType), { needsUpdate: true }); };
-const STONES: Record<string, [number, number]> = { white: [128, 128], cubes: [128, 128], wave: [128, 128], sea: [SEA_STONES, SEA_STONES], pool: [440, 252] };
+const STONES: Record<string, [number, number]> = { white: [128, 128], cubes: [128, 128], wave: [128, 128], sea: [SEA_STONES, SEA_STONES], pool: [440, 252], vines: WALL_STONES };
 
 /** A cube of numbers drawn by lot, from which the veins of the marble and the stains of the bronze are made. Working them out for every point of the picture took too long. */
 const grain = () => { const r = dice(64), t = new Data3DTexture(Uint8Array.from({ length: 64 ** 3 }, () => r() * 256), 64, 64, 64); return Object.assign(t, { format: RedFormat, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, wrapR: RepeatWrapping, unpackAlignment: 1, needsUpdate: true }); };
@@ -98,7 +98,7 @@ export class Villa {
     const walls = new Map<string, Job>(), sized = (what: string, k?: number) => this.panels.find((p) => p.what === what && (k === undefined || p.k === k)); for (const s of [0, 1]) walls.set(`window${s}`, { what: "wall", w: sized("window")!.w, kind: "window", seed: 5 + s });
     walls.set("bay", { what: "wall", w: sized("bay")!.w, kind: "none", seed: 9 }); walls.set("pier", { what: "wall", w: sized("pier")!.w, kind: "pier", seed: 11 });
     for (const p of this.panels) { const key = `${p.what}${p.k}`; if (p.what === "inner") walls.set(key, { what: "wall", w: p.w, kind: p.holes.length ? "door" : "cabinet", gap: p.holes[0]?.w, list: FRIEZE[key], seed: 20 + p.k, m: 460 }); if (p.what === "half") walls.set(key, { what: "wall", w: p.w, kind: "none", list: FRIEZE[key], seed: 30 + p.k, m: 460 }); }
-    const high = V.wall.high - V.wall.foot, jobs: [string, Job][] = [["white", { what: "white" }], ["red", { what: "red" }], ["wave", { what: "wave" }], ["cubes", { what: "cubes" }], ["pool", { what: "pool" }], ["coffer", { what: "coffer" }], ["meander", { what: "meander" }], ...walls, ["garden", { what: "garden", w: 13.7, h: high }], ["vista", { what: "vista", w: 13.7, h: high }], ["names", { what: "names", names: V.herms.map((h) => h[4]) }], ["cure", { what: "cure" }], ["label", { what: "label", names: LABEL }]];
+    const high = V.wall.high - V.wall.foot, jobs: [string, Job][] = [["white", { what: "white" }], ["red", { what: "red" }], ["wave", { what: "wave" }], ["cubes", { what: "cubes" }], ["pool", { what: "pool" }], ["coffer", { what: "coffer" }], ["meander", { what: "meander" }], ...walls, ["garden", { what: "garden", w: 13.7, h: high }], ["vines", { what: "vines", w: 13.7, h: high }], ["names", { what: "names", names: V.herms.map((h) => h[4]) }], ["cure", { what: "cure" }], ["label", { what: "label", names: LABEL }]];
     await Promise.all([...jobs.map(([art, job]) => this.hang(art, job)), this.dial()]); after(); this.told();
   }
   private dial() { const sky = wanderers(this.now); return this.hang("dial", { what: "dial", turn: (sky.sun / 180) * PI - ((egyptian(this.now) + 0.5) / 365) * TAU }); }

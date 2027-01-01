@@ -21,8 +21,8 @@ export const VILLA = {
   machine: { t: -29.5, r: 19.9, R: 0.85, turn: -1.25 },
   table: { t: 29.6, r: 20.0, R: 0.48, high: 0.605 }, /** How far each couch stands from the table, and on which side. */ couches: [[0, 1.42], [90, 1.5], [-90, 1.5]] as P2[], couch: { w: 2.0, d: 0.86, seat: 0.58 },
   basket: { t: 24.6, r: 18.75, R: 0.175 },
-  /** Heads of philosophers on squared shafts: where, how each is turned from looking outwards, which of four heads, and who. */
-  herms: [[-9, 21.35, Math.PI + 0.5, 0, "Epicurus"], [9, 21.35, Math.PI - 0.5, 2, "Plato"], [-23.4, 14.05, 0, 1, "Zeno"], [23.4, 14.05, 0, 3, "Thales"], [-19, 24.7, Math.PI, 2, "Parmenides"], [19, 24.7, Math.PI, 0, "Epictetus"]] as [number, number, number, number, string][],
+  /** Heads of philosophers on squared shafts: where, how each is turned from looking outwards, which head, and who. */
+  herms: [[-9, 21.35, Math.PI + 0.5, 0, "Epicurus"], [9, 21.35, Math.PI - 0.5, 1, "Plato"], [-23.4, 14.05, 0, 2, "Zeno"], [23.4, 14.05, 0, 3, "Thales"], [-19, 24.7, Math.PI, 4, "Parmenides"], [19, 24.7, Math.PI, 5, "Epictetus"]] as [number, number, number, number, string][],
   /** Lamps of bronze, each with one flame: how high, and where. */
   stand: 1.55, /** They keep to the walls and stand close beside columns, so that no passage is narrower for them. */ lamps: [[-5.9, 13.72], [5.9, 13.72], [-27.2, 17.0], [27.2, 17.0], [-43.5, 22.0], [43.5, 22.0], [-37.2, 17.0], [37.2, 17.0], [-10.6, 25.15], [10.6, 25.15], [-27, 25.15], [27, 25.15], [-36.5, 25.15], [36.5, 25.15]] as P2[],
   /** Two deer and a piglet: where, how each is turned, and half the size of its plinth. */

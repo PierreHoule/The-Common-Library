@@ -10,6 +10,7 @@ import { BAYS, DECK, OUT, ROOFLIGHTS, THICK, TURRET } from "./ring.ts";
 import { archivolt, move } from "./room.ts";
 import { outline, outward, PROUD, rotX, rotY, rotZ, type Hole, type Kit, type V2, type V3 } from "./shell.ts";
 import { THINKERS } from "./thinkers.ts";
+import { poised, rim } from "./sculpt.ts";
 import { couchAt, HELD, spot, VILLA } from "./villaplan.ts";
 import { ENAMEL, FLAME, WOOL } from "./villashade.ts";
 
@@ -88,7 +89,7 @@ function painted(P: Kit, panels: Panel[], put: (art: string, kind: Picture["kind
     if (what === "end") {
       // A great picture round the way to the next wing, over a dado of porphyry.
       const h = holes[0], dx = h.x ?? 0, foot = V.wall.foot, s = new Shape(), R = h.w / 2; s.moveTo(-w / 2, foot); s.lineTo(dx - R, foot); s.lineTo(dx - R, h.spring); s.absarc(dx, h.spring, R, PI, 0, true); s.lineTo(dx + R, foot); s.lineTo(w / 2, foot); s.lineTo(w / 2, H); s.lineTo(-w / 2, H); s.closePath();
-      mural(put(k > 0 ? "garden" : "vista", "fresco", k > 0 ? "gardenwall" : "vistawall"), p, s, (x) => 0.5 + (x - dx) / 13.7, foot, H - foot);
+      mural(k > 0 ? put("garden", "fresco", "gardenwall") : put("vines", "tessera", "vinewall"), p, s, (x) => 0.5 + (x - dx) / 13.7, foot, H - foot);
       for (const [a, b] of [[-w / 2, dx - R - 0.31], [dx + R + 0.31, w / 2]]) { P.marble.box((a + b) / 2, foot / 2, 0.03, b - a, foot, 0.06, m, f({ extra: [2, 0] })); S.box((a + b) / 2, foot + 0.02, 0.045, b - a, 0.05, 0.1, m, f()); }
     }
   }
@@ -122,12 +123,30 @@ function floors(P: Kit, bay: V3[], put: (art: string, kind: Picture["kind"], ton
 
 // ---- Columns, beams and ceilings ----
 
+/** The scroll of an Ionic capital: from the eye outwards, two turns and three quarters, and over to the other side. */
+const SCROLL = { x: 0.232, y: 3.806, R: 0.116, eye: 0.022, turns: 2.75, deep: 0.205 };
+function capital(M: Mason, m: Matrix4) {
+  const S = SCROLL, n = 20;
+  // The neck with its painted band, a string of beads, and a cushion with eggs between the scrolls.
+  M.lathe(m, [[0.176, 3.58], [0.176, 3.615], [0.189, 3.628], [0.176, 3.641], [0.176, 3.7], [0.186, 3.712], [0.198, 3.726], [0.186, 3.74], [0.2, 3.752], [0.228, 3.782], [0.238, 3.815], [0.232, 3.85], [0.2, 3.87]], STUCCO, 40); M.lathe(m, [[0.1785, 3.645], [0.1785, 3.697]], ink("sea", 1), 40);
+  for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; M.ball(m, Math.cos(a) * 0.194, 3.726, Math.sin(a) * 0.194, 0.0125, STUCCO, 8); }
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, c = Math.cos(a), s = Math.sin(a); M.bring(new SphereGeometry(1, 10, 8), STUCCO, m.clone().multiply(move(c * 0.226, 3.806, s * 0.226)).multiply(rotY(-a)).multiply(new Matrix4().makeScale(0.02, 0.037, 0.024))); M.tube(m, [[Math.cos(a + PI / n) * 0.246, 3.845, Math.sin(a + PI / n) * 0.246], [Math.cos(a + PI / n) * 0.236, 3.765, Math.sin(a + PI / n) * 0.236]], 0.0055, STUCCO, 3, 5); }
+  // The scrolls of both faces are the ends of two bolsters, drawn in at the waist and tied there.
+  for (const e of [-1, 1]) { const w = m.clone().multiply(move(e * S.x, S.y, 0)).multiply(rotX(PI / 2)), d = S.deep; M.lathe(w, [[0, -d], [S.R * 0.97, -d], [S.R, -d + 0.008], [S.R * 0.96, -d + 0.03], [0.082, -0.07], [0.078, -0.028], [0.088, -0.02], [0.092, 0], [0.088, 0.02], [0.078, 0.028], [0.082, 0.07], [S.R * 0.96, d - 0.03], [S.R, d - 0.008], [S.R * 0.97, d], [0, d]], STUCCO, 36); }
+  M.box(m, 0, 3.886, 0, 2 * S.x, 0.064, 2 * S.deep - 0.006, STUCCO, 0.003);
+  const grow = Math.log(S.R / S.eye) / (S.turns * TAU), at = (e: number, u: number, z: number): V3 => { const g = u * S.turns * TAU, R = S.R * Math.exp(-grow * g) - 0.007 * (1 - u); return [e * (S.x + Math.sin(g) * R), S.y + Math.cos(g) * R, z]; };
+  for (const f of [-1, 1]) { const z = f * (S.deep + 0.001), k = 96, half = (e: number) => Array.from({ length: k + 1 }, (_, i) => at(e, (i / k) ** 0.8, z)), line = [...half(-1).reverse(), [-S.x / 3, S.y + S.R - 0.007, z] as V3, [S.x / 3, S.y + S.R - 0.007, z] as V3, ...half(1)];
+    { const c = new CatmullRomCurve3(vec(line)); c.arcLengthDivisions = 900; const N = 300, g = new TubeGeometry(c, N, 1, 6), p = g.attributes.position, v = new Vector3(); for (let i = 0; i <= N; i++) { c.getPointAt(i / N, v); const far = Math.min(1, Math.hypot(Math.abs(v.x) - S.x, v.y - S.y) / S.R), R = Math.abs(v.x) < S.x - 0.02 && v.y > S.y + S.R * 0.8 ? 0.0115 : 0.004 + 0.0078 * far; for (let j = 0; j <= 6; j++) { const q = i * 7 + j; p.setXYZ(q, v.x + (p.getX(q) - v.x) * R, v.y + (p.getY(q) - v.y) * R, v.z + (p.getZ(q) - v.z) * R); } } M.bring(g, STUCCO, m); }
+    M.tube(m, [[-S.x + 0.1, 3.862, z], [-0.06, 3.851, z], [0.06, 3.851, z], [S.x - 0.1, 3.862, z]], 0.0075, STUCCO, 16, 6);
+    for (const e of [-1, 1]) { M.bring(new SphereGeometry(1, 14, 10), GOLD, m.clone().multiply(move(e * S.x, S.y, z)).multiply(new Matrix4().makeScale(0.019, 0.019, 0.011))); for (let j = 0; j < 3; j++) M.bring(new SphereGeometry(1, 8, 6), STUCCO, m.clone().multiply(move(e * (S.x - 0.108 - j * 0.014), 3.842 - j * 0.013, z - f * 0.006)).multiply(rotZ(e * (0.9 - j * 0.35))).multiply(new Matrix4().makeScale(0.034 - j * 0.006, 0.0085, 0.01))); } }
+  // The plate on top, in two steps.
+  M.box(m, 0, 3.942, 0, 0.5, 0.04, 0.45, STUCCO, 0.01); M.box(m, 0, 4.016, 0, 0.57, 0.108, 0.57, STUCCO, 0.01);
+}
 function columns(M: Mason) {
   const n = 20, flutes = () => { const g = new CylinderGeometry(0.175, 0.198, 2.55, n * 6, 1, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 - 0.075 * Math.abs(Math.cos((a * n) / 2)) ** 0.7; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
   for (const t of V.spokes) for (const r of V.rows) {
     const m = placed(t, r); M.lathe(m, [[0.28, 0], [0.28, 0.08], [0.27, 0.09], [0.27, 0.14], [0.225, 0.17], [0.24, 0.21], [0.225, 0.25], [0.205, 0.29]], MARBLE, 40); M.lathe(m, [[0.207, 0.28], [0.204, 1.28], [0.212, 1.3], [0.212, 1.34], [0.198, 1.36]], RED, 40); M.bring(flutes(), STUCCO, m.clone().multiply(move(0, 1.34 + 1.275, 0)));
-    M.lathe(m, [[0.176, 3.6], [0.176, 3.63], [0.19, 3.65], [0.176, 3.67], [0.176, 3.72], [0.2, 3.8], [0.24, 3.88], [0.25, 3.94]], STUCCO, 40); M.lathe(m, [[0.184, 3.67], [0.184, 3.72]], ink("sea", 1), 40); M.box(m, 0, 4.005, 0, 0.58, 0.13, 0.58, STUCCO, 0.008);
-    for (const e of [-1, 1]) for (const z of [-0.26, 0.26]) { M.bring(new TorusGeometry(0.07, 0.028, 8, 20), STUCCO, m.clone().multiply(move(e * 0.25, 3.865, z))); M.ball(m, e * 0.25, 3.865, z, 0.03, GOLD, 10); }
+    capital(M, m);
   }
 }
 function ceilings(P: Kit, bay: V3[], put: (art: string, kind: Picture["kind"], tone: string) => Part, M: Mason) {
@@ -191,7 +210,10 @@ function bronzes(M: Mason, put: (art: string, kind: Picture["kind"], tone: strin
   const stand = (figure: string, m: Matrix4) => STATUES.push({ figure, m: ROOT.clone().multiply(m) }), names = put("names", "fresco", "palewall"), y = 1.12, s = 1.25; STATUES.length = 0;
   V.herms.forEach(([, , , head], k) => {
     const m = herm(k), n = V.herms.length; M.box(m, 0, 0.05, 0, 0.44, 0.1, 0.36, MARBLE, 0.012); M.box(m, 0, y / 2, 0, 0.34, y, 0.26, GREEN, 0.01); M.box(m, 0, y - 0.04, 0, 0.4, 0.07, 0.32, MARBLE, 0.012); const b = m.clone().multiply(move(0, y + 0.385 * s, 0)).multiply(new Matrix4().makeScale(s, s, s)); stand(`head${head}`, b);
-    for (const x of [-1, 1]) for (const [r, c, X, Y, z] of [[0.0138, "ivory", 0.03, 0.0035, 0.0745], [0.0082, "iris", 0.0297, 0.0042, 0.0808], [0.0044, "pupil", 0.0296, 0.0044, 0.0851]] as [number, keyof typeof ENAMEL, number, number, number][]) M.ball(b, x * X, Y, z, r, ink(c), 18);
+    // The eyes are of bone, with an iris of stone that the upper lid cuts, and sit in a casing of bronze with lashes.
+    { const h = b.clone().multiply(poised(head)), iris = (["iris", "hazel", "grey"] as const)[k % 3]; for (const s of [-1, 1]) {
+      M.ball(h, s * 0.03, 0.004, 0.0745, 0.0146, ink("bone", 1), 24); for (const [r, d, c] of [[0.0126, 0.0023, iris], [0.0062, 0.0089, "pupil"]] as const) { const v = new Vector3(s * -0.03, 0.02, 1).normalize().multiplyScalar(d); M.ball(h, s * 0.03 + v.x, 0.004 + v.y, 0.0745 + v.z, r, ink(c), 24); }
+      const edge = Array.from({ length: 25 }, (_, j) => rim(head, s, (j / 24) * TAU)); M.tube(h, edge, 0.00075, DARK, 48, 5); for (let j = 1; j < 11; j++) { const a = (j / 11) * PI, p = rim(head, s, a); M.tube(h, [p, [p[0] + s * Math.cos(a) * 0.0016, p[1], p[2] + 0.0016], [p[0] + s * Math.cos(a) * 0.0024, p[1] + 0.001, p[2] + 0.0029]], 0.0004, DARK, 4, 4); } } }
     const g = new PlaneGeometry(0.32, 0.069), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - (k + 1 - u.getY(i)) / n); names.bring(g, ROOT.clone().multiply(m).multiply(move(0, y - 0.2, 0.132)), { seed: 0.5, extra: [0.5, 1] });
   });
   { const m = dolphin(); M.lathe(m, [[0.3, -0.24], [0.3, 0.1], [0.26, 0.13], [0.26, 0.2], [0.0, 0.2]], MARBLE, 36); stand("dolphin", m.clone().multiply(move(0, 0.2, 0))); }
