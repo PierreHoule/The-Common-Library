@@ -142,3 +142,15 @@ test("on the way up a turret one looks up, at the steps and at the walls, and on
     const p: Point[] = []; for (let k = 0; k <= 110; k++) { const q = at(TURRET.foot + (TURRET.climb * k) / 110); p.push([q[0], (DECK * k) / 110, q[2]]); }
     for (const up of [true, false]) { const w = way(up ? p : [...p].reverse()); put(w.p[0], w.heading(0), 0); void follow(w); let last = 9; for (let s = 0; s < 9; s += 1 / 60) { advance(1 / 60, 1.9); last = visitor.rail ? visitor.pitch : last; } if (up) assert.ok(last > 0.35 && last < 0.45, `up: ${last}`); else assert.ok(last < -0.6, `down: ${last}`); visitor.rail = null; } }
 });
+test("off the stairs of a turret one looks as high as before them, above and below, unless one looks elsewhere", () => {
+  const t = TURRETS[0], D = Math.PI / 180, at = (g: number, r = TURRET.walk): Point => [t.x + Math.cos(t.a + g) * r, 0, t.z + Math.sin(t.a + g) * r], rest = (s: number) => { for (let k = 0; k < s * 60; k++) frame(); };
+  /** One picture. The view never starts or stops turning at one stroke. */
+  let was = 0; const frame = () => { const p = visitor.pitch; advance(1 / 60, 1.9); const v = (visitor.pitch - p) * 60; assert.ok(Math.abs(v - was) < 0.07, `the view jerks from ${was} to ${v} radians a second at height ${visitor.y}`); was = v; };
+  /** Up or down with one key held, as far as the other end. */
+  const walk = (up: boolean) => { let most = visitor.pitch, least = most; keys.add("KeyW"); for (let k = 0; k < 40 * 60 && (k < 60 || visitor.rail); k++) { frame(); most = Math.max(most, visitor.pitch); least = Math.min(least, visitor.pitch); } keys.delete("KeyW"); assert.equal(visitor.y, up ? DECK : 0); return [least, most]; };
+  const start = () => { const p = at(TURRET.foot - 30 * D), q = at(TURRET.foot); put(p, towards(p, q[0], q[2]), 0.09); };
+  start(); assert.ok(walk(true)[1] > 0.35, "the view rises on the way"); rest(6); assert.ok(Math.abs(visitor.pitch - 0.09) < 0.01, `on the landing: ${visitor.pitch}`);
+  const top = at(TURRET.top, 2.5); put([top[0], DECK, top[2]], towards(top, t.x, t.z), -0.1); assert.ok(walk(false)[0] < -0.6, "the view sinks on the way"); rest(6); assert.ok(Math.abs(visitor.pitch + 0.1) < 0.01, `on the floor: ${visitor.pitch}`);
+  // Whoever turns the view themselves once they are there keeps it as they want it.
+  start(); walk(true); look(0, 0.2); const own = visitor.pitch; rest(4); assert.equal(visitor.pitch, own);
+});

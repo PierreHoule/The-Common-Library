@@ -22,20 +22,30 @@ export const direction = (yaw: number, pitch: number) => new Vector3(Math.sin(ya
 const TAU = Math.PI * 2;
 
 /** Turn the head. Whoever does so on a stair goes on looking where they like. */
-export function look(yaw: number, pitch: number) { visitor.yaw += yaw; visitor.pitch = Math.max(-1.45, Math.min(1.45, visitor.pitch + pitch)); if (visitor.rail) visitor.rail.looked = 0; }
+export function look(yaw: number, pitch: number) { visitor.yaw += yaw; visitor.pitch = Math.max(-1.45, Math.min(1.45, visitor.pitch + pitch)); tilting = 0; if (visitor.rail) visitor.rail.looked = 0; }
 
 /** Close up, the head turns more slowly, so that what one sees goes by at the same pace. */
 export const steady = () => 1 / Math.max(1, visitor.zoom);
 
 // ---- Being carried along a way ----
 
+/** How high they looked before the stairs of a turret tilted their view, and how high it was left since. Off the stairs the view goes back there, unless somebody has turned it meanwhile. */
+let before: number | null = null, left = 0, tilting = 0;
+/** Turn the view up or down towards a height. It gathers speed and loses it again, and never starts or stops at one stroke. Without a height it comes to rest. */
+function tilts(to: number | null, dt: number) { const d = to === null ? 0 : to - visitor.pitch; tilting += (Math.max(-0.5, Math.min(0.5, d * 1.6)) - tilting) * (1 - Math.exp(-dt * 7)); visitor.pitch += tilting * dt; return Math.abs(d) + Math.abs(tilting); }
+function returns(dt: number) {
+  if (before === null || visitor.rail) return; if (visitor.pitch !== left) { before = null; tilting = 0; return; }
+  if (onStair(at())) return; if (tilts(before, dt) < 0.001) { before = null; tilting = 0; } left = visitor.pitch;
+}
+
 const at = (): Point => [visitor.x, visitor.y, visitor.z];
 function board(way: Way, s: number, sense: 1 | -1, auto: boolean, flight: Flight | null, done: Rail["done"] = () => {}) {
   leave(false); const p = way.place(s);
+  if (visitor.pitch !== left) { before = null; tilting = 0; } if (!auto && flight && storied(flight.way.p[0][0], flight.way.p[0][2])) before ??= visitor.pitch; left = visitor.pitch;
   visitor.goal = null; visitor.crouched = false; visitor.rail = { way, s, v: Math.min(1, Math.hypot(visitor.vx, visitor.vz)), sense, auto, flight, off: [visitor.x - p[0], visitor.y - p[1], visitor.z - p[2]], looked: 9, held: !auto, blocked: 0, quick: Infinity, done };
 }
 /** Step off the way, wherever that is. */
-export function leave(arrived = false) { const r = visitor.rail; if (!r) return; visitor.rail = null; visitor.vx = visitor.vz = 0; r.done(arrived); }
+export function leave(arrived = false) { const r = visitor.rail; if (!r) return; visitor.rail = null; visitor.vx = visitor.vz = 0; if (r.looked < 8) before = null; r.done(arrived); }
 /** Walk along a way by oneself, at one's own pace. Any key of movement ends it. The answer is whether they arrived. */
 export function follow(way: Way, quick = Infinity) { return new Promise<boolean>((done) => { keys.clear(); board(way, 0, 1, true, null, done); visitor.rail!.quick = quick; }); }
 
@@ -49,16 +59,16 @@ function carry(r: Rail, dt: number, ahead: number, pace: number) {
   const [nx, ny, nz] = way.place(r.s + sense * 0.3), met = others.some((o) => o.r > 0 && Math.abs(o.y - ny) < 1 && Math.hypot(nx - o.x, nz - o.z) < o.r + 0.3 && Math.hypot(nx - o.x, nz - o.z) < Math.hypot(visitor.x - o.x, visitor.z - o.z));
   r.blocked = met && move ? r.blocked + dt : 0; if (met && r.blocked < 2) want = 0;
   r.v += (want - r.v) * (motion.still ? 1 : 1 - Math.exp(-dt * 7)); r.looked += dt;
-  if (r.v < 0.004 && !want) { r.v = 0; return; }
+  if (r.v < 0.004 && !want) { r.v = 0; if (r.looked > 1) tilts(null, dt); return; }
   const was = way.heading(r.s), go = Math.min(left, r.v * dt); r.s += sense * go;
   const p = way.place(r.s), far = Math.hypot(...r.off), keep = far > 0 ? Math.max(0, far - Math.min(far * dt * 4, dt * 1.1)) / far : 0; r.off = r.off.map((v) => v * keep) as Point;
   [visitor.x, visitor.y, visitor.z] = p.map((v, k) => v + r.off[k]);
   visitor.yaw += way.heading(r.s) - was;
   // Look along the way, unless they would rather look elsewhere. Whoever only follows is turned back to it after a while.
   if (move > 0 && r.looked > (r.auto ? 3 : 8)) {
-    const steep = way.steep(r.s + sense * 0.3), off = swing(way.heading(r.s) + (r.sense < 0 ? Math.PI : 0) - visitor.yaw), tilt = (steep ? (r.sense > 0 && way.place(r.s + 0.2)[1] > way.place(r.s - 0.2)[1] || r.sense < 0 && way.place(r.s - 0.2)[1] > way.place(r.s + 0.2)[1] ? /* In the turrets the steps and the walls are both in view. */ (storied(visitor.x, visitor.z) ? 0.4 : -0.42) : -0.72) : -0.04) - visitor.pitch;
-    visitor.yaw += Math.sign(off) * Math.min(Math.abs(off) * dt * 2.6, dt * 1.7); visitor.pitch += Math.sign(tilt) * Math.min(Math.abs(tilt) * dt * 1.6, dt * 0.5);
-  }
+    const on = r.s + sense * 0.3, steep = way.steep(on), climbs = (way.place(on + 0.1)[1] - way.place(on - 0.1)[1]) * r.sense > 0, off = swing(way.heading(r.s) + (r.sense < 0 ? Math.PI : 0) - visitor.yaw), height = steep ? (climbs ? /* In the turrets the steps and the walls are both in view. */ (storied(visitor.x, visitor.z) ? 0.4 : -0.42) : -0.72) : before ?? -0.04;
+    visitor.yaw += Math.sign(off) * Math.min(Math.abs(off) * dt * 2.6, dt * 1.7); tilts(height, dt);
+  } else if (r.looked > 1) tilts(null, dt);
   if (left - go > 1e-6) return;
   const next = !r.auto && r.flight?.on(sense > 0);
   if (next && onStair(at())) { const { v, sense: s, looked } = r; board(next.way, sense > 0 ? 0 : next.way.long, s, false, next); Object.assign(visitor.rail!, { v, looked, off: [0, 0, 0] }); return; }
@@ -114,7 +124,7 @@ export function advance(dt: number, pace: number) {
   const by = dt * steady(); if (visitor.flying) { for (const k of keys) if (TURNS[k]) look(TURNS[k][0] * by * 1.5, TURNS[k][1] * by); return; }
   if (visitor.rest && (visitor.goal || visitor.rail || visitor.air || [...keys].some((k) => KEYS[k]))) visitor.rest = null;
   settle(dt);
-  if (visitor.air && !visitor.riding) return;
+  if (visitor.air && !visitor.riding) return; returns(dt);
   let side = 0, ahead = 0;
   for (const k of keys) {
     if (KEYS[k]) { side += KEYS[k][0]; ahead += KEYS[k][1]; }
@@ -130,7 +140,7 @@ export function advance(dt: number, pace: number) {
     else {
       // Whoever has stopped may turn round, or step out where there is a doorway.
       if (!r.auto && ahead && !r.held && r.v < 0.1) { const g = r.way.heading(r.s), with_ = (Math.sin(g) * Math.sin(visitor.yaw) + Math.cos(g) * Math.cos(visitor.yaw)) * r.sense; if (with_ < -0.6) r.sense = -r.sense as 1 | -1; if (leaves(at(), { x: dx, z: dz })) leave(); }
-      if (visitor.rail) { r.held = ahead !== 0; carry(r, dt, ahead, speed); visitor.eye += (visitor.y + EYE - visitor.eye) * (1 - Math.exp(-dt * 14)); return stoop(dt, true); }
+      if (visitor.rail) { r.held = ahead !== 0; carry(r, dt, ahead, speed); left = visitor.pitch; visitor.eye += (visitor.y + EYE - visitor.eye) * (1 - Math.exp(-dt * 14)); return stoop(dt, true); }
     }
   }
   if (ahead && !side && caught(dt, dx, dz, ahead)) return stoop(dt, true);
