@@ -54,6 +54,9 @@ import { Workshop } from "./workshop.ts";
 import { Stacks } from "./stacks.ts";
 import { GB, share, under, Wire, type Status } from "./wire.ts";
 import { advance, direction, eyes, face, follow, glide, keys, KEYS, leave, look, seat, steady, steer, TURNS, visitor, unturned } from "./visitor.ts";
+import { ask as gaze_, GOES, peered } from "./starask.ts";
+import { chamber, starry as domed, stepped } from "./observatoryplan.ts";
+import { Eyepiece } from "./eyepiece.ts";
 import { onStair, pointed, toLift, toShelf, under as deepPlan, wholeWay, Way } from "./ways.ts";
 import { floor, world } from "./walk.ts";
 import { Outside } from "./outside.ts";
@@ -493,7 +496,7 @@ function stand(name: string) {
 }
 const facing = new Vector3();
 let exposure = 1, adapted = 0, reading = 1, abroad_ = 1, eyesOut: Hour["outside"] = [1, 1, 1, 1, 1, 1, 1];
-const PLAIN = new Vector3(), WORKLIGHT = 1.9;
+const PLAIN = new Vector3(), WORKLIGHT = 1.9, HALLIGHT = 2.4, DOMELIGHT: Record<string, number> = { morning: 2.2, overcast: 3, dusk: 3, night: 3.4 };
 /** Eyes adjust to the shade of a bookcase when standing close and looking at it. */
 function adapt(dt: number) {
   const p = camera.position, out = Math.hypot(p.x, p.z) || 1, ramp = (a: number, b: number, v: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -502,7 +505,7 @@ function adapt(dt: number) {
   const want = cabinet < 1.6 ? 1.5 : between * ramp(2.4, 1.1, CASE - depth(p.x, p.z)) * ramp(0.35, 0.85, (facing.x * p.x + facing.z * p.z) / out);
   const at = whither(p.x, p.z, p.y - EYE); adapted += ((at === "room" ? want : 0) - adapted) * (1 - Math.exp(-dt * 2.5));
   const open_ = at === "garden" ? eyesOut[0] : at === "terrace" ? eyesOut[0] * (settings.hour === "night" ? 0.75 : 0.8) : at === "sun" ? eyesOut[1] : at === "wing" || at === "turret" ? eyesOut[Math.abs(p.z) > Math.abs(p.x) ? (p.z > 0 ? 6 : 5) : inHall(p.x, p.z) ? 6 : p.x < 0 ? 3 : 4] : at === "room" && out > CASE + 0.5 && p.y > GALLERY + EYE - 0.1 ? eyesOut[1] ** ramp(GALLERY + EYE, DECK + EYE - 0.5, p.y) : 1;          // on the stairs to the sun room the eyes grow used to it
-  const open = at === "wing" && inWorks(p.x, p.z) ? WORKLIGHT / exposure : open_;          // its lamps burn alike at every hour
+  const starred = chamber(p.x, p.z, p.y - EYE), open = at === "wing" && inWorks(p.x, p.z) ? WORKLIGHT / exposure : at === "stars" ? (starred === "dome" ? DOMELIGHT[settings.hour] : HALLIGHT) / exposure : open_;          // its lamps burn alike at every hour
   abroad_ = Math.exp(Math.log(abroad_) + (Math.log(open) - Math.log(abroad_)) * (1 - Math.exp(-dt * 1.6)));
   // And they grow used to the colour of the light, in the winter garden and in the villa.
   const tint = (at !== "wing" && at !== "turret") || inHall(p.x, p.z) ? undefined : p.x > Math.abs(p.z) ? now_.tint : -p.z > Math.abs(p.x) ? now_.villa : undefined, white = U.uWhite.value; white.lerp(PLAIN.set(1 / (tint?.[0] ?? 1), 1 / (tint?.[1] ?? 1), 1 / (tint?.[2] ?? 1)), 1 - Math.exp(-dt * 0.9));
@@ -555,6 +558,8 @@ function look_() {
     pane.dark = false; outside.see([false, ajar_, false, false, true]); outside.wet = false; outside.slit = true; for (const g of gates) g.from(false); camera.layers.enable(stage.WITHIN); camera.layers.enable(stage.ANNEXE);
     if (seen.intersectsBox(pane.box)) camera.layers.enable(stage.ROTUNDA); if (ajar_) for (const l of [stage.OUTSIDE, stage.CROWN, stage.SKY]) camera.layers.enable(l); return;
   }
+  // The observatory: from within one sees the garden by its open doors and by the slit of the dome, and from the garden its hall by the same.
+  const stars = down ? null : outside.stars.sees(c, seen); if (stars?.within) { outside.see([false, false, false, false, false]); outside.wet = false; outside.slit = true; for (const g of gates) g.from(true); front.from(false); pane.dark = true; camera.layers.enable(stage.STARS); if (stars.out) for (const l of [stage.OUTSIDE, stage.CROWN, stage.SKY]) camera.layers.enable(l); return; } if (stars?.into) camera.layers.enable(stage.STARS);
   const p = whither(camera.position.x, camera.position.z, camera.position.y - EYE), through = (g: Doors) => g.open > 0 && seen.intersectsBox(g.box), on = (...l: number[]) => { for (const k of l) camera.layers.enable(k); }, ajar = gates.some(through); for (const g of gates) g.from(p === "wing" || p === "garden" || p === "turret"); front.from(p === "wing");
   // From within a wing the garden can be seen through its doors only.
   const views = p === "wing" ? outlook(camera.position.x, camera.position.y, camera.position.z).filter((o) => (o.turret === undefined ? front.open > 0 : turrets.through(o.turret)) && seen.intersectsBox(new Box3(new Vector3(...o.lo), new Vector3(...o.hi)))) : null, out = !views || views.length > 0; outside.wet = !views || views.some((o) => o.lake); outside.slit = !!views && views.reduce((s, o) => s + o.wide, 0) < 0.11;
@@ -881,13 +886,14 @@ const toldHere = () => { const k = TURRETS.reduce((b, t, i) => (Math.hypot(t.x -
 function roam(d: Vector3) {
   const p = camera.position, on = (says: string, act: () => unknown) => ({ book: null as Placed | null, says, act: () => void act() }), place = partOf(visitor.x, visitor.z, visitor.y), near: [number, ReturnType<typeof on>][] = [], add = (m: Matrix4, lo: readonly number[], hi: readonly number[], most: number, thing: () => ReturnType<typeof on>) => { const t = hitBox(m, [...lo], [...hi], p, d); if (t < most) near.push([t, thing()]); };
   if (visitor.y > DECK - 0.3 && inLift(visitor.x, visitor.z)) return d.x > -0.82 * Math.hypot(d.x, d.z) ? on("The buttons of the lift: down to the library, or to the Closed Stacks", choose) : null;
-  const steps = pointed(feet(), p.toArray(), d); if (steps) add(new Matrix4().setPosition(p.x + d.x * steps.far, p.y + d.y * steps.far, p.z + d.z * steps.far), [-0.03, -0.03, -0.03], [0.03, 0.03, 0.03], 9, () => on(steps.up ? "The stair: up to the terrace" : "The stair: down to the ground floor", () => climb(steps.up)));
+  const steps = pointed(feet(), p.toArray(), d); if (steps) add(new Matrix4().setPosition(p.x + d.x * steps.far, p.y + d.y * steps.far, p.z + d.z * steps.far), [-0.03, -0.03, -0.03], [0.03, 0.03, 0.03], 9, () => on(steps.up ? "The stair: up to the terrace" : place === "stars" || visitor.x > 40 ? "The stair: down to the hall" : "The stair: down to the ground floor", () => climb(steps.up)));
   if (place === "sun") {
     add(set(LIFT.x, DECK, LIFT.z), [-1.45, 0, -0.85], [1.45, 2.4, 0.85], 6, () => on("The lift", choose));
     SKYWARD.forEach((m, k) => { const [name, , tells] = INSTRUMENTS[k], w = SKYLIT.w / 2; add(m, [-w, SKYLIT.sill, -SKYLIT.deep], [w, SKYLIT.shelf + 0.66, 0.26], 6, () => on(name, () => whisper(tells, 13000))); add(m, [-w, SKYLIT.shelf + 0.66, -SKYLIT.deep], [w, SKYLIT.spring + w, 0], 7, () => on(`The stars of the ${SIGNS[k][0]}`, () => whisper(`The stars of the ${SIGNS[k][0]}, as they really stand in the sky. Each niche round the drum has one of the twelve signs of the zodiac.`, 8000))); });
     for (const a of DESKS.angles) add(outward(a, DESKS.r, DECK), [-DESKS.w / 2, 0, -0.75], [DESKS.w / 2, 1.0, DESKS.d / 2], 5, () => on("A reading desk: sit down", () => sit([Math.cos(a) * 10.78, DECK, Math.sin(a) * 10.78], a, -0.62, 0.42)));
   }
   if (place === "turret") for (const t of toldHere()) if (Math.abs(t.m.elements[13] + (t.lo[1] + t.hi[1]) / 2 - p.y) < 1.9) add(t.m, t.lo, t.hi, 3.4, () => on(t.says, () => { if (t.lights !== undefined) lightWay(t.lights); whisper(t.tells, 14000); }));
+  if (place === "stars") gaze_(outside.stars, p, d, (m, lo, hi, most, says, act) => add(m, lo, hi, most, () => on(says, act)), (far, says, act) => { near.push([far, on(says, act)]); }, { say: whisper, stroll, sit, peer: () => eyepiece.show(outside.stars.target!, peered(outside.stars, Date.now())), night: async () => { await dark(true); await nightfall("night"); await dark(false); } });
   if (place === "garden" || place === "terrace") add(outside.drone.matrix, [-1.0, 0, -1.5], [1.0, 1.3, 1.6], 9, () => outside.drone.bound ? on("The drone, on its way", () => undefined) : on("The drone: get in and fly", () => void embark()));
   // An empty pad calls it, from wherever it stands.
   if (!outside.drone.bound) for (const p of PADS) if (place === p.name && outside.drone.empty(p)) add(new Matrix4().setPosition(p.x, p.y, p.z), [-p.r * 0.9, -0.2, -p.r * 0.9], [p.r * 0.9, 0.04, p.r * 0.9], 12, () => on("The landing pad: call the drone", () => summon(p)));
@@ -908,6 +914,10 @@ function hall(d: Vector3, add: (m: Matrix4, lo: readonly number[], hi: readonly 
   windows().filter((l) => l.design >= WEST[5]).forEach(({ m, h, design }) => { const t = TRADES[design - WEST[5]]; add(m, [-h.w / 2, h.sill, -0.7], [h.w / 2, h.spring + h.w / 2, 0], 9, () => on(t[0].toUpperCase() + t.slice(1), () => whisper(TOLD[t], 11000))); });
   NICHES.forEach(({ m, w }, k) => { const [name, , tells] = KEEPSAKES[k]; add(m, [-w / 2, 0, -NICHE.deep], [w / 2, 1.25, 0.12], 6, () => on(name, () => whisper(tells, 12000))); });
 }
+/** The view through the telescope in the observatory. */
+const eyepiece = new Eyepiece(() => canvas.focus({ preventScroll: true }));
+/** Another hour, as if it had been chosen in the settings. */
+const nightfall = async (name: string) => { settings.hour = name as typeof settings.hour; const f = $<HTMLFormElement>("settings").elements.namedItem("hour"); if (f instanceof RadioNodeList) f.value = name; keep(); await setHour(name); entrance.settle(); };
 /** Onto the bridge over the lily pool, to look down at the koi. */
 const cross = () => { const p = new Vector3(-2, CABINET.pool.water, 0.1).applyMatrix4(pond()); return stroll([...MIDSPAN], p); };
 /** The winter garden: its benches, its butterflies, the seeds and the tree. */
@@ -1001,9 +1011,10 @@ function controls() {
     if (met) return met.act();
     if (chosen || spine) return dismiss();
     if (d.y >= -0.02) return;
-    const from_ = down ? eye : camera.position, open_ = !down && partOf(visitor.x, visitor.z, visitor.y) === "garden"; let t = (visitor.y - from_.y) / d.y; const p = from_.clone().addScaledVector(d, t);
-    if (open_) { t = 0; for (; t < 45; t += 0.15) { p.copy(from_).addScaledVector(d, t); if (p.y < Math.max(land(p.x, p.z), Math.hypot(p.x - TEMPLE.x, p.z - TEMPLE.z) < TEMPLE.r ? templeFloor : -9)) break; } }
-    if (open_ && t < 45 && Math.hypot(p.x - visitor.x, p.z - visitor.z) > 2.5) { const h = land(p.x, p.z), way = floor(p.x, p.z, h) === null ? null : trek(feet(), [p.x, h, p.z], 60000); if (way) { leave(); if (settings.still) { [visitor.x, visitor.y, visitor.z] = way[way.length - 1]; visitor.eye = visitor.y + EYE; } else void follow(new Way(way)); } return; }
+    const from_ = down ? eye : camera.position, here_ = down ? null : chamber(visitor.x, visitor.z, visitor.y + 0.1), open_ = !down && (!here_ || here_ === "porch") && partOf(visitor.x, visitor.z, visitor.y) === "garden"; let t = (visitor.y - from_.y) / d.y; const p = from_.clone().addScaledVector(d, t);
+    if (open_) { t = 0; for (; t < 45; t += 0.15) { p.copy(from_).addScaledVector(d, t); if (p.y < Math.max(land(p.x, p.z), stepped(p.x, p.z), Math.hypot(p.x - TEMPLE.x, p.z - TEMPLE.z) < TEMPLE.r ? templeFloor : -9)) break; } }
+    if (open_ && t < 45 && Math.hypot(p.x - visitor.x, p.z - visitor.z) > 2.5) { const h = Math.max(land(p.x, p.z), stepped(p.x, p.z)), way = floor(p.x, p.z, h) === null ? null : trek(feet(), [p.x, h, p.z], 60000); if (way) { leave(); if (settings.still) { [visitor.x, visitor.y, visitor.z] = way[way.length - 1]; visitor.eye = visitor.y + EYE; } else void follow(new Way(way)); } return; }
+    if (here_ && here_ !== "stair" && !open_) { const way = t < 24 && domed(p.x, p.z, visitor.y) != null ? trek(feet(), [p.x, visitor.y, p.z], 60000) : null; if (way) { leave(); if (settings.still) { [visitor.x, visitor.y, visitor.z] = way[way.length - 1]; visitor.eye = visitor.y + EYE; } else void follow(new Way(way)); } return; }
     if (!down && crossing(visitor.x, visitor.z) != null) { t = -from_.y / d.y; p.copy(from_).addScaledVector(d, t); if (t < 14 && floor(p.x, p.z, 0) !== null) { leave(); if (settings.still) { [visitor.x, visitor.y, visitor.z] = [p.x, 0, p.z]; visitor.eye = EYE; } else { const way = trek(feet(), [p.x, 0, p.z]); if (way) void follow(new Way(way)); } } return; }          // down from the bridge over the lily pool
     if (t > 14 || (onStair(feet()) && !(visitor.y > GALLERY - 0.01 && !down)) || floor(p.x, p.z, visitor.y) === null) return;
     leave();
@@ -1014,6 +1025,7 @@ function controls() {
   const dismiss = () => { show(null); below?.mark(null); if (proud && !guide.burning) done(); };
   addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement;
+    if (eyepiece.open) { if (e.code === "Escape") eyepiece.close(); return; }
     if (e.code === "Escape" && compare.open) return compare.hide();
     if (e.code === "Escape" && (cards.open || talk.open || panels.some((p) => p.open))) { hidePanels(); return canvas.focus({ preventScroll: true }); }
     if (e.code === "KeyL" && !target.closest("input,textarea,select") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); document.exitPointerLock(); alone(talk); return talk.show(); }
@@ -1083,7 +1095,7 @@ let tank: Tank | null = null, swum = 0, filling: Promise<void> | null = null, no
 const fill_ = () => (filling ??= (async () => { const t = await Tank.fill(gl, picture.colour, outside.pond.around, settings.quality === "high" ? 1 : settings.quality === "medium" ? 0.7 : 0.4); t.hour(now_.name, now_.exposure * now_.outside[4]); tank = t; })());
 /** How much more light the film's camera takes in than a visitor's eyes, in the stacks. */
 let dusk = 1;
-function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
+function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
 
 async function open() {
   try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false }); }
@@ -1132,6 +1144,7 @@ async function open() {
     async shelve() { const { shelved } = await ask<{ shelved: number }>("/api/cart", {}); stale = 1; await wire.now(); return shelved; }, visit: (place) => void (place === "grille" && down ? toFloor(level(visitor.y)) : attend(place)), at: (place) => { const [x, , z] = STATIONS[place][0]; return place === "grille" && down ? aboard() : !down && Math.hypot(visitor.x - x, visitor.z - z) < 1.2 && (place === "grille" || inHall(visitor.x, visitor.z)); }, compare: (a, b) => void compare.show(a, b), show(which, view) { const p = { office, workshop, upkeep, stacks }[which]; alone(p); p.show(view); } };
   office = new Office(hall); workshop = new Workshop(hall); upkeep = new Upkeep(hall); stacks = new Stacks(hall, { ready: dig, take, walk: venture, floor: toFloor, up: rise, where: whereabouts, read: (w) => open_(w, null) }); panels = [office, workshop, upkeep, stacks];
   wire.watched = () => panels.some((p) => p.open); wire.on(worked);
+  outside.stars.off = () => { if (chamber(visitor.x, visitor.z, visitor.y + 0.1) === "hall") whisper(GOES, 12000); };
   guide.arrived = () => { const b = guide.target; said(""); if (b) show(b); };
   shadow = new WebGLRenderTarget(3072, 3072, { depthTexture: Object.assign(new DepthTexture(3072, 3072, FloatType), { compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter }) });
   [reflections, reflections2, reflections3] = [0, 1, 2].map(() => new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }));
@@ -1155,7 +1168,7 @@ async function open() {
   const world = (dt: number) => {
     lamps(dt); stage.advanceTweens(dt); lectern.update(dt); if (visitor.riding && down) visitor.air!.set(visitor.x, lift.y + EYE, visitor.z);
     const who = down ? { x: 99, y: -99, z: 99, eye: AWAY, seated: false, talking: talk.open } : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.y, z: camera.position.z, eye: camera.position, seated: reader.seated, talking: talk.open };
-    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); glimmer(dt, motion.still); front.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
+    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -1190,7 +1203,7 @@ async function open() {
     async under(on) { if (!on) { if (down) await swap(false); return null; } await dig(); await starry; if (!down) await swap(true); below!.rushing = false; below!.keen = true; return { car: (y, open, end) => lift.hold(y, open, end), clear(far, light) { depth_.uClear.value = far; dusk = light; }, draw: (floor, aisle, row, out) => below!.mark({ floor: floor - 1, aisle: aisle - 1, row: row - 1 }, out), foresee: (floor) => below!.foresee(floor), spread(bays) { below!.spread = bays; }, async ready(fast) { below!.hasty = fast; for (let k = 0; k < 40000; k++) { const more = below!.update(eye, facing, 1e9); if (!more && !below!.busy) return; await new Promise((f) => setTimeout(f, 3)); } throw new Error("The volumes of the stacks did not come."); } }; } }));
   // For looking at the work and timing it: see scripts/look.py.
   Object.assign(window, { room: {
-    get film() { return filming(); },
+    get film() { return filming(); }, get stars() { return outside.stars; }, eyepiece,
     /** Draw once with the visitor as they are, without waiting for the clock. */
     now() { aim(); adapt(1e3); while (lettered(40)); draw(); }, glass,
     view(name: string) { if (!stand(name)) throw new Error(name); aim(); while (titles.update(camera.position, facing, 40)); draw(); },

@@ -220,9 +220,20 @@ function bronzes(M: Mason, put: (art: string, kind: Picture["kind"], tone: strin
   V.deer.forEach(([t, r, a], k) => { const m = move(...at3(t, r)).multiply(rotY(a)); M.box(m, 0, 0.07, 0, 0.98, 0.14, 0.42, MARBLE, 0.015); stand(`deer${k}`, m.clone().multiply(move(0.05, 0.14, 0))); if (!k) for (const s of [-1, 1]) { M.tube(m, [[0.53, 1.29, s * 0.03], [0.47, 1.42, s * 0.08], [0.5, 1.56, s * 0.1]], 0.012, BRONZE, 10); M.tube(m, [[0.47, 1.42, s * 0.08], [0.55, 1.49, s * 0.09]], 0.009, BRONZE, 8); } });
   { const m = move(...at3(...V.piglet)).multiply(rotY(0.5)); M.box(m, 0, 0.29, 0, 0.42, 0.5, 0.26, GREEN, 0.008); M.box(m, 0, 0.04, 0, 0.52, 0.08, 0.36, MARBLE, 0.012); M.box(m, 0, 0.57, 0, 0.5, 0.06, 0.34, MARBLE, 0.012); stand("piglet", m.clone().multiply(move(0, 0.6, 0))); }
 }
-const dolphin = () => move(...at3(...V.dolphin)).multiply(rotY(0.7)), JET: V3[] = Array.from({ length: 9 }, (_, i): V3 => { const u = i / 8; return [-0.17 - u * 0.75, 0.31 + 0.36 * u - 0.66 * u * u, 0]; });
-/** Where the dolphin's water falls into the pool. */
-export const SPOUT: V2 = (() => { const v = new Vector3(JET[8][0], 0, 0).applyMatrix4(ROOT.clone().multiply(dolphin())); return [v.x, v.z]; })();
+const dolphin = () => move(...at3(...V.dolphin)).multiply(rotY(0.7));
+/** The stream from its beak: so far on and so high, for 0 at the beak. It meets the water at FALL. */
+const stream = (u: number): V3 => [-0.165 - u * 0.75, 0.297 + 0.36 * u - 0.66 * u * u, 0], FALL = (0.36 + Math.sqrt(0.36 ** 2 + 4 * 0.66 * (0.297 - V.pool.water))) / (2 * 0.66);
+/** Where the dolphin's water falls into the pool, and how high the pool stands there. */
+export const SPOUT: V3 = (() => { const v = new Vector3(...stream(FALL)).applyMatrix4(ROOT.clone().multiply(dolphin())); return [v.x, v.y, v.z]; })();
+/** The stream, the collar of froth where it goes in, the bubbles that it takes down with it, and the drops that jump up. See JET in villashade.ts. */
+function spouting(M: Mason) {
+  const m = dolphin(), at = stream(FALL), hit = m.clone().multiply(move(...at)), taper = (p: V3[], n: number, thick: (u: number) => number, kind: number) => {
+    const c = new CatmullRomCurve3(vec(p)), g = new TubeGeometry(c, n, 1, 10), q = g.attributes.position, v = new Vector3(); for (let i = 0; i <= n; i++) { const o = c.getPointAt(i / n), t = thick(i / n); for (let j = 0; j <= 10; j++) { const k = i * 11 + j; v.fromBufferAttribute(q, k).sub(o).multiplyScalar(t).add(o); q.setXYZ(k, v.x, v.y, v.z); } } M.bring(g, ["jet", kind], m); };
+  taper(Array.from({ length: 15 }, (_, i) => stream((i / 14) * (FALL + 0.012))), 90, (u) => 0.0098 - 0.0026 * u, 0);
+  taper([at, [at[0] - 0.03, at[1] - 0.05, 0], [at[0] - 0.05, at[1] - 0.1, 0], [at[0] - 0.06, at[1] - 0.16, 0]], 20, (u) => 0.016 + 0.05 * Math.sqrt(u), 2);
+  M.bring(new LatheGeometry(([[0.046, 0.0005], [0.034, 0.0055], [0.022, 0.0135], [0.013, 0.02], [0.0065, 0.024]] as V2[]).map(([a, b]) => new Vector2(a, b)), 28), ["jet", 3], hit);
+  for (let k = 0; k < 34; k++) M.bring(new SphereGeometry(0.0022 + 0.0026 * M.r() ** 2, 6, 5), ["jet", 1, M.r()], hit);
+}
 
 // ---- The bay, and the burnt scroll ----
 
@@ -296,5 +307,5 @@ export function dwell(P: Kit, bay: V3[], panels: Panel[]): { pictures: Picture[]
   painted(P, panels, put); floors(P, bay, put, M); columns(M); ceilings(P, bay, put, M); cabinets(M); lamps(P, M); bronzes(M, put); theBay(P, M, put); skyMachine(M, put); readers(M, put);
   // The way into the bay: a beam over it, and a pillar on either side.
   { const m = placed(0, BAYS.at + 0.1); M.box(m, 0, AISLE - 0.16, 0, 6.5, 0.32, 0.3, STUCCO, 0.01); M.box(m, 0, AISLE - 0.34, 0, 6.5, 0.05, 0.36, STUCCO, 0.01); for (const s of [-1, 1]) { const q = placed(s * 8.75, 25.32); M.box(q, 0, AISLE / 2, 0, 0.42, AISLE, 0.42, STUCCO, 0.012); M.box(q, 0, 0.4, 0, 0.46, 0.8, 0.46, PORPHYRY, 0.012); M.box(q, 0, 4.4, 0, 0.5, 0.12, 0.5, STUCCO, 0.012); } }
-  M.tube(dolphin(), JET, 0.011, ["jet"], 30); return { pictures, statues: STATUES.map((s) => ({ ...s })) };
+  spouting(M); return { pictures, statues: STATUES.map((s) => ({ ...s })) };
 }

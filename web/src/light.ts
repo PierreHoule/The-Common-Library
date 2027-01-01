@@ -1,5 +1,6 @@
 // Lights, shared by the shader and by the offline light calculation.
 
+import { OBSERVATORY, outOf, PORCH_LIGHTS } from "./observatoryplan.ts";
 import { LECTERN, LIFT, NEWEL } from "./plan.ts";
 import { CABINET, spot } from "./cabinetplan.ts";
 import { DEN_LAMPS, HALL_LAMPS, spot as south } from "./sortingplan.ts";
@@ -72,6 +73,7 @@ export const sky = (h: Hour, y: number) => {
 export interface Shine { x: number; y: number; z: number; range: number; power: number; down: boolean; part: "garden" | "sun" | "wing" | "hall" | "winter" | "villa" | "sorting" | "den" | "works" }
 const about = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
 export const SHINES: Shine[] = [
+  ...PORCH_LIGHTS.map(([u, v, h, range, power]): Shine => { const [x, z] = outOf(u, v); return { x, y: OBSERVATORY.floor + h, z, range, power, down: false, part: "garden" }; }),
   ...POSTS.map((p): Shine => ({ x: p.x, y: p.y + 2.72, z: p.z, range: 11, power: 3.4, down: false, part: "garden" })),
   { x: -28.7, y: 3.3, z: 0, range: 11, power: 5, down: false, part: "garden" }, { x: TEMPLE.x, y: templeFloor + 2.6, z: TEMPLE.z, range: 10, power: 3, down: false, part: "garden" },
   ...Array.from({ length: 16 }, (_, k): Shine => { const [x, z] = about(((k + 0.5) * Math.PI) / 8, 10.9); return { x, y: 8.35, z, range: 6, power: 0.95, down: false, part: "sun" }; }),

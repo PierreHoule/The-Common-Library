@@ -3,6 +3,7 @@
 
 import { AROUND, colourOf, LAYERS, SHINE_COLOUR, SHINES, shines, type Shine } from "./light.ts";
 import { DRONE } from "./droneplan.ts";
+import { OBSERVATORY } from "./observatoryplan.ts";
 import { modelSurface } from "./model.ts";
 import { DECK, DRUM, FLOODS, IN, STORIED, TURRET, TURRETS } from "./ring.ts";
 import { BODY, NOISE, SURFACE, v3 } from "./shaders.ts";
@@ -15,7 +16,8 @@ import { BARK, GROVE, GROVE_NEEDS } from "./grove.ts";
 import { CHART, METRO, METRO_NEEDS, ROUTE } from "./metro.ts";
 import { LEADS, PIPE, SMALL, SORT, SORT_NEEDS } from "./sortshade.ts";
 import { ENGINE, ENGINE_NEEDS, HIDDEN } from "./engineshade.ts";
-import { FLICKER, LATTICE, MIRRORED, STILL, VILLA, VILLA_NEEDS } from "./villashade.ts";
+import { STAR, STAR_LIGHT, STAR_NEEDS, STAR_WHOLE } from "./starshade.ts";
+import { FLICKER, JET, LATTICE, MIRRORED, STILL, VILLA, VILLA_NEEDS } from "./villashade.ts";
 
 /** Half the breadth of the ground that the two pictures of the sun's shadows cover, how deep they are, and how far they reach beyond the middle, away from the sun. As far towards the sun they serve what is lit; whatever stands farther that way only throws its shadow. */
 export const NEAR_SUN = { half: 47, deep: 285, back: 95, size: 4096 }, WIDE_SUN = { half: 178, deep: 620, back: 310, size: 4096 };
@@ -123,7 +125,7 @@ export const WINTER_LIGHT = `${STAINED} ${LIGHT(["winter"], true).replace("SUN_T
 const WEATHER = /* glsl */ `
 float drip(float s, float y){ float a = texture(uTex, vec2(s*.31, y*.018)).z, b = texture(uTex, vec2(s*1.7, y*.05+.3)).z; return smoothstep(.42,.72,a*.6+b*.45); }
 vec3 weather(vec3 c, float s, inout float rough){
-  float y = vP.y, streak = drip(s,y)*(smoothstep(2.2,5.0,y)*step(y,5.05)*.55 + smoothstep(12.2,14.1,y)*step(y,14.2)*.5 + smoothstep(7.6,10.1,y)*step(y,10.3)*.3 + .12);
+  float y = vP.x > 40. && vP.z < -40. ? vP.y-${f(OBSERVATORY.floor)} : vP.y, streak = drip(s,y)*(smoothstep(2.2,5.0,y)*step(y,5.05)*.55 + smoothstep(12.2,14.1,y)*step(y,14.2)*.5 + smoothstep(7.6,10.1,y)*step(y,10.3)*.3 + .12);
   c *= 1.-streak*vec3(.42,.44,.47); float moss = smoothstep(.75,-.6,y)*smoothstep(.35,.62,texture(uTex, vec2(s*.5,y*.6)).z+.12*smoothstep(.1,-.5,y));
   c = mix(c, vec3(.09,.11,.045), moss*.55); rough = mix(rough,.95,moss*.5); return c; }
 `;
@@ -159,6 +161,10 @@ export const OUT: Record<string, string> = {
     vec4 t = texture(uTex, vP.xz*.9+id); float h = hash(vec2(id,2.)), wide = texture(uTex, vP.xz*.13).z; albedo = c*(.8+.4*t.z)*(1.+(h-.5)*.18); albedo *= 1.-.5*joint; rough = clamp(.3+.35*(t.w-.6)+.25*(wide-.5)+joint*.4,.16,.9); n = bumped(n, vP.xz, (t.xy*2.-1.)*.06);`,
   soil: /* glsl */ ` vec4 t = texture(uTex, vP.xz*2.1), t2 = texture(uTex, vP.xz*6.); albedo = mix(vec3(.018,.012,.008), vec3(.07,.048,.032), t.z*.6+t2.z*.5-.1); rough = .95; n = bumped(n, vP.xz, (t.xy*2.-1.)*1.6);`,
   terra: /* glsl */ ` vec4 t = texture(uTex, vU*1.3); float salt = smoothstep(.5,.75,texture(uTex, vU*vec2(.7,2.)+vD.y).z); albedo = mix(vec3(.4,.165,.085), vec3(.5,.36,.26), salt*.45)*(.7+.6*t.z); rough = .85; n = bumped(n, vU, (t.xy*2.-1.)*.4);`,
+  // Copper that the rain has turned green, in sheets with standing seams: streaked on its way down, and brown where the rain does not wash it.
+  patina: /* glsl */ ` vec4 t = texture(uTex, vU*.6); float run_ = texture(uTex, vec2(vU.y*1.1+vD.y*7., vU.x*.09)).z, big = texture(uTex, vU*.13+.3).z; albedo = mix(vec3(.10,.235,.185), vec3(.235,.43,.345), smoothstep(.25,.8,t.z*.35+run_*.5+big*.3)); albedo = mix(albedo, vec3(.085,.07,.045), smoothstep(.62,.86,run_*.6+big*.5)*.55); rough = .62+.2*(t.z-.5); metal = .1; n = bumped(n, vU, (t.xy*2.-1.)*.3); ao = vD.x;`,
+  // Blue glass with gold stars, lit from within when it is dark.
+  night: /* glsl */ ` vec2 q = vU*vec2(max(vD.z,.3),max(vD.w,.3))*7.; vec2 id = floor(q), e = fract(q)-.5-(vec2(hash(id+vD.x*3.1),hash(id+7.+vD.x))-.5)*.6; float sz = hash(id+19.+vD.x), s_ = step(.45,sz)*smoothstep(.02,0.,length(e)-.035-.09*pow(sz,4.)); albedo = mix(vec3(.006,.014,.05), vec3(.9,.62,.25), s_); metal = s_; rough = mix(.08,.3,s_); glow = mix(vec3(.006,.022,.11)*(.6+.8*texture(uTex,vU*.7+vD.x).z), vec3(1.,.72,.36)*.9, s_)*uDark;`,
   white: /* glsl */ ` float t = texture(uTex, vU*1.4).z, rust = smoothstep(.68,.82,texture(uTex, vU*.6+vP.y*.2).z); albedo = mix(vec3(.66,.67,.61)*(.88+.2*t), vec3(.26,.13,.06), rust*.35); rough = .38+.2*t; ao = vD.x;`,
   gilt: /* glsl */ ` float t = texture(uTex, vU*2.1).z; albedo = mix(vec3(.95,.66,.25), vec3(.62,.38,.13), smoothstep(.45,.8,t)); metal = 1.; rough = .26+.16*t;`,
   brass: BODY.brass, iron: BODY.iron, oak: BODY.oak,
@@ -266,7 +272,7 @@ const THROUGH = (L: Outlook, damp: boolean) => /* glsl */ `
     float t = texture(uTex, vP.xy*.21+vP.z*.17).z, streak = texture(uTex, vec2(vP.x*.7+vP.z*.6, vP.y*.09)).z; vec3 n = -out_, R = reflect(-V, n); float F = .04+.96*pow(1.-max(dot(n,V),0.),5.); vec4 r,gg,b; probes(vP+n*.5, r,gg,b); vec4 z = vec4(1.,2.*R); vec3 room = max(vec3(dot(r,z),dot(gg,z),dot(b,z)),vec3(0.));
     float wet = ${damp ? "smoothstep(.5,.85,streak)*smoothstep(2.4,.75,vP.y)" : ".08*streak"}; c = min(c,vec3(60.))*uThrough*mix(.95,.88,wet)+(r.x+gg.x+b.x)*.018*wet; o = vec4(min(mix(c,room,F), vec3(14.)), 1.); }`;
 
-export type Place = "garden" | "crown" | "within" | "hall" | "winter" | "villa" | "sorting" | "den" | "works";
+export type Place = "garden" | "crown" | "within" | "hall" | "winter" | "villa" | "sorting" | "den" | "works" | "stars";
 /** Rooms whose surfaces are their own, and what those need besides the usual. */
 /** What is made for the drone and its pads. `vU` counts from the middle of a pad, a dial or a propeller. */
 const FLIER: Record<string, string> = {
@@ -287,20 +293,19 @@ const WHIRL = /* glsl */ `float r = length(vU), g = atan(vU.y,vU.x), run = smoot
 /** What only the turrets have, each of which is a world of its own: grove.ts, metro.ts, filing.ts. */
 const TOWERS: Record<string, string> = { globe: SORT.globe, timber: SORT.timber, grove: GROVE, bark: BARK, metro: METRO, route: ROUTE, chart: CHART, drawers: DRAWERS, filed: FILED_, thread: STRAND, knob: SORT.metal };
 const TOWERS_NEED: Record<string, string> = { grove: GROVE_NEEDS, ...METRO_NEEDS, ...FILING_NEEDS, knob: SORT_NEEDS.metal };
-const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [FLIER, FLIER_NEEDS], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [{ ...Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), ...(p === "within" && TOWERS) }, { ...SORT_NEEDS, ...(p === "within" && TOWERS_NEED) }]])) };
-/** Water that a dolphin spouts. */
-const JET = /* glsl */ `vec3 n = normalize(vN); float w = noise(vec2(vU.x*38.-uTime*21., vU.y*5.), vec2(4096.)); n = normalize(n+vec3(w-.5)*.6); vec4 r,g,b; probes(vP, r,g,b); vec3 soft = vec3(r.x,g.x,b.x); gDiffuse = gSpec = vec3(0.); gA = .05; gF0 = vec3(.03); float s = sunlight(vP, uSun); if(s > 0.) lit(n, uSun, uSunColour*s); lamps(vP,n); float e = pow(1.-max(dot(n,V),0.),2.), a = .28+.5*e+.2*w; o = vec4(min(soft*(.5+.9*e)+min(gSpec,vec3(8.))+gDiffuse*.05, vec3(14.))*a, a);`;
+const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [{ ...FLIER, timber: SORT.timber, metal: SORT.metal }, { ...FLIER_NEEDS, metal: SORT_NEEDS.metal }], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], stars: [STAR, STAR_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [{ ...Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), ...(p === "within" && TOWERS) }, { ...SORT_NEEDS, ...(p === "within" && TOWERS_NEED) }]])) };
 /** `little`: for the model of the house, which has the same surfaces: see model.ts. */
 export function openFragment(kind: string, place: Place, taps: number, little = false) {
-  const within = place !== "garden" && place !== "crown", lamps: Shine["part"][] = place === "hall" || place === "winter" || place === "villa" || place === "sorting" || place === "den" || place === "works" ? [place] : within ? ["wing"] : place === "crown" ? ["sun"] : ["garden"];
+  const within = place !== "garden" && place !== "crown", stars = place === "stars", lamps: Shine["part"][] = place === "hall" || place === "winter" || place === "villa" || place === "sorting" || place === "den" || place === "works" ? [place] : within ? ["wing"] : place === "crown" ? ["sun"] : ["garden"];
   const head = /* glsl */ `precision highp float; precision highp int; precision highp sampler2DArray; ${kind === "written" ? "uniform sampler2D uWords;" : ""} ${kind === "carpet" ? "uniform sampler2DArray uWoven;" : kind === "tome" ? "uniform sampler2DArray uLetters; flat in vec3 vTint; flat in vec4 vLook; flat in vec4 vSize; flat in vec3 vSlot; flat in vec3 vOut; in vec3 vB;" : ""} ${kind in OUTLOOKS ? "uniform sampler2D uGarden; uniform float uThrough, uSeen;" : ""}
 #define SUN_TAPS ${taps}
-#define LAMPS_ON ${LIT[lamps[0]]}
-in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vD; in vec2 vX; out vec4 o; ${little ? "uniform mat4 uBack; uniform float uDone; uniform sampler2D uPlan;" : ""} ${kind === "brass" ? "uniform mat4 modelMatrix;" : ""} ${NOISE} ${AIR} ${SUNLIGHT} ${kind === "stained" || within ? STAINED : ""} ${LIGHT(lamps, within).replace("SUN_TINT", within ? TINTED : "vec3 tinted(vec3 p){ return vec3(1.); }")} ${SURFACE} ${within ? "vec3 weather(vec3 c, float s, inout float rough){ return c; }" : WEATHER} ${OWN[place]?.[1][kind] ?? ""}`;
+${stars ? "" : `#define LAMPS_ON ${LIT[lamps[0]]}`}
+in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vD; in vec2 vX; out vec4 o; ${little ? "uniform mat4 uBack; uniform float uDone; uniform sampler2D uPlan;" : ""} ${kind === "brass" ? "uniform mat4 modelMatrix;" : ""} ${NOISE} ${AIR} ${SUNLIGHT} ${stars ? STAR_LIGHT : `${kind === "stained" || within ? STAINED : ""} ${LIGHT(lamps, within).replace("SUN_TINT", within ? TINTED : "vec3 tinted(vec3 p){ return vec3(1.); }")}`} ${SURFACE} ${within ? "vec3 weather(vec3 c, float s, inout float rough){ return c; }" : WEATHER} ${OWN[place]?.[1][kind] ?? ""}`;
   if (kind === "visor" || kind === "whirl") return `${head} void main(){ V = normalize(uEye-vP); ${kind === "visor" ? VISOR : WHIRL} }`;
   if (kind === "clear") return `${head} void main(){ V = normalize(uEye-vP); ${within ? CLEAR.replace(/bool inside = [^;]*;/, "bool inside = true;") : CLEAR} }`;
   if (kind in OUTLOOKS && !little) return `${head} void main(){ V = normalize(uEye-vP); ${THROUGH(OUTLOOKS[kind as keyof typeof OUTLOOKS], kind === "outlook")} }`;
   if (kind === "lattice" || kind === "still" || kind === "jet") return `${head} void main(){ V = normalize(uEye-vP); ${kind === "lattice" ? LATTICE : kind === "still" ? STILL(SPOUT) : JET} }`;
+  if (kind in STAR_WHOLE) return `${head} void main(){ V = normalize(uEye-vP); ${STAR_WHOLE[kind]} }`;
   if (kind === "leads" || kind === "pipe") return `${head} void main(){ V = normalize(uEye-vP); ${kind === "leads" ? LEADS : PIPE} }`;
   return /* glsl */ `${head}
 void main(){ V = normalize(uEye-vP); vec3 geo = normalize(vN); if(!gl_FrontFacing) geo = -geo; vec3 n = geo, albedo = vec3(.5), glow = vec3(0.); float rough = .6, metal = 0., ao = 1.;

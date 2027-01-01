@@ -2,6 +2,7 @@
 // turrets, and the grounds. Plain arithmetic, tested without a browser. Angles run from +x towards +z, as in plan.ts.
 // The Selected Collection's side (-z) is north, so the lobby is to the west, with the lake, and the sun goes round by the south.
 
+import { chamber, hill, outOf, starry } from "./observatoryplan.ts";
 import { crossing, grown } from "./cabinetplan.ts";
 import { ARCHES, CASE, GALLERY, STEP, WING } from "./plan.ts";
 import { annexed, crammed, inHall } from "./sortingplan.ts";
@@ -76,8 +77,9 @@ export const WATER = -1.95;
 const lump = (x: number, z: number, cx: number, cz: number, a: number, b: number) => Math.exp(-(((x - cx) / a) ** 2 + ((z - cz) / b) ** 2));
 /** How much of a lake there is at a place: more than about 0.37 is water. */
 export const lakeAt = (x: number, z: number) => lump(x, z, -76, -2, 17, 26) + 0.95 * lump(x, z, -64, -44, 15, 17) + 0.72 * lump(x, z, -92, 31, 15, 14);
-/** The height of the ground. */
-export function land(x: number, z: number) {
+/** The height of the ground, with the low hill on which the observatory stands. */
+export function land(x: number, z: number) { return hill(x, z, lawn(x, z)); }
+function lawn(x: number, z: number) {
   const r = Math.hypot(x, z), away = ease(38, 100, r), lake = lakeAt(x, z), west = ease(-0.2, 0.9, -x / (r || 1));
   const hills = ease(92, 330, r) * (25 - 13 * west) + ease(60, 200, r) * 2.4 * (1 - west);
   const swell = away * (Math.sin(x * 0.031 + 1) * Math.cos(z * 0.027) * 2.1 + Math.sin(x * 0.071 - z * 0.05) * 0.55) * ease(0.42, 0.02, lake);
@@ -177,6 +179,8 @@ export interface Pad { name: "terrace" | "garden"; x: number; z: number; y: numb
 export const PADS: Pad[] = [{ name: "terrace", x: -19.6, z: 0, y: DECK + 0.03, r: 2.75, look: -PI / 2 }, { name: "garden", x: -43, z: 36, y: land(-43, 36) + 0.14, r: 3.3, look: -PI / 2 }];
 // The way to the second was laid after the trees had been planted, so that they stand where they stood.
 { const [, p] = PADS, way: Path = { name: "pad", w: 1.6, p: through([[-50.6, 32.6], [-47.6, 34.4], [p.x - p.r + 0.4, p.z - 0.4]]) }; PATHS.push(way, { name: "pad", w: 2 * p.r + 0.7, p: [[p.x, p.z]] }); PATHS.slice(-2).forEach(trodden); }
+// The way to the observatory leads straight on from the door of the painted garden, up its hill to the foot of the steps. It too was laid after the trees had been planted.
+{ const disc = (u: number, r: number): Path => ({ name: "stars", w: 2 * r, p: [outOf(u, 0)] }); PATHS.push({ name: "stars", w: 2.0, p: through([on(-45), [32, -32], [42, -42], outOf(14.4, 0)]) }, disc(0, 10.7), disc(-10.3, 3.3), disc(14.9, 2.7)); PATHS.slice(-4).forEach(trodden); }
 /** Where nobody can walk because something grows or stands there: x, z and radius, by squares of the park. */
 const solid = new Map<string, [number, number, number][]>(), SQUARE = 4;
 const block = (x: number, z: number, r: number) => { for (let i = Math.floor((x - r - BODY) / SQUARE); i <= Math.floor((x + r + BODY) / SQUARE); i++) for (let j = Math.floor((z - r - BODY) / SQUARE); j <= Math.floor((z + r + BODY) / SQUARE); j++) { const k = `${i},${j}`; if (!solid.has(k)) solid.set(k, []); solid.get(k)!.push([x, z, r]); } };
@@ -236,10 +240,11 @@ function parked(x: number, z: number, y: number) {
   return Math.hypot(a - 1.13, b < 0 ? b + 0.98 : b - 1.02) < 0.59 + BODY || (a / (0.5 + BODY)) ** 2 + (b / (1.5 + BODY)) ** 2 < 1;
 }
 
-export type Place = "room" | "wing" | "turret" | "sun" | "terrace" | "garden";
+/** "stars": within the observatory. */
+export type Place = "room" | "wing" | "turret" | "sun" | "terrace" | "garden" | "stars";
 /** Which part of the building a place belongs to. The Rotunda, its gallery, its passages and the stair up to the sun room are one. */
 export function part(x: number, z: number, y: number): Place {
-  const r = Math.hypot(x, z);
+  const r = Math.hypot(x, z); if (r > 50) { const c = chamber(x, z, y + 0.1); return c === "hall" || c === "stair" || c === "dome" ? "stars" : "garden"; }
   if (r > 23.5 && inTurret(x, z).r < TURRET.outer) return "turret";
   if (y > DECK - 0.6) return r < IN ? (r < DRUM ? "room" : "sun") : r < OUT + 0.3 ? "terrace" : "garden";
   if (r < IN - 0.1) return annexed(x, z) ? "wing" : "room";
@@ -327,7 +332,7 @@ function garden(x: number, z: number): number | null {
 
 /** The floor for someone whose feet are at `y` in any of these parts; null where they cannot stand; undefined where the place belongs to the old rooms, which walk.ts knows. */
 export function outer(x: number, z: number, y: number): number | null | undefined {
-  const r = Math.hypot(x, z); if (parked(x, z, y)) return null;
+  const r = Math.hypot(x, z); if (parked(x, z, y)) return null; const high = starry(x, z, y); if (high !== undefined) return high;
   if (y > GALLERY - 0.42 && r < IN) {                                                  // up from the gallery, over the passage to the north
     const { q, along, across } = axis(x, z);
     if (q === 3 && along > RISE.door - 0.35 && along < RISE.to + 0.05 && Math.abs(across) < RISE.half - BODY + 0.12) { const h = riseAt(along); return Math.abs(h - y) < 0.42 ? h : null; }

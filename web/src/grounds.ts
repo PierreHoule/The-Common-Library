@@ -3,6 +3,7 @@
 import { CatmullRomCurve3, Matrix4, Vector3 } from "three";
 import { dice, type Finish } from "./build.ts";
 import { pads } from "./dronebuild.ts";
+import { placeObservatory } from "./observatory.ts";
 import { move } from "./room.ts";
 import { BENCHES, POSTS, TEMPLE, templeFloor } from "./ring.ts";
 import { column, kit, lantern, outward, rotY, rotZ, type Kit, type V2, type V3 } from "./shell.ts";
@@ -71,5 +72,5 @@ export function buildGrounds(): Kit {
   const P = kit(), r = dice(1753);
   for (const b of BENCHES) bench(P, outward(b.look, 0).setPosition(b.x, b.y, b.z), r);
   for (const p of POSTS) post(P, move(p.x, p.y, p.z).multiply(rotY(r() * TAU)), r);
-  temple(P, r); pads(P); return P;
+  temple(P, r); pads(P); placeObservatory(P); return P;
 }

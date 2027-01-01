@@ -19,6 +19,8 @@ export const U: Record<string, IUniform> = {
   /** The drone: where it is and which way it looks, plus ten so that nothing means that there is none. Then how fast its propellers turn, how brightly its lamp burns, and whether it is left out of the picture. */
   uDrone: { value: new Vector4() }, uDroneRun: { value: new Vector4() }, /** What a distance counts for when plants choose how finely they are drawn: less than one when things are seen through a long lens. */ uLens: { value: 1 },
   /** By how much the fixed patterns of dots are shifted. It stays at nothing, except in the film: see film.ts. */ uShuffle: { value: 0 },
+  /** The observatory: its probes, what lies on its polished things, how far its front doors stand open, which way the slit of its dome and its telescope look, and how brightly the gas round its black hole glows. */
+  uStarR: { value: null }, uStarG: { value: null }, uStarB: { value: null }, uStarBaked: { value: 0 }, uStarEnv: { value: null }, uDomeEnv: { value: null }, uStarEnvOn: { value: 0 }, uAjar: { value: 0 }, uSlit: { value: new Vector4(1, 0, 1, 0) }, uGas: { value: 1 },
   uWayCount: { value: 0 }, uWay: { value: Array.from({ length: WAY }, () => new Vector4()) },
 };
 export const scene = new Scene(), camera = new PerspectiveCamera(62, 1, 0.05, 1100);
@@ -47,6 +49,8 @@ export const ROTUNDA = 0, ANNEXE = 1;
 export const OUTSIDE = 2, CROWN = 3, WITHIN = 4, SKY = 5;
 /** The trees once more: they are all of the garden that can be seen through the high windows of the Rotunda. */
 export const TOPS = 6;
+/** What is within the observatory. */
+export const STARS = 7;
 export function put(g: BufferGeometry, m: Material, to: Object3D = scene, layer = ROTUNDA) {
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.layers.set(layer); to.add(mesh);

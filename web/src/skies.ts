@@ -27,6 +27,12 @@ export function wanderers(jd: number): Record<Wanderer, number> {
   const moon = turn(218.3164477 + 481267.88123421 * T + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + 0.658 * sin(2 * D) + 0.214 * sin(2 * M) - 0.186 * sin(S) - 0.114 * sin(2 * F) + 0.059 * sin(2 * D - 2 * M) + 0.057 * sin(2 * D - S - M) + 0.053 * sin(2 * D + M) + 0.046 * sin(2 * D - S));
   return { sun: turn(Math.atan2(-y, -x) / RAD + slip), moon, mercury: from("mercury"), venus: from("venus"), mars: from("mars"), jupiter: from("jupiter"), saturn: from("saturn") };
 }
+/** The moon by itself: how far along the zodiac, how far above the path of the sun, in degrees, and how far from the earth in kilometres. */
+export function moonAt(jd: number) {
+  const T = (jd - 2451545) / 36525, D = 297.8501921 + 445267.1114034 * T, S = 357.5291092 + 35999.0502909 * T, M = 134.9633964 + 477198.8675055 * T, F = 93.272095 + 483202.0175233 * T;
+  return { along: wanderers(jd).moon, up: 5.128 * sin(F) + 0.2806 * sin(M + F) + 0.2777 * sin(M - F) + 0.1732 * sin(2 * D - F) + 0.0554 * sin(2 * D - M + F) + 0.0463 * sin(2 * D - M - F) + 0.0326 * sin(2 * D + F) + 0.0172 * sin(2 * M + F),
+    far: 385000.56 - 20905.355 * cos(M) - 3699.111 * cos(2 * D - M) - 2955.968 * cos(2 * D) - 569.925 * cos(2 * M) + 48.888 * cos(S) + 246.158 * cos(2 * D - 2 * M) - 152.138 * cos(2 * D - S - M) - 170.733 * cos(2 * D + M) - 204.586 * cos(2 * D - S) };
+}
 export const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 export const sign = (degrees: number) => SIGNS[Math.floor(turn(degrees) / 30)];
 const MONTHS = ["Thoth", "Phaophi", "Hathyr", "Choiak", "Tybi", "Mecheir", "Phamenoth", "Pharmouthi", "Pachon", "Payni", "Epeiph", "Mesore"];

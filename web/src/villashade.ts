@@ -94,11 +94,30 @@ vec3 reached(vec3 p, vec3 R){ float t = R.y > 0. ? (5.1-p.y)/max(R.y,1e-4) : (p.
 vec3 mirrored(vec3 p, vec3 R, float rough, vec3 dull){ float sharp = uRoomsOn*(1.-smoothstep(.45,.75,rough)); if(sharp <= 0.) return dull; vec3 q = reached(p,R); float k = smoothstep(-1.6,1.6,p.x), l = max(0.,7.9+2.*log2(max(rough,.05))); vec3 c = k < 1. ? textureLod(uRoomA, q-vec3(${at[0].map(f).join(",")}), l).rgb : vec3(0.); if(k > 0.) c = mix(c, textureLod(uRoomB, q-vec3(${at[1].map(f).join(",")}), l).rgb, k); return mix(dull, min(c,vec3(9.)), sharp); }`;
 
 /** The water of the pools: one looks through it at the mosaic, and the room lies on it. A dolphin spouts into one of them. */
-export const STILL = (spout: [number, number]) => /* glsl */ `
-  vec2 p = vP.xz, s = p-vec2(${spout.map(f).join(",")}); float T = uTime, r = length(s); vec2 g = vec2(0.); for(int k=0;k<5;k++){ float a = float(k)*2.4+.4, m = 5.2+float(k)*3.1; vec2 d = vec2(cos(a),sin(a)); g += d*cos(dot(p,d)*m+T*(.9+.23*float(k))+float(k))*.0052; }
-  if(r < 2.4) g += s/max(r,.04)*cos(r*46.-T*7.)*exp(-r*2.6)*.05; vec3 n = normalize(vec3(-g.x,1.,-g.y)); float nv = max(dot(n,V),0.), F = .025+.975*pow(1.-nv,5.); vec3 R = reflect(-V,n); R.y = max(R.y,.02); vec4 a,b,e; probes(vP+vec3(0.,.4,0.), a,b,e); vec3 soft = max(vec3(a.x+a.z,b.x+b.z,e.x+e.z),vec3(0.));
+export const STILL = (spout: [number, number, number]) => /* glsl */ `
+  vec2 p = vP.xz, s = p-vec2(${f(spout[0])},${f(spout[2])}); float T = uTime, r = length(s); vec2 g = vec2(0.); for(int k=0;k<5;k++){ float a = float(k)*2.4+.4, m = 5.2+float(k)*3.1; vec2 d = vec2(cos(a),sin(a)); g += d*cos(dot(p,d)*m+T*(.9+.23*float(k))+float(k))*.0052; }
+  if(r < 2.4) g += s/max(r,.04)*(cos(r*46.-T*7.)*exp(-r*2.6)*.05+cos(r*118.-T*15.)*exp(-r*9.)*.11+(noise(s*60.+T*vec2(5.,-4.),vec2(4096.))-.5)*exp(-r*16.)*.9); vec3 n = normalize(vec3(-g.x,1.,-g.y)); float nv = max(dot(n,V),0.), F = .025+.975*pow(1.-nv,5.); vec3 R = reflect(-V,n); R.y = max(R.y,.02); vec4 a,b,e; probes(vP+vec3(0.,.4,0.), a,b,e); vec3 soft = max(vec3(a.x+a.z,b.x+b.z,e.x+e.z),vec3(0.));
   vec3 c = mirrored(vP, R, .05, soft); gDiffuse = gSpec = vec3(0.); gA = .014; gF0 = vec3(.02); float lit_ = sunlight(vP, vec3(0.,1.,0.)); if(lit_ > 0.) lit(n, uSun, uSunColour*lit_); lamps(vP,n); float through = exp(-.24/max(nv,.35)*1.1); vec3 body = vec3(.02,.07,.07)*(soft+uSunColour*lit_*.12);
-  o = vec4(min(c*F+min(gSpec,vec3(30.))+body*(1.-through), vec3(14.)), 1.-(1.-F)*through);`;
+  o = vec4(min(c*F+min(gSpec,vec3(30.))+body*(1.-through), vec3(14.)), 1.-(1.-F)*through);
+  // Froth where the water falls in: thick in the middle, then in flecks that drift outwards and burst.
+  if(r < .34){ float g_ = atan(s.y,s.x)/6.2832; float fleck = noise(vec2(g_*13.+.5,r*62.-T*2.6),vec2(13.,4096.))*.5+noise(vec2(g_*31.,r*120.-T*4.1+9.),vec2(31.,4096.))*.3+noise(s*170.+T*vec2(1.7,-1.3),vec2(4096.))*.2, froth = smoothstep(.3+1.9*r,.6+1.9*r,fleck+.34*exp(-r*r*520.)); o = mix(o, vec4(soft*.85+uSunColour*lit_*.25+gDiffuse*.5,1.), froth*.8); }`;
+
+/** What the dolphin spouts. The third number of each corner says what it is: 0 the stream, 1 a drop that jumps up where it falls in, 2 the bubbles that it takes down, 3 a collar of froth. Seconds are `uTime`. */
+export const jetVertex = (spout: [number, number, number]) => /* glsl */ `
+in vec4 data; out vec3 vP; out vec3 vN; out vec2 vU; flat out vec4 vD; out vec2 vX; uniform float uTime;
+void main(){ vec3 p = position, at = vec3(${spout.map(f).join(",")}); float kind = data.z, k = 1.;
+  // The stream wavers, and draws together into beads on its way down.
+  if(kind < .5){ float u = uv.x, s = u*1.02, a = s*130.-uTime*58.; p += normal*(.0026*u*u*(sin(a)+.5*sin(a*.37+1.))+.0009*u*sin(a*.19+uv.y*6.2832)); p.xz += .006*u*u*vec2(sin(s*9.-uTime*6.1),cos(s*11.-uTime*7.3)); }
+  // Each drop flies its own arc, over and over, and is gone when it is back in the water.
+  else if(kind < 1.5){ float i = data.w, t = uTime*(1.9+1.3*fract(i*7.7))+i*19., n = floor(t), q = t-n, a = 6.2832*fract(i*13.7+n*.618), up = .025+.075*fract(i*5.3+n*.37), out_ = .012+.1*fract(i*3.1+n*.73); k = smoothstep(0.,.06,q)*smoothstep(1.,.92,q); p = at+(p-at)*k+vec3(cos(a)*out_*q, up*4.*q*(1.-q)+.004, sin(a)*out_*q); }
+  else if(kind > 2.5){ vec3 d = p-at; float a = atan(d.z,d.x), h = .6+.4*sin(a*3.+uTime*9.)*sin(a*5.-uTime*13.+1.); p.y = at.y+d.y*(.75+.5*h); p.xz = at.xz+d.xz*(.9+.25*h); }
+  vP = p; vN = normal; vU = uv; vD = data; vX = vec2(k); gl_Position = projectionMatrix * viewMatrix * vec4(p,1.); }`;
+export const JET = /* glsl */ `if(vX.x < .02) discard; vec3 n = normalize(vN); vec4 r,g,b; probes(vP, r,g,b); vec3 soft = vec3(r.x,g.x,b.x), c; float a, nv, s = sunlight(vP, uSun); gDiffuse = gSpec = vec3(0.); gA = .05; gF0 = vec3(.03);
+  if(vD.z < 1.5){ float w = noise(vec2(vU.x*38.-uTime*21., vU.y*5.), vec2(4096.)); if(vD.z < .5) n = normalize(n+vec3(w-.5)*.6); if(s > 0.) lit(n, uSun, uSunColour*s); lamps(vP,n); float e = pow(1.-max(dot(n,V),0.),2.), white_ = vD.z < .5 ? .3*smoothstep(.55,1.,vU.x)*w : .25; a = min(1., .28+.5*e+.2*w+white_); c = soft*(.5+.9*e+white_)+min(gSpec,vec3(8.))+gDiffuse*.05; }
+  else { if(s > 0.) lit(n, uSun, uSunColour*s); lamps(vP,n); float foam = noise(vec2(vU.y*14.,vU.x*9.-uTime*(vD.z > 2.5 ? -4. : 5.)),vec2(14.,4096.))*.6+noise(vec2(vU.y*32.,vU.x*23.-uTime*9.),vec2(32.,4096.))*.4; nv = abs(dot(n,V));
+    // Bubbles are thick in the middle and lose themselves below; froth lies thickest round the stream.
+    a = vD.z > 2.5 ? smoothstep(.1,.5,foam+.45*vU.y)*.85 : smoothstep(.3,.75,foam+.35*(1.-vU.x))*nv*nv*pow(clamp(1.-vU.x,0.,1.),1.4)*.8; c = soft*.9+gDiffuse*.45; if(vD.z < 2.5) c *= vec3(.7,.95,.95); }
+  o = vec4(min(c, vec3(14.))*a, a);`;
 
 /** How a flame of oil burns: mostly steady, now and then it ducks. `t`: seconds, `s`: which flame, from 0 to 1. */
 export const FLICKER = /* glsl */ `float flicker(float t, float s){ float a = t+s*57.; return 1.+.1*sin(a*9.1+2.*sin(a*2.3))+.07*sin(a*17.3+s*9.)+.16*min(0., sin(a*1.7)+sin(a*2.9+s*5.)); }`;

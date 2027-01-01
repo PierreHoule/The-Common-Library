@@ -77,7 +77,7 @@ canvas.link { cursor: pointer; }
 .reading #caption { bottom: 4.4rem; font-size: .92rem; }
 .flat #caption { display: none; }
 button { cursor: pointer; }
-#card button, #held button, #slip button, #cards button, #side button, #talk button, #mind button, .panel button, #compare button { font: inherit; font-size: .92rem; padding: .22rem .7rem; border-radius: 2px; border: 1px solid var(--line); background: rgb(255 240 210 / .07); color: inherit; }
+#eyepiece button, #card button, #held button, #slip button, #cards button, #side button, #talk button, #mind button, .panel button, #compare button { font: inherit; font-size: .92rem; padding: .22rem .7rem; border-radius: 2px; border: 1px solid var(--line); background: rgb(255 240 210 / .07); color: inherit; }
 #card button:hover, #held button:hover, #slip button:hover, #cards button:hover, #side button:hover, #talk button:hover, #mind button:hover, .panel button:hover { background: rgb(185 138 69 / .28); }
 #cards, #side, .panel { position: fixed; top: 3rem; right: 1.2rem; background: var(--ground); border: 1px solid var(--line); border-radius: 3px; padding: .9rem 1rem 1rem; overflow-y: auto; scrollbar-color: #7a6343 transparent; }
 #cards, .panel { bottom: 1.2rem; width: min(31rem, calc(100vw - 2.4rem)); z-index: 3; }
@@ -252,3 +252,10 @@ button { cursor: pointer; }
 .panel .domains li { margin: .15rem 0; break-inside: avoid; }
 .panel .domains button { padding: 0 .4rem; }
 #card .restricted { color: #e0b9a0; display: block; }
+/* Through the eyepiece of the telescope: a round field in the dark, and what it shows. */
+#eyepiece:not([hidden]) { outline: none; position: fixed; inset: 0; z-index: 6; display: grid; grid-template-rows: 1fr auto; background: #020203; animation: peer .5s ease-out; }
+#eyepiece canvas { display: block; width: 100%; height: 100%; min-height: 0; cursor: zoom-out; }
+#eyepiece div { box-sizing: border-box; max-width: 46rem; margin: 0 auto; padding: .4rem 1.2rem 1.4rem; text-align: center; color: #d9cdb6; }
+#eyepiece p { margin: 0 0 .7rem; font-style: italic; }
+@keyframes peer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #eyepiece:not([hidden]) { animation: none; } }

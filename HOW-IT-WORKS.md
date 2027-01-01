@@ -70,6 +70,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 | Villa of the Papyri | `villaplan.ts` | `villa.ts`, `villalife.ts`, `sculpt.ts` | `villashade.ts`, `villapaint.ts` |
 | Sorting Hall | `sortingplan.ts` | `sorting.ts`, `den.ts`, `fittings.ts` | `sortshade.ts`, `sortpaint.ts` |
 | Lift's machine room | `liftplan.ts` | `machine.ts`, `engine.ts` | `engineshade.ts`, `enginepaint.ts` |
+| Observatory | `observatoryplan.ts`, `foretell.ts` (moon and eclipses) | `observatory.ts`, `starlife.ts` (what moves), `eyepiece.ts` | `starshade.ts`, `starpaint.ts` |
 | Closed Stacks | `deep.ts` | `deepbuild.ts`, `below.ts` | `deepshade.ts` |
 | Garden and lake | `ring.ts` | `land.ts`, `garden.ts`, `flora.ts`, `herbs.ts`, `grounds.ts` | `outshade.ts` |
 
@@ -81,6 +82,8 @@ Most files begin with a few lines that say what they are for. Each part of the h
 
     npm --prefix web run bake
     npm --prefix web run build
+
+To do only the observatory, run `node bake/stars.ts 768` in the folder `web`. Files with new names are only found after the library has been started again.
 
 **Androids.** `automaton.ts` is the body they share and `mover.ts` how they get about. `librarian.ts` is Liberace at the desk, `staff.ts` Aquinas and Catalina. What they say is in `speech.ts` and `lines.ts`, in English and French. What the librarian understands is in `librarian.py`.
 
@@ -99,6 +102,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 | the words of the androids | `web/src/speech.ts`, `lines.ts` |
 | what stands in the niches, and its words | `web/src/keepsakes.ts` (lobby), `instruments.ts` (sun room) |
 | the pictures, stations and cards in the turrets, and their words | `web/src/frieze.ts`, `grove.ts`, `metro.ts`, `filing.ts` |
+| the signs and words in the observatory | `web/src/starask.ts`, `starpaint.ts` |
 
 ## Trying things out
 

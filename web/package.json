@@ -5,7 +5,7 @@
   "scripts": {
     "build": "vite build",
     "check": "tsc --noEmit",
-    "bake": "node bake/bake.ts && node bake/bronzes.ts && node bake/ring.ts",
+    "bake": "node bake/bake.ts && node bake/bronzes.ts && node bake/ring.ts && node bake/stars.ts 768",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {

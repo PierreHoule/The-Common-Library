@@ -3,7 +3,8 @@
 
 import { abroad, END as LAST_, FRONT, heading, level, LEVEL, resting, SPIRAL, START as FIRST, towards, TOWER, within, type Aisle } from "./deep.ts";
 import { CASE, EYE, FACETS, byLanding, GALLERY, isArch, LANDING, NEWEL, STAIR, STAIR_X, STAIR_Z, STEP } from "./plan.ts";
-import { climbed, DECK, inTurret, TURRET, TURRETS } from "./ring.ts";
+import { STARWELL } from "./observatoryplan.ts";
+import { DECK, inTurret, TURRET, TURRETS } from "./ring.ts";
 import { landing, route, stairway, type Point } from "./route.ts";
 import { trek } from "./trek.ts";
 
@@ -62,15 +63,17 @@ const TURN: Point[] = [rotunda(7.04, 0.03), rotunda(7.1, 0.08), rotunda(7.12, 0.
 const SPINDLE: Point[] = (() => { const out: Point[] = [], from = -STAIR.turn / 2, to = LAST; for (let k = 0; k <= 60; k++) { const a = from + ((to - from) * k) / 60; out.push(iron(a, 0.56, Math.min(LANDING.y, (a / STAIR.turn + 0.5) * STAIR.rise))); } return out; })();
 const IRON: Flight = { way: new Way([stairway[0], iron(-0.42, 0.92, 0), ...SPINDLE, ...HEAD]), on: () => null };
 
-/** A place in a turret on the ground: by the angle from the side that looks outwards, and how far from its pole. */
+/** The winding stairs of stone: in the four turrets, and in the tower of the observatory. `base` is the height of the floor they start from, and `deck` how far they climb. `doors` are the ways in at the bottom and `upper` those at the top, as angles. */
+const WELLS = [...TURRETS.map(({ a, x, z }) => ({ ...TURRET, a, x, z, base: 0, deck: DECK, doors: [TURRET.garden, TURRET.wing], upper: [TURRET.top] })), STARWELL], stepped = (t: { deck: number; climb: number }, a: number) => (t.deck * a) / t.climb;
+/** A place in such a stair: by the angle from the side that looks outwards, and how far from its pole. */
 const inside = (t: { a: number; x: number; z: number }, g: number, r: number, y: number): Point => [t.x + Math.cos(t.a + g) * r, y, t.z + Math.sin(t.a + g) * r];
-/** The stairs of stone in the turrets, from before their first step up to the door on the terrace. */
-const STONE: Flight[] = TURRETS.map((t) => { const p: Point[] = [], w = TURRET.walk; for (let k = 0; k <= 5; k++) p.push(inside(t, TURRET.foot - 0.5 + k * 0.1, w, 0)); for (let k = 1; k <= 110; k++) { const a = (TURRET.climb * k) / 110; p.push(inside(t, TURRET.foot + a, w, Math.min(DECK, climbed(a)))); } for (const r of [1.3, 1.7, 2.1, 2.6]) p.push(inside(t, TURRET.top, r, DECK)); return { way: new Way(p), on: () => null }; });
-/** The turret somebody is in or before, if any. */
-const near = (x: number, z: number) => { if (under.plan) return null; const q = inTurret(x, z); return q.r < 5 ? { ...q, k: TURRETS.indexOf(q.t) } : null; };
+/** Their ways, from before the first step up to the door at the top. */
+const STONE: Flight[] = WELLS.map((t) => { const p: Point[] = [], w = t.walk; for (let k = 0; k <= 5; k++) p.push(inside(t, t.foot - 0.5 + k * 0.1, w, t.base)); const n = Math.round((t.climb * 110) / TURRET.climb); for (let k = 1; k <= n; k++) { const a = (t.climb * k) / n; p.push(inside(t, t.foot + a, w, t.base + Math.min(t.deck, stepped(t, a)))); } for (const r of [1.3, 1.7, 2.1, 2.6]) p.push(inside(t, t.top, r, t.base + t.deck)); return { way: new Way(p), on: () => null }; });
+/** The winding stair somebody is in or before, if any. */
+const near = (x: number, z: number) => { if (under.plan) return null; const S = STARWELL, far = Math.hypot(x - S.x, z - S.z); if (far < 5) return { t: WELLS[4], r: far, g: Math.atan2(z - S.z, x - S.x) - S.a, k: 4 }; const q = inTurret(x, z), k = TURRETS.indexOf(q.t); return q.r < 5 ? { t: WELLS[k], r: q.r, g: q.g, k } : null; };
 
 /** Whether a place is on the stairs of a turret of the ring, whose walls tell something all the way up. */
-export const storied = (x: number, z: number) => (near(x, z)?.r ?? 9) < TURRET.outer;
+export const storied = (x: number, z: number) => { const t = near(x, z); return !!t && t.r < t.t.outer; };
 
 /** How far round the iron stair a place is from its foot, and how far from its pole. */
 const about = (x: number, z: number) => ({ r: Math.hypot(x - STAIR_X, z - STAIR_Z), a: wrap(Math.atan2(z - STAIR_Z, x - STAIR_X) - FOOT) });
@@ -104,7 +107,7 @@ const steps = (q: { c: number; cx: number; cz: number }, x: number, z: number, d
 /** Whether a place is on a stair itself, not on the floor before it. */
 export function onStair([x, y, z]: Point) {
   if (under.plan) { const q = corner(x, z); return q.r < SPIRAL.outer - 0.1 && !rests(q, y); }
-  const t = near(x, z); if (t) return t.r < TURRET.inner && y > 0.015 && y < DECK - 0.005;
+  const t = near(x, z); if (t) return t.r < t.t.inner && y - t.t.base > 0.015 && y - t.t.base < t.t.deck - 0.005;
   return y > 0.015 && y < GALLERY - 0.005 && about(x, z).r < 2.2;                                     // nothing else in the room lies between the two floors
 }
 /** The flight that somebody stands on. In the stacks two of them meet at each floor: `up` says which. */
@@ -135,10 +138,12 @@ export function enters(p: Point, go: Look, look: Look): { flight: Flight; up: bo
   }
   const t = near(x, z);
   if (t) {
-    const flight = STONE[t.k], aims = (g: number, r: number, most: number) => { const [a, , b] = inside(t.t, g, r, 0); return to(a, b) > most; }, along = TURRET.foot + t.t.a;
+    const W = t.t, h = y - W.base, flight = STONE[t.k], aims = (g: number, r: number, most: number) => { const [a, , b] = inside(W, g, r, 0); return to(a, b) > most; }, along = W.foot + W.a;
+    // The tower of the observatory has nothing but its stair: whoever walks in and does not turn round is on the way up.
+    if (h > -0.42 && h < 0.42 && W.doors.length === 1 && t.r < W.inner - 0.12 && ((W.x - x) * go.x + (W.z - z) * go.z) / (t.r * l) > 0.25) return { flight, up: true };
     // Only from past the door to the wing, which is just before the first step: whoever comes from the garden may be on their way to it.
-    if (y < 0.42) return t.r < TURRET.inner && Math.abs(swing(t.g - TURRET.foot + 0.08)) < 0.48 && (-Math.sin(along) * go.x + Math.cos(along) * go.z) / l > 0.55 && aims(TURRET.foot + 0.25, TURRET.walk, 0.72) ? { flight, up: true } : null;
-    return y > DECK - 0.42 && t.r < 2.6 && t.r > 0.9 && Math.abs(swing(t.g - TURRET.top)) * t.r < 0.5 && aims(TURRET.top, 0.5, 0.8) ? { flight, up: false } : null;
+    if (h < 0.42) return t.r < W.inner && Math.abs(h) < 0.42 && Math.abs(swing(t.g - W.foot + 0.08)) < 0.48 && (-Math.sin(along) * go.x + Math.cos(along) * go.z) / l > 0.55 && aims(W.foot + 0.25, W.walk, 0.72) ? { flight, up: true } : null;
+    return h > W.deck - 0.42 && t.r < 2.6 && t.r > 0.9 && Math.abs(swing(t.g - W.top)) * t.r < 0.5 && aims(W.top, 0.5, 0.8) ? { flight, up: false } : null;
   }
   if (y < 0.05) {
     const { r, a } = about(x, z), open = a > LAST - 0.02 || a < 0.5, [ex, , ez] = iron(0.05, 0.56, 0);
@@ -197,13 +202,13 @@ export function pointed(p: Point, eye: Point, d: { x: number; y: number; z: numb
   const tower = near(p[0], p[2]);
   if (tower) {
     // A step of the stair in a turret, wherever one sees it: from within, or through one of the doors.
-    const on = onStair(p), low = p[1] < DECK - 0.4, doors = low ? [TURRET.garden, TURRET.wing] : [TURRET.top]; let was = tower.r < TURRET.inner;
+    const T = tower.t, on = onStair(p), low = p[1] - T.base < T.deck - 0.4, doors = low ? T.doors : T.upper; let was = tower.r < T.inner;
     for (let t = 0.1; t < 7; t += 0.04) {
-      const x = eye[0] + d.x * t, y = eye[1] + d.y * t, z = eye[2] + d.z * t, q = inTurret(x, z);
-      if (q.r > TURRET.inner) { if (q.r < TURRET.outer && !doors.some((g) => Math.abs(swing(q.g - g)) * q.r < 0.48)) return null; if (was && q.r > TURRET.outer) return null; continue; }
-      was = true; if (q.r < TURRET.pole) return null;
-      const from = wrap(q.g - TURRET.foot); if ([from, from + TAU].some((a) => { const step = climbed((Math.floor((a / TURRET.climb) * TURRET.steps) + 1) * (TURRET.climb / TURRET.steps)); return a < TURRET.climb && y < step + 0.03 && y > step - 0.3; })) { if (!on) return { up: low, far: t }; const w = STONE[tower.k].way, g = w.heading(w.nearest(p)); return { up: Math.sin(g) * d.x - Math.cos(g) * d.z > 0, far: t }; }
-      if (y < 0 || (y < DECK && !low && from + TAU > TURRET.climb && y > DECK - 0.2)) return null;
+      const x = eye[0] + d.x * t, y = eye[1] + d.y * t - T.base, z = eye[2] + d.z * t, q = { r: Math.hypot(x - T.x, z - T.z), g: Math.atan2(z - T.z, x - T.x) - T.a };
+      if (q.r > T.inner) { if (q.r < T.outer && !doors.some((g) => Math.abs(swing(q.g - g)) * q.r < 0.48)) return null; if (was && q.r > T.outer) return null; continue; }
+      was = true; if (q.r < T.pole) return null;
+      const from = wrap(q.g - T.foot); if ([from, from + TAU].some((a) => { const step = stepped(T, (Math.floor((a / T.climb) * T.steps) + 1) * (T.climb / T.steps)); return a < T.climb && y < step + 0.03 && y > step - 0.3; })) { if (!on) return { up: low, far: t }; const w = STONE[tower.k].way, g = w.heading(w.nearest(p)); return { up: Math.sin(g) * d.x - Math.cos(g) * d.z > 0, far: t }; }
+      if (y < 0 || (y < T.deck && !low && from + TAU > T.climb && y > T.deck - 0.2)) return null;
     }
     return null;
   }
