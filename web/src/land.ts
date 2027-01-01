@@ -3,6 +3,7 @@
 
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, RGBAFormat, UnsignedByteType, Vector3, Vector4, type Camera } from "three";
 import { border, COURT, lakeAt, land, OUT, PATHS, TEMPLE, TREES, WATER } from "./ring.ts";
+import { ARMS, whitebed } from "./hillgarden.ts";
 import { AIR, SUNLIGHT } from "./outshade.ts";
 import { NOISE, SURFACE } from "./shaders.ts";
 
@@ -15,7 +16,7 @@ export function groundPlan() {
   for (const { w, p } of PATHS) for (let s = 0; s < p.length; s++) { const [x, z] = p[s], [a, b] = p[Math.min(s + 1, p.length - 1)]; for (const t of [0, 0.5]) stamp(x + (a - x) * t, z + (b - z) * t, w / 2 + REACH, (i, q) => { off[i] = Math.min(off[i], q - w / 2); }); }
   stamp(COURT.x, COURT.z, 14, (i) => { const x = metre(i % n), z = metre(Math.floor(i / n)); off[i] = Math.min(off[i], (Math.hypot((x - COURT.x) / COURT.a, (z - COURT.z) / COURT.b) - 1) * COURT.a); });
   for (const t of TREES) { if (Math.max(Math.abs(t.x), Math.abs(t.z)) > half + 8) continue; const r = t.kind === "shrub" ? t.h * 0.75 : t.h * (t.kind === "cedar" ? 0.55 : t.kind === "birch" ? 0.22 : 0.4); stamp(t.x, t.z, r * 1.5, (i, q) => { const f = Math.max(0, 1 - (q / (r * 1.5)) ** 2); litter[i] = Math.min(1, litter[i] + f * f * 0.75); shade[i] = 1 - (1 - shade[i]) * (1 - f * 0.62); }); }
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, x = metre(i), z = metre(j), r = Math.hypot(x, z), bed = r < 32 ? border(x, z) : -1, wall = r < 60 ? Math.min(1, Math.max(0, (r - OUT) / 16)) : 1; d[o * 4] = Math.max(0, Math.min(255, ((off[o] + 2) / (REACH + 2)) * 255)); d[o * 4 + 1] = bed > -0.5 ? 255 : 0; d[o * 4 + 2] = litter[o] * 255; d[o * 4 + 3] = 255 * (1 - shade[o]) * (0.7 + 0.3 * wall); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, x = metre(i), z = metre(j), r = Math.hypot(x, z), bed = r < 32 ? border(x, z) : whitebed(x, z), wall = r < 60 ? Math.min(1, Math.max(0, (r - OUT) / 16)) : 1; d[o * 4] = Math.max(0, Math.min(255, ((off[o] + 2) / (REACH + 2)) * 255)); d[o * 4 + 1] = bed > -0.5 ? 255 : 0; d[o * 4 + 2] = litter[o] * 255; d[o * 4 + 3] = 255 * (1 - shade[o]) * (0.7 + 0.3 * wall); }
   const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType); Object.assign(t, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
   return { texture: t, off: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? REACH : off[j * n + i]; }, litter: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? 0.4 : litter[j * n + i]; } };
 }
@@ -54,9 +55,9 @@ export const EARTH: Record<string, string> = {
 
 const SOILS = /* glsl */ `uniform sampler2D uTurf, uGravel;`;
 /** Which grass grows where, and its colour. */
-export const MEADOW = /* glsl */ `
+export const MEADOW = /* glsl */ `${ARMS}
 /** What grows where: 0 mown lawn, 1 long grass. */
-float wild(vec2 p, vec4 k){ float r = length(p), n = noise(p*.055+40.,vec2(4096.))*.7+noise(p*.17+9.,vec2(4096.))*.3; return smoothstep(46.,60.,r+(n-.5)*26.)*smoothstep(1.4,2.6,k.x)*1.; }
+float wild(vec2 p, vec4 k){ float r = length(p), n = noise(p*.055+40.,vec2(4096.))*.7+noise(p*.17+9.,vec2(4096.))*.3; return smoothstep(46.,60.,r+(n-.5)*26.)*smoothstep(1.4,2.6,k.x)*(1.-arms(p).z); }
 vec3 GREEN(float t, float wild_, vec2 p){ float dry = noise(p*.021+3.,vec2(4096.))*.6+noise(p*.09,vec2(4096.))*.4; vec3 lawn = ramp(vec3(.022,.046,.012), vec3(.062,.118,.028), vec3(.135,.205,.058), t); vec3 rough_ = ramp(vec3(.028,.037,.011), vec3(.088,.108,.03), vec3(.235,.225,.09), t+.15*(dry-.5)); lawn *= mix(vec3(1.,1.,1.), vec3(1.16,1.04,.8), smoothstep(.45,.75,dry)*.6); return mix(lawn, rough_, wild_); }
 `;
 export const GROUND_VERTEX = /* glsl */ `out vec3 vP; out vec3 vN; void main(){ vP = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -69,6 +70,8 @@ void main(){ V = normalize(uEye-vP); vec3 geo = normalize(vN), n = geo, albedo; 
   float stripe = smoothstep(-.35,.35,sin(p.y*1.55+.6*sin(p.x*.05)))*2.-1.; albedo = GREEN(tone+stripe*.035*(1.-wild_)*smoothstep(1.,4.,r-28.), wild_, p); vec2 slope = (a.xy*2.-1.)*near*.8+(b.xy*2.-1.)*.4; rough = .9;
   // Buttercups, daisies and sorrel, too small to be anything but colour from here.
   float bloom = smoothstep(.62,.8,noise(p*.13+70.,vec2(4096.)))*wild_*(1.-k.z), dots = step(.86,noise(p*7.,vec2(4096.))); albedo = mix(albedo, mix(vec3(.5,.36,.03),vec3(.42,.1,.09),step(.5,noise(p*.05+20.,vec2(4096.)))), bloom*dots*.5*smoothstep(8.,24.,far));
+  // The flowers of the galaxy on the hill: yellow near its middle, white, and blue further out.
+  vec3 arm = arms(p); if(arm.x < 41. && arm.y > 0.){ float t = clamp((arm.x-17.)/22.,0.,1.), pick = noise(p*5.3+30.,vec2(4096.)); vec3 c = mix(vec3(.5,.36,.03), vec3(.46,.45,.4), smoothstep(.1,.35,t+(pick-.5)*.5)); c = mix(c, vec3(.09,.13,.42), smoothstep(.35,.65,t+(pick-.5)*.6)); albedo = mix(albedo, c, smoothstep(.1,.8,arm.y)*smoothstep(1.05,.85,t)*step(.66,noise(p*7.7,vec2(4096.)))*wild_*.62*smoothstep(7.,22.,far)); }
   // Under the trees: last year's leaves, and ivy.
   float leaf = texture(uTurf, p*.4+.7).z, under = smoothstep(.2,.62,k.z+(b.z-.45)*.5); vec3 mould = ramp(vec3(.022,.015,.009),vec3(.066,.043,.023),vec3(.15,.095,.045),leaf); mould = mix(mould, vec3(.02,.042,.012), smoothstep(.45,.62,noise(p*.35,vec2(4096.)))*.7); albedo = mix(albedo, mould, under*.92);
   // The shore.

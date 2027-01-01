@@ -5,8 +5,10 @@ import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Data
 import { dice } from "./build.ts";
 import { gaze, LEAF_LIGHT, PLANT_HEAD, PLANT_VERTEX, span, Stand } from "./flora.ts";
 import { herb, HERBS, type Herbs } from "./herbs.ts";
+import { ARMS, pale, stars } from "./hillgarden.ts";
 import { MEADOW, READ_PLAN } from "./land.ts";
-import { BEDS, BENCHES, border, DECK, land, LOW, offPath, OUT, PALM, PALMS, swing, TEMPLE, TREES, WATER } from "./ring.ts";
+import { HILL } from "./observatoryplan.ts";
+import { BEDS, BENCHES, border, DECK, land, LOW, offPath, OUT, PALM, PALMS, PLANTED, swing, TEMPLE, TREES, WATER } from "./ring.ts";
 import { CROWN, OUTSIDE, put, scene, U } from "./stage.ts";
 
 const PI = Math.PI, D = PI / 180, TAU = PI * 2;
@@ -50,16 +52,20 @@ export function planting() {
     for (let j = 0; j < many; j++) { const g = j * 2.39996, q = 0.75 * Math.sqrt(j) * (0.7 + 0.6 * r()), x = cx + Math.cos(g) * q, z = cz + Math.sin(g) * q, o = offPath(x, z), y = land(x, z); if (o < 1.3 || Math.hypot(x, z) < 52 || y < WATER + 0.35 || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < 5.5 || shaded(x, z)) continue; add(n, x, y - 0.03, z, 0.95); made++; }
   }
   // Ferns under the trees.
-  for (const t of TREES) if (Math.hypot(t.x, t.z) < 105 && t.kind !== "shrub" && t.kind !== "willow" && r() < 0.5) { const n = 2 + Math.floor(r() * 4), a = r() * TAU; for (let k = 0; k < n; k++) { const g = a + k * 0.8 + r() * 0.4, q = 1.1 + r() * 1.6, x = t.x + Math.cos(g) * q, z = t.z + Math.sin(g) * q; if (offPath(x, z) > 0.8 && land(x, z) > WATER + 0.3) add("fern", x, land(x, z) - 0.03, z, 1.2); } }
+  for (const t of TREES.slice(0, PLANTED)) if (Math.hypot(t.x, t.z) < 105 && t.kind !== "shrub" && t.kind !== "willow" && r() < 0.5) { const n = 2 + Math.floor(r() * 4), a = r() * TAU; for (let k = 0; k < n; k++) { const g = a + k * 0.8 + r() * 0.4, q = 1.1 + r() * 1.6, x = t.x + Math.cos(g) * q, z = t.z + Math.sin(g) * q; if (offPath(x, z) > 0.8 && land(x, z) > WATER + 0.3) add("fern", x, land(x, z) - 0.03, z, 1.2); } }
   // Reeds along the water, and lilies in the quiet bays.
   const dry = (x: number, z: number) => offPath(x, z) > 1.6 && BENCHES.every((b) => Math.hypot(b.x + Math.cos(b.look) * 6 - x, b.z + Math.sin(b.look) * 6 - z) > 5 && Math.hypot(b.x - x, b.z - z) > 5);
   for (let k = 0; k < 60000 && (all.reeds?.length ?? 0) < 620; k++) { const x = -135 + 100 * r(), z = -95 + 165 * r(), deep = WATER - land(x, z); if (deep < -0.08 || deep > 0.5) continue; const n = Math.sin(x * 0.19 + 2) * Math.cos(z * 0.16) + 0.6 * Math.sin(x * 0.07 - z * 0.11); if (n < 0.28 || !dry(x, z)) continue; add("reeds", x, Math.max(land(x, z), WATER - 0.5), z, 0.95); }
   for (let k = 0; k < 30000 && (all.lily?.length ?? 0) < 170; k++) { const x = -135 + 100 * r(), z = -95 + 165 * r(), deep = WATER - land(x, z); if (deep < 0.45 || deep > 1.5) continue; const n = Math.cos(x * 0.21) * Math.sin(z * 0.18 + 1); if (n < 0.42) continue; add("lily", x, WATER + 0.004, z, 1.25); }
+  // The observatory's hill has flowers of its own, with dice of their own: the meadow in the shape of a galaxy, and the white garden.
+  const hill = (p: { x: number; z: number }) => Math.hypot(p.x - HILL.x, p.z - HILL.z) < 41, d = dice(1610); for (const n of ["buttercup", "daisy", "fieldpoppy", "parsley"] as Herbs[]) all[n] = all[n].filter((p) => !hill(p));
+  const free = (x: number, z: number) => offPath(x, z) > 1.5 && TREES.every((t) => Math.hypot(t.x - x, t.z - z) > (t.kind === "shrub" ? t.h * 0.6 : t.h * 0.2));
+  for (const s of [...stars(free), ...pale()]) (all[s.name] ??= []).push({ x: s.x, y: land(s.x, s.z) - 0.03, z: s.z, size: s.size * (0.9 + 0.2 * d()), yaw: d() * TAU, tint: d() });
   for (const a of PALMS) add("palm", Math.cos(a) * PALM, DECK + 0.51, Math.sin(a) * PALM, 0.9, a);
   return all;
 }
 const near = new Map<string, { x: number; z: number; r: number }[]>();
-for (const t of TREES) { const r = t.h * 0.36, m = Math.ceil(r / 12); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const k = `${Math.floor(t.x / 12) + i},${Math.floor(t.z / 12) + j}`; let c = near.get(k); if (!c) near.set(k, (c = [])); c.push({ x: t.x, z: t.z, r }); } }
+for (const t of TREES.slice(0, PLANTED)) { const r = t.h * 0.36, m = Math.ceil(r / 12); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const k = `${Math.floor(t.x / 12) + i},${Math.floor(t.z / 12) + j}`; let c = near.get(k); if (!c) near.set(k, (c = [])); c.push({ x: t.x, z: t.z, r }); } }
 const shaded = (x: number, z: number) => (near.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`) ?? []).some((t) => Math.hypot(t.x - x, t.z - z) < t.r);
 void swing;
 
@@ -100,9 +106,9 @@ function tuft(blades: number, pieces: number, wide: number, spread: number) {
 const GRASS_VERTEX = (long: boolean, L: number, reach: number) => /* glsl */ `precision highp float;
 in vec4 blade; in vec4 root; out vec3 vP; out vec3 vN; out float vT; out float vTone; flat out float vWild; uniform sampler2D uHigh; uniform vec3 uEye; uniform vec2 uTile; uniform float uTime, uLens; float hash_(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p, vec2 m){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash_(i),hash_(i+vec2(1.,0.)),f.x),mix(hash_(i+vec2(0.,1.)),hash_(i+1.),f.x),f.y); }
-${READ_PLAN}
+${READ_PLAN} ${ARMS}
 void main(){ vec2 c = root.xy+${L.toFixed(1)}*(uTile+floor((uEye.xz-root.xy)/${L.toFixed(1)}+.5)); vec4 k = plan(c); float r = length(c), d = distance(c,uEye.xz)*uLens;
-  float n = noise(c*.055+40.,vec2(0.))*.7+noise(c*.17+9.,vec2(0.))*.3, wild = smoothstep(46.,60.,r+(n-.5)*26.)*smoothstep(1.4,2.6,k.x), here = smoothstep(${(reach * 0.98).toFixed(2)},${(reach * 0.72).toFixed(2)},d)*step(${(OUT + 0.4).toFixed(2)},r)*(1.-smoothstep(.2,.45,k.y));
+  float n = noise(c*.055+40.,vec2(0.))*.7+noise(c*.17+9.,vec2(0.))*.3, wild = smoothstep(46.,60.,r+(n-.5)*26.)*smoothstep(1.4,2.6,k.x)*(1.-arms(c).z), here = smoothstep(${(reach * 0.98).toFixed(2)},${(reach * 0.72).toFixed(2)},d)*step(${(OUT + 0.4).toFixed(2)},r)*(1.-smoothstep(.2,.45,k.y));
   float high = textureLod(uHigh, c/${(2 * HIGH.half).toFixed(1)}+.5, 0.).r; here *= step(${(TEMPLE.r + 0.6).toFixed(2)}, distance(c, vec2(${TEMPLE.x.toFixed(1)},${TEMPLE.z.toFixed(1)}))); here *= smoothstep(${(WATER + 0.12).toFixed(2)},${(WATER + 0.5).toFixed(2)},high);
   ${long ? "float h = (.2+.34*root.z)*(.55+.9*noise(c*.6,vec2(0.)))*smoothstep(.25,.8,wild)*(1.-.75*smoothstep(.25,.6,k.z));" : "float h = (.034+.03*root.z)*(1.-smoothstep(.4,.75,wild)*.2)*smoothstep(.0,.1,k.x+(root.w-.5)*.08)*(1.+1.1*(1.-smoothstep(.02,.2,k.x)))*(1.-.6*smoothstep(.3,.6,k.z));"}
   h *= here*smoothstep(13.5,10.,(uEye.y-high)*uLens); if(h < .006 || abs(uEye.y-high)*uLens > 40.){ gl_Position = vec4(2.,2.,2.,1.); return; }

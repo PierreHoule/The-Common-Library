@@ -2,9 +2,11 @@
 // turrets, and the grounds. Plain arithmetic, tested without a browser. Angles run from +x towards +z, as in plan.ts.
 // The Selected Collection's side (-z) is north, so the lobby is to the west, with the lake, and the sun goes round by the south.
 
+import { ADDED, HERE, LABEL, SEATS, STONES, whitebed } from "./hillgarden.ts";
 import { chamber, hill, outOf, starry } from "./observatoryplan.ts";
 import { crossing, grown } from "./cabinetplan.ts";
 import { ARCHES, CASE, GALLERY, STEP, WING } from "./plan.ts";
+import { barred, beforeIt, PORTALS, RINGS } from "./portalplan.ts";
 import { annexed, crammed, inHall } from "./sortingplan.ts";
 import { housed, spot as inVilla, VILLA } from "./villaplan.ts";
 
@@ -174,6 +176,10 @@ export const TREES: Tree[] = (() => {
   for (const s of [-1, 1]) for (const [x, z, h] of [[-31.9, 8.7, 1.7], [-33.6, 10.4, 2.1], [-31.2, 11.2, 1.4]]) put("shrub", x + 0.4 * r(), s * (z + 0.4 * r()), h);
   return out;
 })();
+/** So many of them were there before the observatory; the rest was planted for its garden. */
+export const PLANTED = TREES.length;
+ADDED.forEach(({ kind, x, z, h }, k) => { TREES.push({ kind, x, z, y: land(x, z) - 0.12, h, yaw: k * 2.4, tint: (k * 0.382 + 0.1) % 1 }); });
+for (const { x, z, look } of SEATS) BENCHES.push({ x, z, y: land(x, z), look });
 /** Where the drone can land: on the terrace, over the lobby, and on the lawn beside the drive. `look`: which way it stands there. */
 export interface Pad { name: "terrace" | "garden"; x: number; z: number; y: number; r: number; look: number }
 export const PADS: Pad[] = [{ name: "terrace", x: -19.6, z: 0, y: DECK + 0.03, r: 2.75, look: -PI / 2 }, { name: "garden", x: -43, z: 36, y: land(-43, 36) + 0.14, r: 3.3, look: -PI / 2 }];
@@ -181,12 +187,15 @@ export const PADS: Pad[] = [{ name: "terrace", x: -19.6, z: 0, y: DECK + 0.03, r
 { const [, p] = PADS, way: Path = { name: "pad", w: 1.6, p: through([[-50.6, 32.6], [-47.6, 34.4], [p.x - p.r + 0.4, p.z - 0.4]]) }; PATHS.push(way, { name: "pad", w: 2 * p.r + 0.7, p: [[p.x, p.z]] }); PATHS.slice(-2).forEach(trodden); }
 // The way to the observatory leads straight on from the door of the painted garden, up its hill to the foot of the steps. It too was laid after the trees had been planted.
 { const disc = (u: number, r: number): Path => ({ name: "stars", w: 2 * r, p: [outOf(u, 0)] }); PATHS.push({ name: "stars", w: 2.0, p: through([on(-45), [32, -32], [42, -42], outOf(14.4, 0)]) }, disc(0, 10.7), disc(-10.3, 3.3), disc(14.9, 2.7)); PATHS.slice(-4).forEach(trodden); }
+// Round each teleportal on the ground there is gravel, and a short way from it to the nearest walk.
+for (const p of PORTALS.slice(0, RINGS)) if (!p.deck) { const [a, b] = beforeIt(p, 0.7); let near: [number, number] = [a, b], best = 9; for (const w of PATHS) for (const q of w.p) { const d = Math.hypot(q[0] - a, q[1] - b); if (d < best) { best = d; near = q; } } PATHS.push({ name: "portal", w: 3.1, p: [[p.x, p.z]] }, { name: "portal", w: 1.5, p: through([[a, b], [(a + near[0]) / 2, (b + near[1]) / 2], near]) }); PATHS.slice(-2).forEach(trodden); }
 /** Where nobody can walk because something grows or stands there: x, z and radius, by squares of the park. */
 const solid = new Map<string, [number, number, number][]>(), SQUARE = 4;
 const block = (x: number, z: number, r: number) => { for (let i = Math.floor((x - r - BODY) / SQUARE); i <= Math.floor((x + r + BODY) / SQUARE); i++) for (let j = Math.floor((z - r - BODY) / SQUARE); j <= Math.floor((z + r + BODY) / SQUARE); j++) { const k = `${i},${j}`; if (!solid.has(k)) solid.set(k, []); solid.get(k)!.push([x, z, r]); } };
 for (const t of TREES) if (Math.hypot(t.x, t.z) < 130) block(t.x, t.z, t.kind === "shrub" ? t.h * 0.5 : t.h * 0.024 + 0.08);
 for (const b of BENCHES) for (const s of [-0.6, 0, 0.6]) block(b.x - Math.sin(b.look) * s, b.z + Math.cos(b.look) * s, 0.3);
 for (const p of POSTS) block(p.x, p.z, 0.12);
+for (const p of [...STONES, HERE, LABEL]) block(p.x, p.z, 0.12);
 for (let k = 0; k < 8; k++) block(TEMPLE.x + Math.cos((k * PI) / 4) * TEMPLE.columns, TEMPLE.z + Math.sin((k * PI) / 4) * TEMPLE.columns, 0.26);
 /** The doors of the turrets stand in one's way on the terrace, since they are open whenever somebody is near. */
 const AJAR = TURRETS.map((t) => [-1].map((way) => [0.25, 0.5, 0.75, 0.95].map((k) => { const c = Math.cos(t.a), s = Math.sin(t.a), over = 0.5 + 0.375 * k, out = way * (TURRET.outer + 0.06 + 0.927 * k); return [t.x + s * over + c * out, t.z - c * over + s * out]; })));
@@ -286,6 +295,7 @@ function roof(x: number, z: number, y: number): number | null {
     for (const g of PALMS) if (Math.hypot(x - Math.cos(g) * PALM, z - Math.sin(g) * PALM) < 0.34 + BODY) return null;
     return DECK;
   }
+  if (barred(x, z, true)) return null;
   if (r > OUT - 0.42 - BODY || AJAR.some(([top]) => top.some(([a, b]) => Math.hypot(x - a, z - b) < 0.06 + BODY))) return null;
   const t = inTurret(x, z); if (t.r < TURRET.outer + BODY) return Math.abs(swing(t.g - TURRET.top)) * t.r < 0.27 ? DECK : null;
   for (const w of WINGS) for (const l of ROOFLIGHTS.angles) { const c = Math.cos(w.angle + l), s = Math.sin(w.angle + l); if (Math.abs(x * c + z * s - ROOFLIGHTS.r) < ROOFLIGHTS.along + 0.3 + BODY && Math.abs(-x * s + z * c) < ROOFLIGHTS.across + 0.3 + BODY) return null; }
@@ -324,7 +334,7 @@ function garden(x: number, z: number): number | null {
   if (out > 0 && out < TURRET.outer + 0.9 && Math.abs(side) < 1.02) return null;          // nor does one step off them sideways where they are high
   if (t.r < TURRET.outer + 0.35 + BODY || r < OUT + 0.4 + BODY || (x < 0 && Math.abs(z) < PORTICO.half + 0.35 + BODY && x > PORTICO.x0 - PORTICO.steps)) return null;
   const { q, along, across } = axis(x, z); if (q !== 2 && Math.hypot(along - BAYS.at, across) < BAYS.r + 0.35 + BODY) return null;
-  if (border(x, z) > 0.03) return null;
+  if (border(x, z) > 0.03 || whitebed(x, z) > 0.03 || barred(x, z, false)) return null;
   if (r > 126) return null;
   const temple = Math.hypot(x - TEMPLE.x, z - TEMPLE.z); if (temple < TEMPLE.r + 0.7 && clear(x, z)) return temple < TEMPLE.r ? templeFloor : land(x, z) + TEMPLE.step * (1 - (temple - TEMPLE.r) / 0.7);
   const h = Math.hypot(x - PADS[1].x, z - PADS[1].z) < PADS[1].r ? PADS[1].y : land(x, z); return h < WATER + 0.16 || !clear(x, z) ? null : h;

@@ -55,6 +55,9 @@ import { Stacks } from "./stacks.ts";
 import { GB, share, under, Wire, type Status } from "./wire.ts";
 import { advance, direction, eyes, face, follow, glide, keys, KEYS, leave, look, seat, steady, steer, TURNS, visitor, unturned } from "./visitor.ts";
 import { ask as gaze_, GOES, peered } from "./starask.ts";
+import { marks } from "./waymarks.ts";
+import { beforeIt, carried, entering, PORTALS, RINGS, ROTUNDA as HOME } from "./portalplan.ts";
+import { footing, Portals } from "./portals.ts";
 import { chamber, starry as domed, stepped } from "./observatoryplan.ts";
 import { Eyepiece } from "./eyepiece.ts";
 import { onStair, pointed, toLift, toShelf, under as deepPlan, wholeWay, Way } from "./ways.ts";
@@ -444,7 +447,10 @@ async function probes(hour: Hour) {
   return lights.get(hour.name)!;
 }
 
+/** The hour whose light is all there, or nothing while it changes. */
+let settled = "", settling = 0;
 async function setHour(name: string) {
+  settled = ""; const mine = ++settling;
   const hour = HOURS.find((h) => h.name === name) ?? HOURS[0];
   [U.uR.value, U.uG.value, U.uB.value] = await probes(hour);
   U.uSun.value.set(...hour.sun); U.uSunColour.value.set(...hour.sunColour); U.uZenith.value.set(...hour.zenith); U.uHorizon.value.set(...hour.horizon);
@@ -467,6 +473,7 @@ async function setHour(name: string) {
   // And the machine room of the lift, for its steel, its brass and its tiles.
   outside.see([false, false, false, false, true]); const three = new CubeCamera(0.05, 30, reflections3); three.layers.set(stage.WITHIN); three.position.set(...sorted(47, 11.6), 0).set(three.position.x, 2.1, three.position.y); three.updateMatrixWorld(); U.uEye.value.copy(three.position); three.update(gl, scene); outside.see();
   U.uEnv.value = reflections.texture; U.uEnv2.value = reflections2.texture; U.uEnv3.value = reflections3.texture; U.uEnvOn.value = 1;
+  if (mine === settling) settled = hour.name;
 }
 
 function dust() {
@@ -897,6 +904,9 @@ function roam(d: Vector3) {
   if (place === "garden" || place === "terrace") add(outside.drone.matrix, [-1.0, 0, -1.5], [1.0, 1.3, 1.6], 9, () => outside.drone.bound ? on("The drone, on its way", () => undefined) : on("The drone: get in and fly", () => void embark()));
   // An empty pad calls it, from wherever it stands.
   if (!outside.drone.bound) for (const p of PADS) if (place === p.name && outside.drone.empty(p)) add(new Matrix4().setPosition(p.x, p.y, p.z), [-p.r * 0.9, -0.2, -p.r * 0.9], [p.r * 0.9, 0.04, p.r * 0.9], 12, () => on("The landing pad: call the drone", () => summon(p)));
+  // The teleportals: their boards, and the films one steps through.
+  if (place === "garden" || place === "terrace") for (let k = 0; k < RINGS; k++) { const q = PORTALS[k], t = !!q.deck === (place === "terrace") && Math.hypot(q.x - p.x, q.z - p.z) < 26 ? portals.pointed(k, p, d) : null; if (t) near.push([t.far, t.line !== null ? on(t.line === portals.to[k] ? `It leads to ${PORTALS[t.line].to}` : `Let it lead to ${PORTALS[t.line].to}`, () => portals.lead(k, t.line!)) : on(`Teleportal to ${PORTALS[portals.to[k]].to}: step through`, () => passage(k))]); }
+  if (place === "garden") for (const t of marks()) if (Math.hypot(t.m.elements[12] - p.x, t.m.elements[14] - p.z) < 9) add(t.m, t.lo, t.hi, 6, () => on(t.says, () => whisper(t.tells, 13000)));
   if (place === "garden") for (const b of BENCHES) { if (Math.hypot(b.x - p.x, b.z - p.z) > 12) continue; const x = b.x + Math.cos(b.look) * 0.72, z = b.z + Math.sin(b.look) * 0.72; add(outward(b.look, 0).setPosition(b.x, b.y, b.z), LAMP[0], LAMP[1], 11, () => on("A bench: sit down", () => sit([x, floor(x, z, b.y) ?? land(x, z), z], b.look, 0.7, 0.44))); }
   if (place === "wing") {
     for (const [a, name] of ROOMS) add(outward((a * Math.PI) / 180, 13.36), [-0.6, 0, -0.3], [0.6, 2.4, 0.1], 5, () => (name === "Androids" ? on("The androids' room: one enters from the Sorting Hall", () => whisper("The androids' room. This door is walled up: one enters it by the arch in the Sorting Hall.", 6000)) : name === "Lift maintenance" ? on("Lift maintenance: one enters from the Sorting Hall", () => whisper("The lift's machine room. This door is kept locked: one enters it from the Sorting Hall.", 6000)) : on(`${name}: shut while the wings are being built`, () => whisper(`${name}. It opens when the wings are finished.`, 4000))));
@@ -974,10 +984,36 @@ function meet(d: Vector3): { book: Placed | null; says: string; act: () => void;
   const cab = cards.touch(camera.position, d);
   if (cab && cab.distance < 8 && visitor.y < 1) return { book: null, says: "The card catalogue", act: () => void visit(cab.cabinet) };
   if (visitor.y < 1 && visitor.z > 7 && hitBox(set(LIFT.x, 0, LIFT.z), [0, 0, -0.62], [2.03, 2.35, 0.62], camera.position, d) < 5) return { book: null, says: "The lift: to the sun room and the Closed Stacks", act: choose };
+  const pane_ = visitor.y < 1 ? portals.under(camera.position, d) : null; if (pane_) { portals.lead(HOME, pane_.to); return { book: null, says: `Teleportal: to ${PORTALS[pane_.to].to}`, act: () => void drop(pane_.to) }; }
   if (held && visitor.y < 1 && lectern.touch(camera.position, d)) return { book: null, says: "The lectern: read the book you carry", act: () => void readHeld() };
   if (visitor.y < 1 && reader.laid !== null && !reader.busy && lectern.touch(camera.position, d) === "desk") return { book: null, says: "The book on the lectern: read it, or take it with you", act: () => lying() };
   if (visitor.y < 1 && lectern.touch(camera.position, d)) return { book: null, says: "The lectern: your bookmarks, notes and what you read lately", act: () => void approach().then(() => cards.show("read")) };
   return null;
+}
+
+// ---- The teleportals ----
+
+let portals!: Portals, arrived = false;
+/** Come out of a teleportal. `turn`: what the direction one looks in grows by. */
+function emerge(k: number, x: number, z: number, turn: number) {
+  const y = floor(x, z, footing(k)) ?? footing(k), c = Math.cos(turn), s = Math.sin(turn), { vx, vz } = visitor; leave(); visitor.goal = null; visitor.eye += y - visitor.y; visitor.x = x; visitor.z = z; visitor.y = y; visitor.yaw += turn; visitor.vx = vx * c - vz * s; visitor.vz = vx * s + vz * c; arrived = true;
+}
+/** Whoever walks into a ring comes out of the one it leads to, which from then on leads back. */
+function through() {
+  if (down || visitor.flying || visitor.air || visitor.rail || visitor.rest) return; const e = entering(visitor.x, visitor.z, visitor.y > DECK - 1, visitor.vx, visitor.vz); if (!e) return;
+  const to = portals.to[e.k], { x, z, turn } = carried(PORTALS[e.k], PORTALS[to], e.behind, visitor.x, visitor.z); emerge(to, x, z, turn); portals.lead(to, e.k);
+}
+/** Walk up to a ring and through it. */
+async function passage(k: number) {
+  const p = PORTALS[k], [x, z] = beforeIt(p), y = footing(k); await stroll([x, floor(x, z, y) ?? y, z], new Vector3(p.x, y + 1.5, p.z)); if (Math.hypot(visitor.x - x, visitor.z - z) < 0.7) visitor.goal = new Vector3(p.x - Math.cos(p.look) * 0.4, y, p.z - Math.sin(p.look) * 0.4);
+}
+/** By the window in the floor: no stroll, and the eyes are shut for a moment. */
+async function drop(k: number) { done(); await dark(true); const [x, z] = beforeIt(PORTALS[k], 0.9); emerge(k, x, z, 0); visitor.vx = visitor.vz = 0; visitor.yaw = PORTALS[k].look + Math.PI / 2; visitor.pitch = 0; portals.lead(k, HOME); void dark(false); }
+/** What one would see from somewhere else, as a picture for the teleportals. Whatever this changes is put back at once. */
+function glimpse(at: Vector3, look: Vector3, fov: number, to: WebGLRenderTarget) {
+  const was = { pose, abroad_, adapted, exposure: U.uExposure.value as number, indoors: U.uIndoors.value as number, aspect: camera.aspect, white: (U.uWhite.value as Vector3).clone() }; pose = [at, look, fov]; camera.aspect = 1; camera.fov = 0; aim(); adapt(1e3);
+  const light = { bright: U.uExposure.value as number, white: (U.uWhite.value as Vector3).clone() }; outside.update(at.x, at.y, at.z); outside.reflect(camera); outside.stars.ready(at.x, at.z); gl.setRenderTarget(to); gl.clear(); gl.render(scene, camera);
+  pose = was.pose; abroad_ = was.abroad_; adapted = was.adapted; U.uExposure.value = was.exposure; U.uIndoors.value = was.indoors; (U.uWhite.value as Vector3).copy(was.white); camera.aspect = was.aspect; camera.fov = 0; aim(); return light;
 }
 
 /** Go down, or say why that cannot be done yet. */
@@ -1095,7 +1131,7 @@ let tank: Tank | null = null, swum = 0, filling: Promise<void> | null = null, no
 const fill_ = () => (filling ??= (async () => { const t = await Tank.fill(gl, picture.colour, outside.pond.around, settings.quality === "high" ? 1 : settings.quality === "medium" ? 0.7 : 0.4); t.hour(now_.name, now_.exposure * now_.outside[4]); tank = t; })());
 /** How much more light the film's camera takes in than a visitor's eyes, in the stacks. */
 let dusk = 1;
-function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
+function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { if (!cut.on) portals.ready(camera.position, whither(camera.position.x, camera.position.z, camera.position.y - EYE) === "room", settled); outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
 
 async function open() {
   try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false }); }
@@ -1114,6 +1150,7 @@ async function open() {
     if (!["glass", "glow", "shade", "floor"].includes(kind)) put(g, plainDepth, casters);
   }
   outside = new Outside(gl, grade.taps, plainDepth, casters, Number(hash.get("reach")) || 1); outside.pond.pages = settle(volumes(stock)); void rolled(volumes(stock)); void outside.villa.decorate(() => outside.polish());
+  portals = new Portals(gl, (kind, own) => outside.skin(kind, "garden", own), glimpse, 2048);
   const g = instances(placed);
   titles = new Titles(gl, placed, g.getAttribute("iSlot") as InstancedBufferAttribute, 8);
   stocked.spines = put(g, surface("book", [tex.leather, tex.cloth], { uFar: { value: titles.far }, uNear: { value: titles.near } }, BOOK_VERTEX));
@@ -1168,7 +1205,7 @@ async function open() {
   const world = (dt: number) => {
     lamps(dt); stage.advanceTweens(dt); lectern.update(dt); if (visitor.riding && down) visitor.air!.set(visitor.x, lift.y + EYE, visitor.z);
     const who = down ? { x: 99, y: -99, z: 99, eye: AWAY, seated: false, talking: talk.open } : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.y, z: camera.position.z, eye: camera.position, seated: reader.seated, talking: talk.open };
-    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
+    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -1177,10 +1214,10 @@ async function open() {
     if (!digging && !posing && visitor.z > 7.4 && visitor.y < 1 && !far()) void dig().catch(() => {});          // on the way to the lift, so that it need not be waited for
     world(dt);
     visitor.hold = byKeys || Math.abs(mouse.x) > 1 || document.pointerLockElement === canvas ? [0, 0] : [mouse.x * camera.aspect, mouse.y];
-    if (!reader.seated) advance(dt, Number(settings.speed)); if (!down) soar(dt); lens.update(dt); glass.update(dt);
+    if (!reader.seated) { advance(dt, Number(settings.speed)); through(); } if (!down) soar(dt); lens.update(dt); glass.update(dt);
     guide.update(dt, down ? AWAY : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.eye - EYE, z: camera.position.z }); aim();
     if (down) { attended(); below!.update(eye, facing, Math.min(20, Math.max(2.5, dt * 400))); }      // the slower the card, the longer this has nothing else to do
-    else { adapt(dt); lettered(); }
+    else { adapt(arrived ? 1e3 : dt); arrived = false; lettered(); }
     if (!down && cart.here && inHall(camera.position.x, camera.position.z) && !far()) cart.letter(camera.position, facing, 1, Math.max(1, visitor.zoom));
     if (stale && !sorting && now - stale > 1500 && quiet()) void reshelve();
     if (!posing && now - looked > 90) {
@@ -1203,13 +1240,14 @@ async function open() {
     async under(on) { if (!on) { if (down) await swap(false); return null; } await dig(); await starry; if (!down) await swap(true); below!.rushing = false; below!.keen = true; return { car: (y, open, end) => lift.hold(y, open, end), clear(far, light) { depth_.uClear.value = far; dusk = light; }, draw: (floor, aisle, row, out) => below!.mark({ floor: floor - 1, aisle: aisle - 1, row: row - 1 }, out), foresee: (floor) => below!.foresee(floor), spread(bays) { below!.spread = bays; }, async ready(fast) { below!.hasty = fast; for (let k = 0; k < 40000; k++) { const more = below!.update(eye, facing, 1e9); if (!more && !below!.busy) return; await new Promise((f) => setTimeout(f, 3)); } throw new Error("The volumes of the stacks did not come."); } }; } }));
   // For looking at the work and timing it: see scripts/look.py.
   Object.assign(window, { room: {
-    get film() { return filming(); }, get stars() { return outside.stars; }, eyepiece,
+    get film() { return filming(); }, get stars() { return outside.stars; }, get portals() { return portals; }, eyepiece,
     /** Draw once with the visitor as they are, without waiting for the clock. */
     now() { aim(); adapt(1e3); while (lettered(40)); draw(); }, glass,
     view(name: string) { if (!stand(name)) throw new Error(name); aim(); while (titles.update(camera.position, facing, 40)); draw(); },
     /** Doors at once open or shut, for a picture. */
     doors(open: boolean) { for (const g of gates) { g.held = open; g.update(9, { x: 0, z: 0, y: 0 }); } aim(); draw(); }, gates, hoist, choose, sit, feet, far, ashore, ground: land,
     /** Put the visitor somewhere, for a trial. */
+    /** Stand before a teleportal, or behind it if `far` is negative, and face it. */ before(k: number, far = 1.6, side = 0) { const q = PORTALS[k], c = Math.cos(q.look), s = Math.sin(q.look), x = q.x + c * far + s * side, z = q.z + s * far - c * side; this.place([x, floor(x, z, footing(k)) ?? footing(k), z], Math.atan2(-c * Math.sign(far), s * Math.sign(far)), -0.05); },
     place(p: Point, yaw: number, pitch = 0) { leave(); visitor.rest = null; visitor.sunk.set(0, 0, 0); visitor.goal = null; visitor.vx = visitor.vz = 0; [visitor.x, visitor.y, visitor.z] = p; visitor.eye = p[1] + EYE; visitor.yaw = yaw; visitor.pitch = pitch; done(); },
     /** The drone, and pictures of it for `dsee.py`: from outside, or from its seat with it put somewhere. */
     drone: { get craft() { return outside.drone; }, embark, disembark, soar, whither, shot(v: string) {

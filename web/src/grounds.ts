@@ -5,6 +5,9 @@ import { dice, type Finish } from "./build.ts";
 import { pads } from "./dronebuild.ts";
 import { placeObservatory } from "./observatory.ts";
 import { move } from "./room.ts";
+import { SEATS } from "./hillgarden.ts";
+import { placePortals } from "./portals.ts";
+import { placeMarks } from "./waymarks.ts";
 import { BENCHES, POSTS, TEMPLE, templeFloor } from "./ring.ts";
 import { column, kit, lantern, outward, rotY, rotZ, type Kit, type V2, type V3 } from "./shell.ts";
 
@@ -70,7 +73,7 @@ function temple(P: Kit, r: () => number) {
 
 export function buildGrounds(): Kit {
   const P = kit(), r = dice(1753);
-  for (const b of BENCHES) bench(P, outward(b.look, 0).setPosition(b.x, b.y, b.z), r);
+  const later = dice(1610); BENCHES.forEach((b, k) => bench(P, outward(b.look, 0).setPosition(b.x, b.y, b.z), k < BENCHES.length - SEATS.length ? r : later));
   for (const p of POSTS) post(P, move(p.x, p.y, p.z).multiply(rotY(r() * TAU)), r);
-  temple(P, r); pads(P); placeObservatory(P); return P;
+  temple(P, r); pads(P); placeObservatory(P); placeMarks(P); placePortals(P); return P;
 }
