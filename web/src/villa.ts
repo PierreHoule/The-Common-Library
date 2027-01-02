@@ -218,7 +218,8 @@ function bronzes(M: Mason, put: (art: string, kind: Picture["kind"], tone: strin
   });
   { const m = dolphin(); M.lathe(m, [[0.3, -0.24], [0.3, 0.1], [0.26, 0.13], [0.26, 0.2], [0.0, 0.2]], MARBLE, 36); stand("dolphin", m.clone().multiply(move(0, 0.2, 0))); }
   V.deer.forEach(([t, r, a], k) => { const m = move(...at3(t, r)).multiply(rotY(a)); M.box(m, 0, 0.07, 0, 0.98, 0.14, 0.42, MARBLE, 0.015); stand(`deer${k}`, m.clone().multiply(move(0.05, 0.14, 0))); if (!k) for (const s of [-1, 1]) { M.tube(m, [[0.53, 1.29, s * 0.03], [0.47, 1.42, s * 0.08], [0.5, 1.56, s * 0.1]], 0.012, BRONZE, 10); M.tube(m, [[0.47, 1.42, s * 0.08], [0.55, 1.49, s * 0.09]], 0.009, BRONZE, 8); } });
-  { const m = move(...at3(...V.piglet)).multiply(rotY(0.5)); M.box(m, 0, 0.29, 0, 0.42, 0.5, 0.26, GREEN, 0.008); M.box(m, 0, 0.04, 0, 0.52, 0.08, 0.36, MARBLE, 0.012); M.box(m, 0, 0.57, 0, 0.5, 0.06, 0.34, MARBLE, 0.012); stand("piglet", m.clone().multiply(move(0, 0.6, 0))); }
+  // It runs to the right for whoever comes from the sea in the floor, and shows them its snout rather than its tail.
+  { const m = move(...at3(...V.piglet)).multiply(rotY(-PI / 2 - 0.15)); M.box(m, 0, 0.29, 0, 0.42, 0.5, 0.26, GREEN, 0.008); M.box(m, 0, 0.04, 0, 0.52, 0.08, 0.36, MARBLE, 0.012); M.box(m, 0, 0.57, 0, 0.5, 0.06, 0.34, MARBLE, 0.012); stand("piglet", m.clone().multiply(move(0, 0.6, 0))); }
 }
 const dolphin = () => move(...at3(...V.dolphin)).multiply(rotY(0.7));
 /** The stream from its beak: so far on and so high, for 0 at the beak. It meets the water at FALL. */
