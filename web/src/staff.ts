@@ -10,7 +10,7 @@ import { at as set } from "./posts.ts";
 import type { Point } from "./route.ts";
 import { inWorks } from "./liftplan.ts";
 import { inHall, inward, outwardly, SORTING, spot, WAYS, type P2 } from "./sortingplan.ts";
-import { ANNEXE, hitBox, motion, tween } from "./stage.ts";
+import { ANNEXE, hitBox, mix, motion, smooth, tween } from "./stage.ts";
 import { others } from "./walk.ts";
 
 const foot = ([x, z]: P2): Point => [x, 0, z];
@@ -82,7 +82,7 @@ export class Registrar extends Clerk {
       this.gaze = null; await this.nod();
     });
   }
-  /** Hands on the cart, facing it; then along the way, and let go. `turn`: how the cart stands if it is drawn along sideways and does not turn with them. */
+  /** Hands on the cart, facing it; then along the way, and let go. `turn`: how the cart stands if it is drawn along sideways and does not turn with them. If it is pushed, the way is that of the cart. */
   private async tow(way: Point[], face: number, turn: number | null) {
     const { body, cart } = this;
     body.want = { ...body.want, y: CART.h + 0.03, z: 0.38, bow: 0.14 };
@@ -90,7 +90,14 @@ export class Registrar extends Clerk {
     this.face = face; await this.until(() => Math.abs(wrap(body.heading - face)) < 0.06 || motion.still); await tween(0.3, () => {});
     // It may be pushed from either end, and is not turned about for that.
     this.towing = { dx: cart.x - body.x, dz: cart.z - body.z, turn, end: Math.cos(cart.turn - face + QUARTER) > 0 ? -QUARTER : QUARTER };
-    await this.follow(way, face, turn !== null); this.lead();
+    if (turn !== null) await this.follow(way, face, true);
+    else {
+      // The last finger's breadth to the exact place behind it, while it stands still. Then it goes, and they go with it.
+      const from = { x: body.x, z: body.z, h: body.heading }, to = { x: cart.x - Math.sin(face) * REACH, z: cart.z - Math.cos(face) * REACH }, held = this.towing; this.towing = null;
+      await tween(0.4, (k) => { body.x = mix(from.x, to.x, smooth(k)); body.z = mix(from.z, to.z, smooth(k)); this.face = body.heading = from.h + wrap(face - from.h) * smooth(k); });
+      this.towing = held; await this.push(way, REACH);
+    }
+    this.lead();
     this.towing = null; this.gaze = null; body.want = { ...body.want, y: REST.y, z: REST.z, bow: 0 };
     await tween(0.35, () => {});
   }
@@ -118,8 +125,8 @@ export class Registrar extends Clerk {
       // Round to its western end, to push it along.
       const east = turn - QUARTER, side: Point = [ox - Math.sin(east) * REACH, 0, oz - Math.cos(east) * REACH], corner: Point = [side[0] + ux * ASIDE, 0, side[2] + uz * ASIDE];
       for (const p of [corner, side]) await this.glide(p, east, () => true, true);
-      const along = PARKED.turn - QUARTER, there: Point = [PARKED.x - Math.sin(along) * REACH, 0, PARKED.z - Math.cos(along) * REACH];
-      await this.tow([side, ...WAYS.goods.map(foot), there], east, null); this.stop();
+      // Straight on at first, so that it turns while it rolls.
+      await this.tow([[ox, 0, oz], [ox + Math.sin(east) * 1.15, 0, oz + Math.cos(east) * 1.15], ...WAYS.goods.map(foot), [PARKED.x, 0, PARKED.z]], east, null); this.stop();
       await this.home(); await this.nod();
     });
   }
@@ -132,10 +139,10 @@ export class Registrar extends Clerk {
     return this.run(async () => {
       const { cart, door } = this, t = SORTING.hatch.t, [hx, hz] = WAYS.hatch, [ox, oz] = WAYS.out, turn = inward(t), out = outwardly(t), [ux, uz] = [Math.sin(out), Math.cos(out)], west = turn + QUARTER, away = PARKED.turn - QUARTER;
       if (!cart.here) return;
-      const behind: Point = [cart.x + Math.sin(away) * REACH, 0, cart.z + Math.cos(away) * REACH], last: Point = [ox - Math.sin(west) * REACH, 0, oz - Math.cos(west) * REACH], straight: Point = [last[0] - Math.sin(west) * 1.9, 0, last[2] - Math.cos(west) * 1.9];
+      const behind: Point = [cart.x + Math.sin(away) * REACH, 0, cart.z + Math.cos(away) * REACH], last: Point = [ox - Math.sin(west) * REACH, 0, oz - Math.cos(west) * REACH], straight: Point = [ox - Math.sin(west) * 1.9, 0, oz - Math.cos(west) * 1.9];
       await this.glide(behind, away + Math.PI, () => true);
       void door.slide(true);
-      await this.tow([behind, ...WAYS.goods.slice(2).reverse().map(foot), foot(spot(0, 17)), straight, last], away + Math.PI, null); Object.assign(cart, { x: ox, z: oz, turn }); cart.set();
+      await this.tow([[cart.x, 0, cart.z], ...WAYS.goods.slice(1).reverse().map(foot), foot(spot(0, 17)), straight, [ox, 0, oz]], away + Math.PI, null); Object.assign(cart, { x: ox, z: oz, turn }); cart.set();
       const drawn: Point = [ox + ux * ASIDE, 0, oz + uz * ASIDE], before: Point = [hx + ux * ASIDE, 0, hz + uz * ASIDE];
       for (const p of [[last[0] + ux * ASIDE, 0, last[2] + uz * ASIDE] as Point, drawn]) await this.glide(p, turn, () => true, true);
       await this.tow([drawn, before], turn, turn);

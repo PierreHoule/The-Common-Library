@@ -16,6 +16,8 @@ import { SORTING, spot, WAYS } from "./sortingplan.ts";
 import { others } from "./walk.ts";
 
 const UP = new Vector3(0, 1, 0), I = new Matrix4(), turnX = (a: number) => new Matrix4().makeRotationX(a), turnY = (a: number) => new Matrix4().makeRotationY(a), turnZ = (a: number) => new Matrix4().makeRotationZ(a);
+/** For whatever takes the light of the Sorting Hall, wherever it is. */
+const HALL = { uHall: { value: 1 } };
 const made = (kind: string, fill: (p: Part) => void, own = {}) => { const p = new Part(); fill(p); return put(p.geometry(), surface(kind, { oak: [tex.oak], leather: [tex.leather] }[kind] ?? [tex.stone], own), undefined, ANNEXE); };
 
 // ---- Doors ----
@@ -116,8 +118,8 @@ export class GoodsDoor {
     this.halves = [-1, 1].map((s) => made("brass", (p) => { const n = 6, rise = h / 8;
       for (let k = 0; k <= n; k++) p.box((-s * (k / n) * w), h / 2, 0, k === n ? 0.034 : 0.016, h, 0.012, I, bar);
       for (let k = 0; k < n; k++) for (let j = 0; j < 8; j++) for (const q of [-1, 1]) { const a = Math.atan2(rise * q, w / n); p.box(0, 0, q * 0.008, Math.hypot(w / n, rise), 0.011, 0.005, move(-s * ((k + 0.5) / n) * w, (j + 0.5) * rise, 0).multiply(turnZ(a)), { bevel: 0 }); }
-      p.box(-s * (w - 0.03), 1.05, 0.02, 0.03, 0.16, 0.03, I, bar); }));
-    this.plate = made("iron", (p) => { p.box(0, -0.03, 0, 1.4, 0.06, 0.66, I, { bevel: 0.004 }); for (let k = 0; k < 9; k++) p.box(-0.6 + k * 0.15, 0.002, 0, 0.02, 0.006, 0.6, I, { bevel: 0.001 }); });
+      p.box(-s * (w - 0.03), 1.05, 0.02, 0.03, 0.16, 0.03, I, bar); }, HALL));
+    this.plate = made("iron", (p) => { p.box(0, -0.03, 0, 1.4, 0.06, 0.66, I, { bevel: 0.004 }); for (let k = 0; k < 9; k++) p.box(-0.6 + k * 0.15, 0.002, 0, 0.02, 0.006, 0.6, I, { bevel: 0.001 }); }, HALL);
     const m = hatchAt().multiply(move(1.02, 1.95, 0.02));
     place(made("brass", (p) => { p.lathe([[0.06, 0], [0.06, 0.012], [0.035, 0.022], [0.03, 0.03]], 20, turnX(Math.PI / 2)); for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; p.tube([[Math.cos(a) * 0.034, Math.sin(a) * 0.034, 0.025], [Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.07], [0, 0, 0.115]], 0.0022, 5, I); } }), m);
     place(made("glow", (p) => p.lathe([[0, 0.02], [0.02, 0.025], [0.029, 0.05], [0.022, 0.085], [0, 0.1]], 18, turnX(Math.PI / 2), { extra: [0.7, 0] }), { uPower: this.lamp }), m);
@@ -156,10 +158,10 @@ export class Cart {
       for (const s of [-1, 1]) { p.box(s * (w / 2 - 0.02), h / 2 + 0.05, 0, 0.032, h - 0.16, d - 0.06, I, f({ grain: 1, bevel: 0.008 })); p.box(s * (w / 2 - 0.02), h - 0.02, 0, 0.045, 0.05, d, I, f({ grain: 2, bevel: 0.016 })); for (const z of [-1, 1]) p.box(s * (w / 2 - 0.02), h / 2 + 0.03, z * (d / 2 - 0.03), 0.045, h - 0.13, 0.045, I, f({ grain: 1, bevel: 0.008 })); }
       for (const y of ROWS) { p.box(0, y - 0.012, 0, w - 0.06, 0.024, d - 0.05, I, f({ bevel: 0.006 })); for (const z of [-1, 1]) p.box(0, y - 0.002, z * (d / 2 - 0.028), w - 0.07, 0.036, 0.014, I, f({ bevel: 0.004 })); }
       p.box(0, 0.71, 0, w - 0.06, 0.82, 0.02, I, f({ bevel: 0.004 })); p.box(0, h - 0.045, 0, w - 0.05, 0.026, d - 0.08, I, f({ bevel: 0.008 }));
-    }), made("brass", (p) => {
+    }, HALL), made("brass", (p) => {
       for (const s of [-1, 1]) { p.tube([[s * (w / 2), 0.9, -0.14], [s * (w / 2 + 0.05), 0.91, -0.13], [s * (w / 2 + 0.05), 0.91, 0.13], [s * (w / 2), 0.9, 0.14]], 0.011, 9, I); for (const z of [-1, 1]) { const c = move(s * (w / 2 - 0.1), 0, z * (d / 2 - 0.06)); p.lathe([[0, -0.016], [0.05, -0.016], [0.058, -0.008], [0.058, 0.008], [0.05, 0.016], [0, 0.016]], 22, c.clone().multiply(move(0, 0.058, 0)).multiply(turnX(Math.PI / 2))); p.tube([[0, 0.058, -0.024], [0, 0.125, -0.024], [0, 0.14, 0], [0, 0.17, 0]], 0.009, 7, c); p.tube([[0, 0.058, 0.024], [0, 0.125, 0.024], [0, 0.14, 0]], 0.009, 7, c); } }
       p.box(0, h - 0.13, d / 2 - 0.042, 0.2, 0.05, 0.004, I, { bevel: 0.001 });
-    })];
+    }, HALL)];
     others.push(...this.stops);
     this.load([]);
   }
@@ -181,7 +183,7 @@ export class Cart {
     this.mesh?.removeFromParent(); this.mesh?.geometry.dispose(); this.titles?.dispose();
     const g = instances([...this.books, ...this.still], this.books.length);
     this.titles = new Titles(this.gl, this.books, g.getAttribute("iSlot") as InstancedBufferAttribute, 8, 48);
-    this.mesh = put(g, surface("book", [tex.leather, tex.cloth], { uFar: { value: this.titles.far }, uNear: { value: this.titles.near } }, BOOK_VERTEX), undefined, ANNEXE);
+    this.mesh = put(g, surface("book", [tex.leather, tex.cloth], { ...HALL, uFar: { value: this.titles.far }, uNear: { value: this.titles.near } }, BOOK_VERTEX), undefined, ANNEXE);
     this.set();
   }
   /** Move everything to where the cart is. Out of sight, it waits below the floor. */

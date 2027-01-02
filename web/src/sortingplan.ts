@@ -46,6 +46,8 @@ export const BANKERS: P2[] = [[-15, 21.4], [-28.2, 21.4]], DEN_DOMES: [number, n
 export const HALL_LAMPS: Lamp[] = [
   ...DOMES.map(([t, r, y]): Lamp => [t, r, y - 0.05, 4.6, 1.5, true]), ...GLOBES.map(([t, r, y]): Lamp => [t, r, y, 9, 3.0, false]),
   ...BANKERS.map(([t, r]): Lamp => [t, r - 0.02, 1.36, 2.4, 0.42, true]), [...polar(12.95, 3.55), 1.95, 2.8, 0.7, false], [-18.6, 13.64, 1.62, 2.2, 0.42, true],
+  // In the hoist for goods. It reaches no farther than its own walls and the floor before them.
+  [15, 12.74, 2.1, 2.4, 1.0, true],
 ];
 export const DEN_LAMPS: Lamp[] = [...DEN_DOMES.map(([t, r, y]): Lamp => [t, r, y - 0.05, 5.4, 2.5, true]), ...DEN.alcoves.map(([, t]): Lamp => [t, 12.5, 1.93, 3.0, 0.75, false])];
 
@@ -89,8 +91,8 @@ export const inHall = (x: number, z: number) => annexed(x, z) || (Math.hypot(x, 
 const line = (p: P2[]): P2[] => p.map(([t, r]) => spot(t, r));
 /** Ways through the hall, as places on the floor. */
 export const WAYS = {
-  /** Where the cart stands when it has been drawn out of the hatch, and the way on which it is pushed from there; from the end of that way it goes straight to its place by the counter. */
-  out: spot(15, 15.35), goods: line([[11.4, 16.6], [4, 18.3], [-8, 18.7], [-20, 18.8], [-28, 19.1]]),
+  /** Where the cart stands when it has been drawn out of the hatch, and the way on which it is pushed from there, by its middle; from the end of that way it goes straight to its place by the counter. */
+  out: spot(15, 15.35), goods: line([[4, 18.1], [-8, 18.7], [-20, 18.8], [-28, 19.1]]),
   /** Where the cart comes up, and where one stands to draw it out. */
   hatch: spot(15, 12.78), before: spot(15, 13.95),
   /** Where Catalina goes from time to time: to a press, and to the shelves of work in hand. */

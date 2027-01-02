@@ -7,7 +7,7 @@ import { inTurret, part, TURRET } from "../src/ring.ts";
 import { OUTLOOKS } from "../src/outshade.ts";
 import { kit } from "../src/shell.ts";
 import { pipes, rail, sort } from "../src/sorting.ts";
-import { DEN, inHall, placeOf, SORTING, spot } from "../src/sortingplan.ts";
+import { DEN, inHall, placeOf, SORTING, spot, WAYS } from "../src/sortingplan.ts";
 import { SORT } from "../src/sortshade.ts";
 
 const hall = kit(), den = kit(), labels = sort(hall, den), all = [...Object.entries(hall), ...Object.entries(den)].filter(([, p]) => p.p.length);
@@ -32,7 +32,9 @@ test("four alcoves stand in one row along the hollow wall, so that nobody has th
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (i !== j) { const dx = at[j][0] - at[i][0], dz = at[j][1] - at[i][1]; assert.ok(dx * look[i][0] + dz * look[i][1] > 0, "each stands before the others, not behind them"); assert.ok(Math.hypot(dx, dz) > DEN.alcove.w + 0.8); }
 });
 test("lamps, rail and tubes hang within the hall", () => {
-  for (const l of [...SHINES.slice(...shines("sorting")), ...SHINES.slice(...shines("den"))]) assert.ok(inHall(l.x, l.z) && part(l.x, l.z, 0) === "wing" && l.y > 1.3 && l.y < 4, `${l.x},${l.z}`);
+  // One lamp hangs in the lift for goods, which lies between the hall and the Rotunda.
+  const lift = (x: number, z: number) => Math.hypot(x - WAYS.hatch[0], z - WAYS.hatch[1]) < 0.1; assert.equal(SHINES.slice(...shines("sorting")).filter((l) => lift(l.x, l.z)).length, 1);
+  for (const l of [...SHINES.slice(...shines("sorting")), ...SHINES.slice(...shines("den"))]) assert.ok((lift(l.x, l.z) || (inHall(l.x, l.z) && part(l.x, l.z, 0) === "wing")) && l.y > 1.3 && l.y < 4, `${l.x},${l.z}`);
   for (const p of rail.getSpacedPoints(200)) assert.ok(inHall(p.x, p.z) && Math.abs(placeOf(p.x, p.z)[0]) < 43);
   assert.equal(pipes.length, 4); for (const p of pipes.flat()) assert.ok(inHall(p.x, p.z) || Math.hypot(p.x, p.z) > SORTING.inner - 0.5, `${p.x},${p.z}`);
 });

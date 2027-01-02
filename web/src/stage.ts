@@ -42,7 +42,7 @@ export function prepare(gl: WebGLRenderer, sunTaps: number) {
 }
 export function surface(kind: string, textures: Texture[], more: Record<string, IUniform> = {}, vertexShader = ROOM_VERTEX, fragmentShader = roomFragment(kind, taps)) {
   return new ShaderMaterial({ name: kind, glslVersion: GLSL3, defines: { RANK: rank(kind) }, vertexShader, fragmentShader, side: TWO_SIDED.includes(kind) ? DoubleSide : FrontSide,
-    uniforms: { ...U, uTex: { value: textures[0] ?? null }, uTex2: { value: textures[1] ?? null }, ...more } });
+    uniforms: { ...U, uHall: { value: 0 }, uTex: { value: textures[0] ?? null }, uTex2: { value: textures[1] ?? null }, ...more } });
 }
 /** What is in the wing is drawn only when it can be seen, and the same goes for the Rotunda: each has a layer of its own. */
 export const ROTUNDA = 0, ANNEXE = 1;
