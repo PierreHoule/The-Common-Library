@@ -59,6 +59,7 @@ Press L, or click the librarian or the bell on the desk. Ask in your own words, 
 - "Surprise me", "how many books about Hume?", "what would lemonde.fr cost?", "move the second to Religion"
 
 They fetch a book from its shelf and lay it on the lectern. You can walk about meanwhile, or press "Send the lift instead".
+"Show me the camera paths" and "record a path" are for flying through the library without steering: see "Paths for the camera".
 Moving a book to another subject waits for a button, and can be undone. The book then changes shelves within a few seconds.
 An estimate for a site downloads nothing. From there the librarian sends you on to the registrar.
 
@@ -184,6 +185,23 @@ The Closed Stacks need no light calculated in advance. These photograph them, an
 
     .venv\Scripts\python -m scripts.deeps
     .venv\Scripts\python -m scripts.wander --minutes 30
+
+## Paths for the camera
+
+Ask the librarian for the camera paths, and press "Play" on one of them. The library then flies you along it, in this very window, until you press Escape. You stand again where you stood. Move the mouse for the bar with its buttons.
+
+| Key | |
+|---|---|
+| Space | halt, and go on |
+| left and right arrow | 5 seconds back or on, with Shift 1 second |
+| Home | from the beginning |
+| F | the whole screen, and back |
+| P | save a picture |
+| Escape | leave |
+
+R records a path of your own, while you walk, take the lift or fly the drone, and R again ends it. Then you can give it a name and write down what it should show. A path has no cut in it, so one that leads through a teleportal or down to the Closed Stacks becomes two, one after the other.
+
+Each path is a small text file in the folder `paths`, with places and times, which you can also write or change by hand. `HOW-IT-WORKS.md` says how. New files are there at once, without a restart.
 
 ## The catalogue
 

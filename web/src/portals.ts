@@ -104,6 +104,8 @@ export class Portals {
     const target = was?.target ?? new WebGLRenderTarget(n, n, { ...kind, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: 8 }), rough = new WebGLRenderTarget(n, n, { ...kind, samples: 4, minFilter: LinearFilter }), light = this.take(new Vector3(p.x, y, p.z), new Vector3(p.x + Math.cos(p.look) * 9, y, p.z + Math.sin(p.look) * 9), 104, rough);
     const held = this.gl.getRenderTarget(); (this.copy.material as ShaderMaterial).uniforms.uA.value = rough.texture; this.gl.setRenderTarget(target); this.gl.render(this.copy, this.flat); this.gl.setRenderTarget(held); rough.dispose(); this.views[k] = { target, hour, ...light }; return true;
   }
+  /** Have the view of every place ready at once, for a film. */
+  all(hour: string) { if (PRESENT.rings) for (const f of this.films) this.look(f.next, hour); }
   /** Before every picture: whatever can be seen from here needs its view of the other place. No more than one is taken at a time. */
   ready(at: Vector3, room: boolean, hour: string) {
     if (!hour || !PRESENT.rings) return;

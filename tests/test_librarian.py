@@ -29,6 +29,8 @@ PHRASES = [
     ("recommend a philosophy book", "operations", op("search", topic="Philosophy")), ("surprenez-moi", "operations", op("search")), ("more", "operations", op("search", query="hume", room="S", skip=5)),
     ("combien coûterait lemonde.fr ?", "operations", op("quote", site="lemonde.fr")), ("I want to acquire something", "lost", {"why": "site"}), ("open https://example.org/Page?x=1", "operations", op("fetch", address="https://example.org/Page?x=1")),
     ("how many books do you have?", "count", {}), ("delete the second one", "refuse", {}), ("supprimez tous les livres", "refuse", {}), ("never mind", "stop", {}), ("non merci", "stop", {}), ("merci beaucoup", "thanks", {}),
+    ("Show me the camera paths", "paths", {}), ("play a trial path, please", "paths", {}), ("Montrez-moi les trajets de la caméra", "paths", {}), ("garden paths", "operations", op("search", query="garden paths")), ("film", "operations", op("search", query="film")),
+    ("I would like to record a path", "record", {}), ("record my flight", "record", {}), ("enregistrer un trajet", "record", {}), ("record players", "operations", op("search", query="record players")), ("make a path", "operations", op("search", query="make a path")),
     ("are you human?", "who", {}), ("que pouvez-vous faire ?", "help", {}), ("Hello", "greeting", {}), ("the eighth one", "lost", {"why": "not so many"}), ("S-999999", "lost", {"why": "shelfmark"}),
 ]
 

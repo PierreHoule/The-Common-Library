@@ -17,6 +17,7 @@ import json
 import re
 from itertools import islice
 
+from . import paths
 from .catalogue import OPEN
 from .jobs import PER_BOOK, PER_SECOND
 from .library import BadAddress, tidy_address
@@ -174,6 +175,12 @@ def limits(text):
 
 TALK = [  # what is said for its own sake: (intent, pattern for the whole of it)
     ("help", r"(?:help(?: me)?|aide(?:z)?(?:-moi)?|a l'aide|what can (?:you|i) (?:do|ask|say)(?: here)?|how does (?:this|it) work|how do i (?:use|start)\b.*|que (?:pouvez|peux|savez|sais)[- ](?:vous|tu)(?: faire)?|comment (?:ca|cela) marche|qu'est-ce que (?:vous pouvez faire|je peux (?:faire|demander)))"),
+    ("record", r"(?:(?:i (?:want|would like|'d like) to|let me|help me) )?record (?:(?:a|an|the|my|another|new|own) )*(?:(?:camera|film|flight|trial|drone) )?(?:paths?|walk|flight|route)|(?:start|begin) (?:a |the )?recording"
+               r"|(?:je (?:veux|voudrais|souhaite) )?enregistre[rz]? (?:(?:un|une|le|la|mon|ma|autre|nouveau|nouvelle) )*(?:trajets?|parcours|trajectoires?|vol|marche|promenade)(?: (?:de (?:la )?|pour (?:la )?)camera)?"),
+    ("paths", r"(?:(?:show|play|list|see|watch|open|start|fly|run|give|try)(?: (?:me|us))? )?(?:(?:the|a|an|your|my|all|some|any|new|next|latest|another|trial|test) )*(?:(?:camera|trial|film|filming|flight|drone)(?:'s)? (?:paths?|trials?|flights?|routes?|moves?)|paths? (?:of|for) the (?:camera|film|drone))"
+              r"|(?:show|play|list|see|watch)(?: me)? (?:(?:the|your|my|all|all the) )?paths"
+              r"|(?:(?:montre[rz]?|joue[rz]?|liste[rz]?|voir|ouvre[rz]?|lance[rz]?|donne[rz]?)(?:[- ](?:moi|nous))? )?(?:(?:le|la|les|un|une|des|vos|mes|tous|nouveaux?) )*"
+              r"(?:(?:trajets?|parcours|trajectoires?|mouvements?)(?: d'essai)? (?:de (?:la )?|du |pour (?:la |le )?)(?:camera|film|drone)(?: d'essai)?|trajets|trajectoires)"),
     ("who", r"(?:(?:who|what) are you|what(?:'s| is) your name|are you (?:a |an |really )?(?:human|robot|real|machine|android|alive|ai|person|librarian)|qui (?:etes[- ]vous|es[- ]tu)|(?:etes[- ]vous|es[- ]tu) (?:un |une )?(?:humain|humaine|robot|machine|reel|reelle|vivant|vivante|androide|bibliothecaire)|comment (?:vous appelez[- ]vous|t'appelles[- ]tu))"),
     ("well", r"(?:how are you(?: today)?|how do you do|(?:comment )?ca va(?: bien)?|comment (?:allez[- ]vous|vas[- ]tu|ca va))"),
     ("thanks", r"(?:thank(?:s| you)|many thanks|merci|perfect|great|excellent|wonderful|lovely|parfait|formidable|super|tres bien|bravo)(?: (?:so much|very much|a lot|beaucoup|bien|you|librarian|infiniment))*"),
@@ -310,6 +317,11 @@ class Librarian:
         held = self.library.catalogue.summaries([*shown, *([current] if current else [])])
         shown, current = [n for n in shown if n in held], current if current in held else None
         sure, intent, details = understand(text, shown, current, last, self._named)
+        there = paths.listed()
+        if play := paths.meant(tidy(text), [p["file"] for p in there]):
+            return {"language": language, "by": "rules", "intent": "paths", "paths": there, "play": play}
+        if intent == "paths":
+            details = {"paths": there}
         out = {"language": language, "by": "rules", "intent": intent, **details}
         if self.mind.on and not sure:
             try:

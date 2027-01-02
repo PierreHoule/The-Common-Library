@@ -97,7 +97,21 @@ To do only the observatory, run `node bake/stars.ts 768` in the folder `web`. Fi
 
 **Androids.** `automaton.ts` is the body they share and `mover.ts` how they get about. `librarian.ts` is Liberace at the desk, `staff.ts` Aquinas and Catalina. What they say is in `speech.ts` and `lines.ts`, in English and French. What the librarian understands is in `librarian.py`.
 
-**What a film needs.** `film.ts`, `filmplan.ts`, `sheet.ts` and `eruption.ts` let the room be filmed picture by picture, by a clock of its own. The library does not use them otherwise. The scripts that steered the camera and cut the film are not part of this repository.
+**Paths for the camera.** A file in `paths` says where the eye is and what it looks at, at a few moments. `filmplan.ts` draws a smooth line through them, `film.ts` moves the eye along it by a clock of its own, and `player.ts` has the bar and the keys. This is all it takes:
+
+    {
+      "about": "Over the lake to the front door.",
+      "hour": "dusk",
+      "seconds": 20,
+      "seed": 1,
+      "eye":  [[0, -96, 2.2, 10], [12, -60, 5, 3], [20, -46, 1.7, 0]],
+      "look": [[0, -40, 6, 0], [20, -36, 2, 0]],
+      "fov":  [[0, 50], [20, 62]]
+    }
+
+Each list begins with the second, then come the metres: east of the middle of the Rotunda, above its floor, and south. `look` is the place the eye looks at. Instead of it, `turn` can say which way it looks, in degrees: round from east by south, and up. `fov` is the height of the view in degrees. The hour is `morning`, `overcast`, `dusk` or `night`, `seed` stands for everything that is left to chance, and `"portals": false` puts the teleportals away. The other things a path can say are described at `Shot` in `filmplan.ts`. `sketch.ts` makes such a file out of what a visitor did, and keeps as few moments as it can.
+
+**What a film needs.** The same files let the room be filmed picture by picture, together with `sheet.ts` and `eruption.ts`. The library does not use those two otherwise. The scripts that steered the camera and cut the film are not part of this repository.
 
 ## Where to change what
 
@@ -116,6 +130,7 @@ To do only the observatory, run `node bake/stars.ts 768` in the folder `web`. Fi
 | the signs on the observatory's hill | `web/src/waymarks.ts` |
 | the tales in the maze | `web/src/forkplan.ts` |
 | where the teleportals stand and what they are called | `web/src/portalplan.ts` |
+| what the camera paths show | the files in `paths` |
 | how strong the lamps are, and their colours in the garden | `web/src/light.ts` |
 
 ## Trying things out

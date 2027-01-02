@@ -75,6 +75,9 @@ import { abroad as beyond, BENCHES, DECK, DESKS, GARDENED, land, LETTERED, LOBBY
 import { DRONE, FLIGHT } from "./droneplan.ts";
 import { held as bounded, Notches, viewAt, written as times, zoomAt } from "./zoom.ts";
 import { cut, Film } from "./film.ts";
+import { plan as charted, type Shot } from "./filmplan.ts";
+import { Player } from "./player.ts";
+import { Recorder } from "./recorder.ts";
 import { homewards, trek } from "./trek.ts";
 import { ROOMS } from "./wings.ts";
 import { lights as windows, outward, WEST } from "./shell.ts";
@@ -598,7 +601,7 @@ function aim() {
     if (visitor.air) { camera.position.copy(visitor.air); camera.position.y -= visitor.bend; } else camera.position.copy(eyes());
     camera.lookAt(camera.position.clone().add(direction(visitor.yaw, visitor.pitch))); fov = viewAt(visitor.zoom);
   }
-  if (lens.amount > 0 && !pose) { const k = lens.amount; camera.position.lerp(lens.eye, k); camera.quaternion.slerp(lens.turn, k); fov = mix(fov, lens.fov, k); }
+  if (lens.amount > 0 && !pose && !cut.on) { const k = lens.amount; camera.position.lerp(lens.eye, k); camera.quaternion.slerp(lens.turn, k); fov = mix(fov, lens.fov, k); }
   if (seat.amount > 0) { const s = lectern.seat(camera.aspect, seat.zoom, seat.pan, seat.aside); camera.position.lerp(s.eye, seat.amount); camera.quaternion.slerp(s.turn, seat.amount); fov = mix(fov, s.fov, seat.amount); }
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (down) { const z = cut.on || pose || !glass.still ? 1 : Math.max(1, visitor.zoom); below!.through(z, cone(z) ?? 0.4, camera.getWorldDirection(facing)); eye.copy(camera.position); below!.move(eye); below!.shift(camera.position); lift.draw(); }
@@ -1044,6 +1047,27 @@ function meet(d: Vector3): { book: Placed | null; says: string; act: () => void;
   return null;
 }
 
+// ---- A path for the camera, played live ----
+
+const shaft = (x: number, z: number) => Math.abs(x - LIFT.x) < 0.95 && Math.abs(z - LIFT.z) < 0.95;
+let recorder: Recorder, player: Player | null = null, /** Draws instead of the room's own clock. */ playing: ((now: number) => void) | null = null, filming_: () => Film;
+/** Have a path from the folder `paths` flown in this very window, until they leave it. Then they stand again where they stood. */
+async function play(file: string, name: string) {
+  const shot = await ask<Shot>(`/api/paths/${encodeURIComponent(file)}`); charted(shot); if (recorder.on) throw new Error("You are recording a path. End that first, with R."); if (travelling) throw new Error("In a moment: you are on the way somewhere."); const aloft = visitor.flying, craft = outside.drone, hung = { ...craft.at };
+  await travel(async () => {
+    visitor.goal = null; leave(); visitor.vx = visitor.vz = 0; const { x, y, z, eye: high, yaw, pitch, bend } = visitor, was = { x, y, z, eye: high, yaw, pitch, bend }, deep = down, stood = { ...outside.drone.at }, { aboard } = outside.drone, time = U.uTime.value, car = lift?.at ?? 0, top = entrance.at === 1;
+    await dark(true); const film = filming_(), words = $("message"); player ??= new Player(film, () => picture.size, () => void photograph()); document.exitPointerLock(); keys.clear(); playing = () => {}; words.textContent = "Setting the scene…"; document.body.classList.add("playing"); veiled = false; await new Promise((f) => setTimeout(f, 60));
+    entrance.put(false);
+    try { playing = (now) => { if (words.textContent && film.at > 0) words.textContent = ""; player!.frame(now); }; await player.play(shot, name); }
+    finally {
+      playing = () => {}; U.uFade.value = 0; film.end(); words.textContent = ""; document.body.classList.remove("playing"); U.uTime.value = time; entrance.put(top); Object.assign(outside.drone.at, stood); outside.drone.aboard = aboard; outside.drone.update(0, null);
+      if (deep !== down) await swap(deep); else if (!down) await setHour(settings.hour); if (deep && lift) lift.set(level(0 - car * LEVEL)); if (down) hush(); visitor.air = null; visitor.flying = false; Object.assign(visitor, was); arrived = true; playing = null; void dark(false);
+    }
+  }, false);
+  // Whoever sat in the drone sits in it again, where it hung in the air.
+  if (aloft) { Object.assign(craft.at, hung); keys.clear(); craft.aboard = visitor.flying = true; visitor.air = craft.eye(); }
+}
+
 // ---- The teleportals ----
 
 let portals!: Portals, arrived = false;
@@ -1124,6 +1148,7 @@ function controls() {
     if (e.code === "Escape" && (cards.open || talk.open || panels.some((p) => p.open))) { hidePanels(); return canvas.focus({ preventScroll: true }); }
     if (e.code === "KeyL" && !target.closest("input,textarea,select") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); document.exitPointerLock(); alone(talk); return talk.show(); }
     if (e.code === "KeyP" && !e.repeat && !target.closest("input,textarea,select") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return void photograph(); }
+    if (e.code === "KeyR" && !e.repeat && !target.closest("input,textarea,select") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return recorder.turn(); }
     if (reader.seated && !target.closest("#cards,#talk,.panel,#compare")) { if (reader.key(e)) e.preventDefault(); return; }
     if (e.code === "Escape") { if (visitor.flying && outside.drone.at.landed && !chosen && !spine) return void disembark(); if (outing && !travelling) leave(); if (reader.busy) void reader.close(); else if (!$("slip").hidden) reader.slip(null); else if (!$("settings").hidden) toggle(false); else if (chosen || spine || listed) dismiss(); else { if (visitor.rail?.auto) leave(); homing = homing && leaping; done(); } return canvas.focus({ preventScroll: true }); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1189,7 +1214,7 @@ let tank: Tank | null = null, swum = 0, filling: Promise<void> | null = null, no
 const fill_ = () => (filling ??= (async () => { const t = await Tank.fill(gl, picture.colour, outside.pond.around, settings.quality === "high" ? 1 : settings.quality === "medium" ? 0.7 : 0.4); t.hour(now_.name, now_.exposure * now_.outside[4]); tank = t; })());
 /** How much more light the film's camera takes in than a visitor's eyes, in the stacks. */
 let dusk = 1;
-function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { catchUp(cut.on || !!pose); if (!cut.on && !owed) portals.ready(camera.position, whither(camera.position.x, camera.position.z, camera.position.y - EYE) === "room", settled); outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
+function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { catchUp(cut.on || !!pose); if (!cut.on && !owed) portals.ready(camera.position, whither(camera.position.x, camera.position.z, camera.position.y - EYE) === "room", settled); outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, Math.max(0, U.uTime.value - swum), picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated && !cut.on) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
 
 async function open() {
   try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false }); }
@@ -1231,7 +1256,8 @@ async function open() {
   talk = new Talk({ shelved: (id) => shelves.find(id), order: (o) => void reader.order(o), bring, take: (b) => void whisk(b), guide(b) { const from = here(); void lead(b, talk.voice.guide(b)).then(() => librarian.guide(b, from)); },
     away: (id) => isHeld({ id }) ? "hand" : librarian.has(id) && !librarian.returning ? "tray" : reader.volume?.id === id || reader.laid === id ? "lectern" : shelves.find(id)?.gone && !librarian.has(id) ? "lift" : null,
     stop() { offered = null; librarian.stop(); done(); if (reader.busy && !reader.seated) void reader.close(); }, back() { const any = reader.volume !== null || reader.laid !== null; if (any) void reader.close(); else if (librarian.busy) librarian.stop(); return any || librarian.busy; },
-    open: () => reader.volume?.id ?? reader.laid, acquire(site) { alone(office); office.about(site); if (!reader.seated) void attend("counter"); }, catalogue: () => { if (reader.seated) { alone(workshop); workshop.show("find"); } else void go("table", workshop, "find"); }, moved: () => { stale = performance.now(); }, thinking: (on) => { librarian.searching = on; }, wonder: () => void librarian.wonder(), changed, hour: () => settings.hour });
+    open: () => reader.volume?.id ?? reader.laid, acquire(site) { alone(office); office.about(site); if (!reader.seated) void attend("counter"); }, catalogue: () => { if (reader.seated) { alone(workshop); workshop.show("find"); } else void go("table", workshop, "find"); }, moved: () => { stale = performance.now(); }, thinking: (on) => { librarian.searching = on; }, wonder: () => void librarian.wonder(), play, record() { hidePanels(); if (!recorder.on) recorder.turn(); }, changed, hour: () => settings.hour });
+  recorder = new Recorder((file) => void play(file, file).catch((e) => tell((e as Error).message)), (text) => whisper(text, 7000), () => canvas.focus({ preventScroll: true }));
   librarian.pardon = registrar.pardon = cataloguer.pardon = () => tell(talk.voice.pardon());
   modelSettings(talk);
   wire = new Wire(); compare = new Compare(changed);
@@ -1268,6 +1294,7 @@ async function open() {
     librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
+    if (playing) { last = now; playing(now); if (!stopped) requestAnimationFrame(loop); return; }
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));       // the browser's time of the first picture lies before `last`, and the doors would open backwards
     last = now;
     if (!settings.still) U.uTime.value += dt;
@@ -1287,6 +1314,7 @@ async function open() {
       const text = page?.link ? page.link.url ? `Request ${page.link.url}` : `To page ${page.link.page}` : met && !chosen && !spine ? met.says : "";
       if ($("caption").textContent !== text) $("caption").textContent = text;
     }
+    recorder.add(dt, () => { const at = down ? eye : camera.position, way = camera.getWorldDirection(new Vector3()); return { at: at.toArray(), way: way.toArray(), fov: camera.fov, hour: settings.hour, portals: Boolean(settings.portals), flying: visitor.flying, ...(down && { car: [lift.y, lift.open] as [number, number] }) }; });
     linger(now); hand.update(dt, down ? eye.x : camera.position.x, down ? eye.z : camera.position.z, visitor.yaw, visitor.pitch, !visitor.air, camera.aspect, down ? "dusk" : settings.hour);
     draw();
     if (!stopped) requestAnimationFrame(loop);
@@ -1295,9 +1323,9 @@ async function open() {
   if (!posing) { requestAnimationFrame(loop); wire.start(); }
   else { aim(); while (titles.update(camera.position, facing, 40)); draw(); draw(); }
   /** The film, once one is wanted: see film.ts. */
-  let film: Film | null = null, ordered: Book[] = []; const filming = () => (film ??= new Film({ gl, camera, outside, veil(e) { picture.veil = e; }, portals(on) { portals.stand(on ?? Boolean(settings.portals)); }, ground: () => ({ villa: true, lamps: VILLA.lamps.map(([t, r]) => { const [x, z] = northward(t, r); return [x, VILLA.stand + 0.1, z]; }) }), aquinas: registrar.body, size: () => picture.size, world, aim, adapt, draw, hour: setHour, flying(on) { visitor.flying = on; }, out(on) { registrar.away = on; },
-    async furnish() { ordered = volumes(await (await fetch("/api/shelves")).json() as Stock, "cart"); await Promise.all([fill_(), shelveTomes()]); }, stand(at) { visitor.air = null; visitor.x = at.x; visitor.z = at.z; visitor.y = at.y - EYE; }, act(what, how) { if (what === "lift") dispatch(how); else if (what === "fetch") { const b = shelves.find(how)!; void librarian.bring(b, binding({ ...b, url: "", languages: b.language }, b)); } else if (what === "lay") void librarian.lay(); else if (what === "stamp") void registrar.stamp(); else if (what === "tend") void cataloguer.tend(how); else if (what === "cart") { cart.here = false; cart.set(); void registrar.bring(() => cart.load(ordered)); } else throw new Error(`Nobody can do this: ${what}`); },
-    async under(on) { if (!on) { if (down) await swap(false); return null; } await dig(); await starry; if (!down) await swap(true); below!.rushing = false; below!.keen = true; return { car: (y, open, end) => lift.hold(y, open, end), clear(far, light) { depth_.uClear.value = far; dusk = light; }, draw: (floor, aisle, row, out) => below!.mark({ floor: floor - 1, aisle: aisle - 1, row: row - 1 }, out), foresee: (floor) => below!.foresee(floor), spread(bays) { below!.spread = bays; }, async ready(fast) { below!.hasty = fast; for (let k = 0; k < 40000; k++) { const more = below!.update(eye, facing, 1e9); if (!more && !below!.busy) return; await new Promise((f) => setTimeout(f, 3)); } throw new Error("The volumes of the stacks did not come."); } }; } }));
+  let film: Film | null = null, ordered: Book[] = [], /** What Liberace has been sent for. */ fetched: Placed | null = null; const filming = () => (film ??= new Film({ gl, camera, outside, veil(e) { picture.veil = e; }, portals(on) { portals.stand(on ?? Boolean(settings.portals)); }, views() { const was = cut.on; cut.on = false; try { portals.all(settled); } finally { cut.on = was; } }, letter() { if (!down) lettered(); }, ground: () => ({ villa: true, lamps: VILLA.lamps.map(([t, r]) => { const [x, z] = northward(t, r); return [x, VILLA.stand + 0.1, z]; }) }), aquinas: registrar.body, size: () => picture.size, world, aim, adapt, draw, hour: setHour, flying(on) { visitor.flying = on; }, out(on) { registrar.away = on; },
+    async furnish() { ordered = volumes(await (await fetch("/api/shelves")).json() as Stock, "cart"); await Promise.all([fill_(), shelveTomes()]); }, stand(at) { visitor.air = null; visitor.x = at.x; visitor.z = at.z; visitor.y = at.y - EYE; entrance.bear(shaft(at.x, at.z) && Math.abs(visitor.y) > 0.03 && visitor.y > -4.4 && visitor.y < DECK - 0.03 ? visitor.y : null); }, tidy() { librarian.stop(); if (lectern.state === "closed" && !reader.volume && reader.laid === null && fetched) { lectern.clear(); fetched.gone = false; shelves.shift(fetched, 0); } fetched = null; }, hail(e) { if (!shaft(e[0], e[2])) return false; entrance.put(e[1] > DECK); return true; }, act(what, how) { if (what === "lift") dispatch(how); else if (what === "fetch") { const b = shelves.find(how); if (!b) throw new Error(`No volume here has the number ${how}.`); fetched = b; void librarian.bring(b, binding({ ...b, url: "", languages: b.language }, b)); } else if (what === "lay") void librarian.lay(); else if (what === "stamp") void registrar.stamp(); else if (what === "tend") void cataloguer.tend(how); else if (what === "cart") { cart.here = false; cart.set(); void registrar.bring(() => cart.load(ordered)); } else throw new Error(`Nobody can do this: ${what}`); },
+    async under(on) { if (!on) { if (down) await swap(false); return null; } await dig(); await starry; if (!down) await swap(true); below!.rushing = false; below!.keen = true; return { car: (y, open, end) => lift.hold(y, open, end), clear(far, light) { depth_.uClear.value = far; dusk = light; }, draw: (floor, aisle, row, out) => below!.mark({ floor: floor - 1, aisle: aisle - 1, row: row - 1 }, out), foresee: (floor) => below!.foresee(floor), spread(bays) { below!.spread = bays; }, async ready(fast) { below!.hasty = fast; for (let k = 0; k < 40000; k++) { const more = below!.update(eye, facing, 1e9); if (!more && !below!.busy) return; await new Promise((f) => setTimeout(f, 3)); } throw new Error("The volumes of the stacks did not come."); }, tend: (ms) => void below!.update(eye, facing, ms), release() { Object.assign(below!, { hasty: false, keen: false, rushing: false, spread: 9 }); depth_.uClear.value = 105; dusk = 1; lift.set(0); } }; } })); filming_ = filming;
   // For looking at the work and timing it: see scripts/look.py.
   Object.assign(window, { room: {
     get film() { return filming(); }, get stars() { return outside.stars; }, get portals() { return portals; }, eyepiece,

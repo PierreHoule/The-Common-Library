@@ -23,6 +23,7 @@ from .library import BadAddress, Library, tidy_address
 from .mind import Silent
 from .net import Blocked
 from .stacks import NoPlan
+from . import paths
 from .storage import ROOT, Lock, StorageRefused, data_dir
 from .workrooms import add_routes
 from .works import Works
@@ -141,6 +142,11 @@ class Model(BaseModel):
     model: str = Field("", max_length=200)
 
 
+class CameraPath(BaseModel):
+    name: str = Field("", max_length=200)
+    path: dict
+
+
 class Shelf(BaseModel):
     topic: str | None = Field(None, max_length=100)
 
@@ -237,6 +243,22 @@ def create_app(library, port, works=None):
             print(f"screenshot not saved: {e!r}", file=sys.stderr)
             return JSONResponse({"error": "The screenshot could not be saved. Is the disk full?"}, 507)
         return {"file": f"{path.parent.name}/{path.name}"}
+
+    @app.post("/api/paths")
+    def keep_path(p: CameraPath):
+        try:
+            return {"file": paths.keep(p.name, p.path)}
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, 400)
+        except OSError as e:
+            return JSONResponse({"error": f"The path could not be saved. {e}"}, 500)
+
+    @app.get("/api/paths/{name}")
+    def one_path(name: str):
+        try:
+            return paths.path(name) or missing("path")
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, 400)
 
     @app.get("/api/shelves")
     def shelves():

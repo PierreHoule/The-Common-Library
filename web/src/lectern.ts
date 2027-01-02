@@ -157,6 +157,8 @@ export class Lectern {
   /** Dress the book like its spine on the shelf and lay it, closed, in the lift below. */
   load(b: Binding) { this.slip.visible = false; this.x = LECTERN.lift.x - b.width / 2; this.ride = this.carAt = DOWN; this.state = "riding"; this.dress_(b); }
   /** The librarian has just laid it here, closed. */
+  /** Nothing lies on it any more, from one moment to the next. */
+  clear() { this.state = "empty"; this.binding = null; this.stale = true; }
   receive(b: Binding) { this.x = 0; this.ride = 0; this.state = "closed"; this.dress_(b); }
   /** Where a closed book lies, for whoever lays it. */
   rest(b: Binding) { return SLOPE.clone().multiply(shift(0, LEDGE + (b.height + 0.008) / 2, 0.0014)); }

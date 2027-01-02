@@ -8,10 +8,25 @@
 <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
+<section id="player" class="idle" hidden tabindex="-1" aria-label="A path for the camera">
+  <div>
+    <p class="row"><strong id="p-name"></strong> <span id="p-time"></span> <span id="p-size" class="quiet"></span></p>
+    <input id="p-at" type="range" min="0" max="1" step="0.1" value="0" aria-label="Moment">
+    <p class="row"><button type="button" id="p-play" title="Space bar">Pause</button> <button type="button" id="p-again" title="Home">From the beginning</button> <button type="button" id="p-full" title="Key F">Full screen</button> <button type="button" id="p-leave" title="Escape">Leave</button> <span class="quiet">Arrows wind by 5 seconds, with Shift by 1. P takes a picture.</span></p>
+  </div>
+</section>
 <canvas id="scene" tabindex="0" aria-label="The Rotunda. Walk with W, A, S and D, or the up and down arrows. Turn with the left and right arrows, or drag. Enter uses what is in front of you. Press L for the librarian, C for the card catalogue, O for acquisitions and B for cataloguing, both in the Sorting Hall, U for upkeep or K for the Closed Stacks; none needs any walking."></canvas>
 <p id="message" role="status">Lighting the lamps…</p>
 <p id="said" role="status"></p>
 <p id="caption" aria-live="polite"></p>
+<div id="recording" hidden><span id="rec-time" role="status"></span> <button type="button" id="rec-end" title="Key R">Stop</button></div>
+<form id="recorded" hidden aria-label="The path you recorded">
+  <p><strong>The path you recorded</strong></p>
+  <label>Name <input id="rec-name" maxlength="80" autocomplete="off" spellcheck="false"></label>
+  <label>What it should show, if you like <textarea id="rec-about" rows="2" maxlength="300"></textarea></label>
+  <p id="rec-said" role="status"></p>
+  <p class="row"><button id="rec-keep">Save</button> <button id="rec-play">Save and play</button> <button type="button" id="rec-away">Discard</button></p>
+</form>
 <section id="card" hidden aria-label="Book">
   <h2></h2>
   <dl></dl>
@@ -94,6 +109,7 @@
   <p>You can carry one book, from the shelves or from the stacks: click it, then "Take it with you". Click the lectern to read it there.</p>
   <p>Click the librarian or the bell, or press L, to ask for something. Click a card cabinet, or press C, to look it up yourself. Click the lectern for your bookmarks and what you read lately. While reading, turn pages with the arrows or by clicking them, scroll to look closer, and press Esc to put the book back.</p>
   <p>Behind the arch opposite the Selected Collection is the Sorting Hall. Aquinas orders new sites at the counter there, and Catalina puts the catalogue right. O and B open their panels from anywhere, and U shows the disk and the back-ups.</p>
+  <p>R records a path for the camera while you walk or fly, and R again ends it. The librarian plays such paths: ask for the camera paths. Each is a small file in the folder "paths".</p>
   <p>On the way there, a doorway on the right leads to the lift that goes down to the Closed Stacks, where every page of the crawl has its place. Down there, K finds the place of any address, chooses a floor, and brings you back up.</p>
   <p id="stock"></p>
 </form>

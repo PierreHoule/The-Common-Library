@@ -73,15 +73,22 @@ export class Entrance {
     if (this.open > 0 || this.high > 0) return; const left = this.goal! - this.sunk, want = Math.sign(left) * Math.min(this.most, Math.sqrt(2 * this.quick * Math.abs(left))), by = this.quick * 1.15 * dt; this.v += Math.max(-by, Math.min(by, want - this.v));
     if (Math.abs(left) <= Math.abs(this.v) * dt * 1.05 + 1e-4 && Math.abs(this.v) < 0.7) { this.sunk = this.goal!; this.rest(); } else this.sunk += this.v * dt; this.settle();
   }
+  /** Somebody in it goes up or down with the camera of a path, which was there before: it goes with them. `null`: nobody does. */
+  bear(y: number | null) {
+    if (y !== null) { this.trips++; this.goal = null; this.v = 0; this.shut = false; this.borne = this.moving = true; this.sunk = -y; this.settle(); } else if (this.borne) { this.borne = this.moving = false; this.sunk = this.sunk < -DECK / 2 ? -DECK : 0; this.settle(); }
+  }
+  private borne = false; /** Each order has its number, and only the last one counts. */ private trips = 0;
+  /** Wait in the passage or in the sun room, at once, whatever it was doing. */
+  put(up: boolean) { this.trips++; this.rest(); this.borne = false; this.sunk = up ? -DECK : 0; this.settle(); }
   /** It has arrived, or its order no longer counts. */
   private rest() { this.goal = null; this.v = 0; this.moving = this.shut = false; }
   /** From the passage to the sun room or back again, once its gates are shut. `ride` is told how high its floor is. */
   async go(up: boolean, ride: (y: number) => void = () => {}) {
-    if (this.goal !== null) this.rest(); while (this.moving) await new Promise((f) => setTimeout(f, 30));
+    const mine = ++this.trips; if (this.goal !== null) this.rest(); while (this.moving) await new Promise((f) => setTimeout(f, 30)); if (mine !== this.trips) return;
     // From far below one sees only the end of its way up.
     if (this.sunk > 4.4) this.sunk = 4.4; const from = this.sunk, to = up ? -DECK : 0; if (Math.abs(from - to) < 0.01) return ride(-to);
-    const was = this.shut; this.moving = this.shut = true; while (this.open > 0 || this.high > 0) await new Promise((f) => setTimeout(f, 30));
-    await tween(4.6, (k) => { this.sunk = mix(from, to, smooth(k)); this.settle(); ride(-this.sunk); }); this.moving = false; this.shut = was; this.settle();
+    const was = this.shut; this.moving = this.shut = true; while (this.open > 0 || this.high > 0) await new Promise((f) => setTimeout(f, 30)); if (mine !== this.trips) return;
+    await tween(4.6, (k) => { if (mine !== this.trips) return; this.sunk = mix(from, to, smooth(k)); this.settle(); ride(-this.sunk); }); if (mine !== this.trips) return; this.moving = false; this.shut = was; this.settle();
   }
 }
 /** Fold a gate: every corner is drawn towards the post on its own side. */
@@ -95,7 +102,7 @@ function fold(mesh: Mesh, w: number, k: number, at: Matrix4) {
 export class Lift {
   /** The floor at which it waits, and the height of its own floor in the building's measure. */
   floor = 0; y = 0; moving = false;
-  private open = 1; private turn = heading(0); private below: Below; private dark: (on: boolean) => Promise<void>;
+  open = 1; private turn = heading(0); private below: Below; private dark: (on: boolean) => Promise<void>;
   constructor(below: Below, dark: (on: boolean) => Promise<void>) { this.below = below; this.dark = dark; }
   /** The floor at which one can step in or out, if there is one now. */
   get at() { return !this.moving && this.open > 0.7 ? this.floor : -1; }

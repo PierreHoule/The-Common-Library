@@ -3,7 +3,7 @@
 // moves is blurred as in a camera, and the fixed patterns of dots, in which near and far forms of a tree pass into one another, turn
 // into a true dissolve. A script outside takes the pictures and makes a video of them.
 
-import { Box3, CustomBlending, FloatType, GLSL3, HalfFloatType, Matrix4, Mesh, NearestFilter, NoBlending, OneFactor, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, WebGLRenderTarget, type WebGLRenderer } from "three";
+import { Box3, CustomBlending, FloatType, GLSL3, HalfFloatType, type Material, Matrix4, Mesh, NearestFilter, NoBlending, OneFactor, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, WebGLRenderTarget, type WebGLRenderer } from "three";
 import { AT_EASE, type Automaton } from "./automaton.ts";
 import { DRONE } from "./droneplan.ts";
 import { Eruption, tremor, type Place } from "./eruption.ts";
@@ -21,16 +21,16 @@ export interface Rig {
   gl: WebGLRenderer; camera: PerspectiveCamera; outside: Outside; aquinas: Automaton; size(): { x: number; y: number };
   /** Let everything that moves by itself go on for a moment. */ world(dt: number): void;
   /** Look from where the film's camera is; and grow used to the light there. */ aim(): void; adapt(dt: number): void;
-  /** Draw the finished picture into something. */ draw(to: WebGLRenderTarget): void;
+  /** Draw the finished picture into something. */ draw(to: WebGLRenderTarget | null): void;
   /** The wing in which the eruption takes place, and who draws its smoke over the room. */ ground(on: boolean): Place; veil(e: Eruption | null): void;
-  /** Put the teleportals up or away, or as the visitor has them. */ portals(on: boolean | null): void;
+  /** Put the teleportals up or away, or as the visitor has them. */ portals(on: boolean | null): void; /** Have ready what every one of them shows. */ views(): void; /** Write a few more titles on the spines that are near. */ letter(): void;
   hour(name: string): Promise<void>; /** Whether the eye flies, and whether Aquinas has left his post. */ flying(on: boolean): void; out(on: boolean): void;
   /** Put whatever is only brought in for visitors into the rooms: the fish of the aquarium, the volumes of the lobby. */ furnish(): Promise<void>;
-  /** The eye is that of somebody who stands there, so doors open for it. */ stand(eye: Vector3): void; /** Have somebody do something. */ act(what: string, how: number): void;
+  /** The eye is that of somebody who stands there, so doors open for it. */ stand(eye: Vector3): void; /** If this place is in the lift between the passage and the sun room, have it wait there. */ hail(eye: number[]): boolean; /** Put away what somebody was told to fetch. */ tidy(): void; /** Have somebody do something. */ act(what: string, how: number): void;
   /** Go down to the Closed Stacks, or come back up from them. */ under(on: boolean): Promise<Depths | null>;
 }
 /** What the film has in its hands down there: the lift's car, how clear the air is, and a way to wait until every volume in view has its title. */
-export interface Depths { car(y: number, open: number, end: number): void; clear(far: number, light: number): void; /** Draw one volume forward, counted from 1 as on the signs. */ draw(floor: number, aisle: number, row: number, out: number): void; /** Have the first bays of a floor read beforehand. */ foresee(floor: number): Promise<void>; /** Show every volume so many bays off. */ spread(bays: number): void; /** `fast`: nobody could read a spine at this pace. */ ready(fast: boolean): Promise<void> }
+export interface Depths { car(y: number, open: number, end: number): void; clear(far: number, light: number): void; /** Draw one volume forward, counted from 1 as on the signs. */ draw(floor: number, aisle: number, row: number, out: number): void; /** Have the first bays of a floor read beforehand. */ foresee(floor: number): Promise<void>; /** Show every volume so many bays off. */ spread(bays: number): void; /** `fast`: nobody could read a spine at this pace. */ ready(fast: boolean): Promise<void>; /** Go on with the volumes for some thousandths of a second, while a path is played live. */ tend(ms: number): void; /** Leave all of it as it was. */ release(): void }
 export interface Taking { fps: number; steps: number; shutter: number }
 
 const HEAD = "precision highp float; precision highp int; in vec2 uvs; out vec4 o; uniform sampler2D uA;";
@@ -42,7 +42,7 @@ async function line(url: string) {
   return { async send(n: number, bytes: Uint8Array<ArrayBuffer>) { new DataView(bytes.buffer).setUint32(0, n, true); await until(2); if (lost) throw new Error("The line for the pictures broke off."); under++; s.send(bytes); }, async end() { await until(0); s.onclose = null; s.close(); } };
 }
 export class Film {
-  private rig: Rig; private plan: Plan | null = null; private how: Taking = { fps: 60, steps: 16, shutter: 0.5 }; private now = 0; private real: (() => number) | null = null; private cast: { mesh: Mesh; shade: Mesh }[] | null = null; private round = new Box3(); private depths: Depths | null = null; private fire: Eruption | null = null; private done = 0; private ivy: ((t: number) => void) | null = null; private sheet: Sheet | null = null;
+  private rig: Rig; private plan: Plan | null = null; private how: Taking = { fps: 60, steps: 16, shutter: 0.5 }; private now = 0; private real: (() => number) | null = null; private cast: { mesh: Mesh; shade: Mesh; /** What he is made of in the garden, and at his desk. */ out: Material; home: Material; layers: number }[] | null = null; private post: { x: number; y: number; z: number; heading: number } | null = null; private round = new Box3(); private depths: Depths | null = null; private fire: Eruption | null = null; private done = 0; private ivy: ((t: number) => void) | null = null; private clock: PropertyDescriptor = {}; private sheet: Sheet | null = null;
   /** Buffers through which the pictures leave the graphics card. */
   private spare: WebGLBuffer[] = [];
   private one!: WebGLRenderTarget; private sum!: WebGLRenderTarget; private out!: WebGLRenderTarget; private flat = new OrthographicCamera(); private quad = new Mesh(new PlaneGeometry(2, 2));
@@ -53,33 +53,41 @@ export class Film {
 
   constructor(rig: Rig) { this.rig = rig; this.quad.frustumCulled = false; if (!rig.gl.getContext().getExtension("EXT_float_blend")) throw new Error("This graphics card cannot add pictures up finely enough."); }
 
-  /** Get ready for a shot: the hour, who is there, and the clock. */
-  async begin(shot: Shot, how: Partial<Taking> = {}) {
+  /** Get ready for a shot: the hour, who is there, and the clock. `live`: nothing will be filmed, see `go`. */
+  async begin(shot: Shot, how: Partial<Taking> = {}, live = false) {
     this.end(); const { rig } = this, { x: w, y: h } = rig.size(); this.plan = plan(shot); this.how = { ...this.how, ...how };
     const target = (more: object) => new WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter, ...more });
-    for (const t of [this.one, this.sum, this.out]) t?.dispose(); this.one = target({ type: HalfFloatType }); this.sum = target({ type: FloatType }); this.out = target({});
-    this.depths = await rig.under(!!shot.stacks); this.depths?.spread(this.plan.car(0)!.bays); if (!shot.stacks) await rig.furnish(); this.done = 0;
+    if (!live) { for (const t of [this.one, this.sum, this.out]) t?.dispose(); this.one = target({ type: HalfFloatType }); this.sum = target({ type: FloatType }); this.out = target({}); }
+    this.depths = await rig.under(!!shot.stacks); this.depths?.spread(this.plan.car(0)!.bays); if (!shot.stacks) { const all = rig.furnish(); if (live && !shot.acts) all.catch(() => {}); else await all; } this.done = 0;          // whoever watches live need not wait for the fish
     this.ivy = shot.ivy ? rig.outside.greenery.growing(shot.ivy) : null; this.ivy?.(0);
-    this.sheet = shot.sheet ? await Sheet.lay(shot.sheet, rig.gl.capabilities.getMaxAnisotropy()) : null;
+    this.sheet = shot.sheet && !live ? await Sheet.lay(shot.sheet, rig.gl.capabilities.getMaxAnisotropy()) : null;
     for (const floor of shot.stacks?.ahead ?? []) await this.depths!.foresee(floor);
     // Nothing in the room may look at a real clock or throw real dice.
-    this.real = Math.random; this.now = -2; U.uTime.value = (shot.start ?? 100) - 2; Object.defineProperty(performance, "now", { value: () => (this.now + 1000) * 1000, configurable: true, writable: true }); Math.random = dice(shot.seed);
+    // Live, its clock goes on from the real one, or whoever has planned to look up in a few seconds would do so in a quarter of an hour once the path is left.
+    const since = live ? performance.now() : 1e6; this.real = Math.random; this.now = -2; U.uTime.value = (shot.start ?? 100) - 2; this.clock = { value: () => this.now * 1000 + since, configurable: true, writable: true }; Object.defineProperty(performance, "now", this.clock); Math.random = dice(shot.seed);
     // Whoever flies the drone, or stands in the garden, is not at his desk.
     const out = !!(shot.fly || shot.aquinas); rig.out(out); if (shot.aquinas) this.call(shot.aquinas); cut.on = true; this.act(0); if (shot.aquinas) this.move(0);
-    const [x, z] = shot.shadows ?? [0, 0]; rig.outside.middle.set(x, 6, z); rig.portals(shot.portals !== false); if (!shot.stacks) await rig.hour(shot.hour); if (out) { rig.aquinas.shown = false; this.act(0); rig.aquinas.set(); }
+    const [x, z] = shot.shadows ?? [0, 0]; rig.outside.middle.set(x, 6, z); rig.portals(shot.portals !== false); if (!shot.stacks) { await rig.hour(shot.hour); if (shot.portals !== false) rig.views(); } if (out) { rig.aquinas.shown = false; this.act(0); rig.aquinas.set(); }
+    // Whoever has just been walking about is not in the way any more.
+    if (live && !shot.stacks) { const e = this.plan.eye(0); if (e) { cut.eye.set(e[0], e[1], e[2]); rig.stand(cut.eye); } rig.aim(); this.hail(0); }
     // Two seconds that nobody sees, for springs to settle and doors to fall shut.
     for (let k = 0; k < 120; k++) { this.act(0); this.pass(1 / 60, 0); rig.aim(); rig.adapt(k ? 1 / 60 : 1e3); } this.now = 0; if (shot.eruption) { this.fire = new Eruption(rig.gl, rig.ground(true)); rig.veil(this.fire); await this.fire.reach(shot.eruption.clock); } await this.depths?.ready(shot.stacks!.read === false);
   }
   /** Give the room back its clock. */
   end() {
-    if (this.real) { delete (performance as { now?: unknown }).now; Math.random = this.real; this.real = null; } cut.on = false; U.uShuffle.value = 0; if (this.fire) { this.rig.veil(null); this.rig.ground(false); this.fire.dispose(); this.fire = null; } this.rig.camera.clearViewOffset(); this.rig.flying(false); this.rig.portals(null); this.rig.aquinas.free = null; this.rig.outside.middle.set(0, 6, 0); this.sheet?.away(); this.sheet = null; this.plan = null;
+    if (this.plan?.shot.acts) this.rig.tidy();
+    if (this.real) { delete (performance as { now?: unknown }).now; Math.random = this.real; this.real = null; } cut.on = false; U.uShuffle.value = 0; if (this.fire) { this.rig.veil(null); this.rig.ground(false); this.fire.dispose(); this.fire = null; } this.rig.camera.clearViewOffset(); this.rig.flying(false); this.rig.portals(null); this.rig.aquinas.free = null; this.dismiss(); this.ivy?.(1e9); this.ivy = null; this.depths?.release(); this.depths = null; this.rig.outside.middle.set(0, 6, 0); this.sheet?.away(); this.sheet = null; this.plan = null; this.now = -2;
   }
   /** Aquinas comes out of doors: the garden's light falls on him, and he throws a shadow in it that goes where he goes. */
   private call(at: NonNullable<Shot["aquinas"]>) {
     const { outside, aquinas } = this.rig, x = at.way.map((k) => k[1]), z = at.way.map((k) => k[2]); this.round.min.set(Math.min(...x) - 0.7, at.y, Math.min(...z) - 0.7); this.round.max.set(Math.max(...x) + 0.7, at.y + 2, Math.max(...z) + 0.7);
-    aquinas.hands(); this.cast ??= aquinas.meshes.map((mesh) => {
-      const { uTex2, uTex3, uLook, uTint } = (mesh.material as ShaderMaterial).uniforms; mesh.material = outside.skin("figure", "garden", { uTex2, uTex3, uLook, uTint }); mesh.layers.set(OUTSIDE); return { mesh, shade: outside.swings(mesh.geometry, this.round, new Vector3(0, 1, 0)) };
-    }); aquinas.y = at.y; aquinas.free = at.tray ? null : AT_EASE;
+    aquinas.hands(); this.post = { x: aquinas.x, y: aquinas.y, z: aquinas.z, heading: aquinas.heading }; this.cast ??= aquinas.meshes.map((mesh) => {
+      const { uTex2, uTex3, uLook, uTint } = (mesh.material as ShaderMaterial).uniforms, home = mesh.material as Material, out = outside.skin("figure", "garden", { uTex2, uTex3, uLook, uTint }); return { mesh, out, home, layers: mesh.layers.mask, shade: outside.swings(mesh.geometry, this.round, new Vector3(0, 1, 0)) };
+    }); for (const { mesh, out } of this.cast) { mesh.material = out; mesh.layers.set(OUTSIDE); } aquinas.y = at.y; aquinas.free = at.tray ? null : AT_EASE;
+  }
+  /** And goes back to his desk. */
+  private dismiss() {
+    this.rig.out(false); if (!this.post) return; const { aquinas } = this.rig; for (const { mesh, shade, home, layers } of this.cast!) { mesh.material = home; mesh.layers.mask = layers; shade.visible = false; } Object.assign(aquinas, this.post, { shown: true }); this.post = null; aquinas.set();
   }
   private move(dt: number) { this.rig.aquinas.update(dt); for (const { mesh, shade } of this.cast!) { shade.visible = mesh.visible; shade.matrix.copy(mesh.matrix); shade.matrixWorldNeedsUpdate = true; } this.rig.outside.recast(this.round); }
   /** Everybody to their places for a moment of the shot. */
@@ -102,6 +110,24 @@ export class Film {
   /** Go on to a part of a picture. */
   private on(n: number, s: { at: number; grain: number }) {
     const { rig, how } = this, t = (n + s.at) / how.fps; this.act(t); this.pass(Math.max(0, t - this.now), t); U.uShuffle.value = (s.grain + n * 0.7548776662) % 1; rig.aim(); rig.adapt(1 / how.fps / how.steps); U.uExposure.value *= this.plan!.gain(t); this.fire?.at(t + this.plan!.shot.eruption!.clock);
+  }
+  /** Live: the lift waits where the path needs it next. */
+  private hail(from: number) { const p = this.plan!; for (let t = from; t <= p.shot.seconds; t += 0.1) { const e = p.eye(t); if (!e || this.rig.hail(e)) return; } }
+  /** How much of the shot has gone by, in seconds. */
+  get at() { return Math.max(0, this.now); }
+  /** Live: let so many seconds go by, in steps no longer than the room's own, and draw what there is to see then straight onto the screen. */
+  go(dt: number) {
+    const { rig, plan: p } = this; if (!p) return; const by = Math.max(0, Math.min(dt, p.shot.seconds - this.now)), n = Math.max(1, Math.ceil(by / 0.05));
+    for (let k = 0; k < n; k++) { const t = this.now + by / n; this.act(t); this.pass(by / n, t); } this.look(by); this.ivy?.(this.now); this.honestly(() => rig.letter()); this.honestly(() => this.depths?.tend(6)); rig.draw(null);
+  }
+  /** Whoever works until so much time has gone by needs a clock that runs meanwhile. */
+  private honestly(work: () => void) { delete (performance as { now?: unknown }).now; try { work(); } finally { Object.defineProperty(performance, "now", this.clock); } }
+  private look(dt: number) { const { rig } = this, t = this.now; rig.aim(); rig.adapt(dt); U.uExposure.value *= this.plan!.gain(t); this.fire?.at(t + this.plan!.shot.eruption!.clock); }
+  /** Live: go to another moment. Where the eye is follows from the moment alone, so a second before it is enough for doors and eyes to settle; but what somebody does, and the eruption, has to happen in its order. */
+  async wind(to: number) {
+    if (!this.depths) this.hail(Math.max(0, to - 1)); const s = this.plan!.shot, turn = new MessageChannel(), run = async (from: number, by: number, errands = false) => { U.uTime.value += from - this.now; this.now = from; for (let first = true; this.now < to - 1e-6; first = false) { const d = Math.min(by, to - this.now), t = Math.max(0, this.now + d); this.act(t); this.pass(d, t); this.rig.aim(); this.rig.adapt(first ? 1e3 : d); if (errands) await new Promise((f) => { turn.port1.onmessage = f; turn.port2.postMessage(0); }); } };          // an errand goes on between two steps
+    if (s.acts || s.eruption) { if (to < this.now) await this.begin(s, {}, true); await run(this.now, 1 / 30, true); await this.fire?.reach(to + s.eruption!.clock); } else await run(to - 1, 1 / 60); turn.port1.close();
+    await this.depths?.ready(false);
   }
   /** Take a picture: ten bits of each colour, from the top left. It is still on its way when this ends, so that the next one can be prepared while the graphics card draws. */
   take(n: number) {

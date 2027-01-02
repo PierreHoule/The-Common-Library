@@ -259,3 +259,26 @@ button { cursor: pointer; }
 #eyepiece p { margin: 0 0 .7rem; font-style: italic; }
 @keyframes peer { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #eyepiece:not([hidden]) { animation: none; } }
+/* A path for the camera, played live: nothing but the picture, as wide as the film's, and a bar that comes when the mouse moves. */
+.playing > :not(#scene, #player, #message) { display: none !important; }
+.playing #scene { position: fixed; inset: 0; margin: auto; width: min(100vw, 177.7778vh); height: min(100vh, 56.25vw); }
+.playing { background: #000; }
+#player:not([hidden]) { position: fixed; inset: 0; z-index: 7; outline: none; }
+#player.idle { cursor: none; }
+#player > div { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); width: min(50rem, calc(100vw - 2.4rem)); padding: .5rem 1rem .6rem; background: var(--ground); border: 1px solid var(--line); border-radius: 2px; transition: opacity .25s; }
+#player.idle > div { opacity: 0; pointer-events: none; }
+#player .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; margin: 0; }
+#player #p-time { font-variant-numeric: tabular-nums; }
+#player input { width: 100%; margin: .4rem 0; accent-color: #b98f55; }
+#player.idle:focus-within > div:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { #player > div { transition: none; } }
+/* Recording a path: a sign at the top left while it goes on, and a slip for its name. */
+#recording { position: fixed; top: .5rem; left: .5rem; z-index: 3; padding: .2rem .5rem .25rem .8rem; font-size: .95rem; font-variant-numeric: tabular-nums; background: rgb(20 15 10 / .72); border-radius: 3px; }
+#recording::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .5rem; border-radius: 50%; background: #c8452c; }
+#recorded { position: fixed; top: 3rem; left: 50%; transform: translateX(-50%); z-index: 4; width: min(27rem, calc(100vw - 2.4rem)); padding: .9rem 1.2rem 1rem; background: rgb(20 15 10 / .94); border: 1px solid var(--line); border-radius: 3px; }
+#recorded p { margin: 0 0 .5rem; } #recorded p:empty { display: none; } #recorded p:last-child { margin: .4rem 0 0; display: flex; gap: .6rem; }
+#recorded label { display: block; margin: 0 0 .6rem; color: var(--faint); }
+#recorded :is(input, textarea) { display: block; width: 100%; font: inherit; color: var(--ink); background: #0006; border: 1px solid var(--line); border-radius: 2px; padding: .25rem .5rem; resize: vertical; }
+:is(#player, #recording, #recorded) button { font: inherit; font-size: .95rem; color: var(--ink); background: none; border: 1px solid var(--faint); border-radius: 3px; padding: .2rem .8rem; cursor: pointer; }
+:is(#player, #recording, #recorded) button:hover { background: rgb(183 168 141 / .18); }
+#player .quiet { color: var(--faint); font-size: .88rem; }

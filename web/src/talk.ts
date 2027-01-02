@@ -10,11 +10,12 @@ import { ask, button, indexCard, make, type Found, type Volume } from "./volume.
 export interface Room {
   shelved(id?: number): Placed | null; /** Where a book is, if it is not on its shelf. */ away(id: number): "tray" | "lectern" | "lift" | "hand" | null;
   bring(b: Placed): Promise<unknown>; order(o: Order): void; guide(b: Placed): void; take(b: Placed): void; stop(): void; /** Put back what is on the lectern. False if nothing is. */ back(): boolean;
-  /** The volume being read, if any. */ open(): number | null; /** Hand a site over to the registrar. */ acquire(site: string): void; /** To the cataloguer, who alone withdraws anything. */ catalogue(): void; /** A book now belongs on another shelf. */ moved(): void; thinking(on: boolean): void; wonder(): void; changed(): void; hour(): string;
+  /** The volume being read, if any. */ open(): number | null; /** Hand a site over to the registrar. */ acquire(site: string): void; /** To the cataloguer, who alone withdraws anything. */ catalogue(): void; /** A book now belongs on another shelf. */ moved(): void; thinking(on: boolean): void; wonder(): void; changed(): void; hour(): string; /** Fly the camera along a path, until they leave it. */ play(file: string, name: string): Promise<unknown>; /** Record one. */ record(): void;
 }
 interface Search { query?: string; like?: number; topic?: string; room?: string; language?: string; skip?: number }
 type Operation = { op: "search"; results: Found[]; guess: boolean; basement: number } & Search | { op: "fetch" | "guide" | "locate"; volume?: Found; address?: string; wrong?: string } | { op: "reclassify"; volume: Found; topic: string } | { op: "quote" } & Quote;
-interface Answer { language: Tongue; by: "rules" | "model"; intent: string; operations?: Operation[]; volume?: Found; opening?: string; counts?: Record<string, number>; why?: string; matching?: number; without?: string }
+interface Answer { language: Tongue; by: "rules" | "model"; intent: string; operations?: Operation[]; volume?: Found; opening?: string; counts?: Record<string, number>; why?: string; matching?: number; without?: string; paths?: Path[]; play?: string }
+interface Path { file: string; about?: string; hour?: string; seconds?: number; /** Why it cannot be played. */ wrong?: string }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const KEPT = 60;
@@ -83,6 +84,8 @@ export class Talk {
       case "summary": return this.summary(a.volume!, a.opening!, a.by, text);
       case "chat": { const line = make("div", { className: "theirs" }); this.add(line); if (!await this.compose(line, "chat", [], text)) line.replaceChildren(make("p", { textContent: v.lost("") })); return; }
       case "help": case "who": case "well": case "thanks": case "bye": return void this.tell(v[a.intent]());
+      case "paths": return this.paths(a.paths!, a.play);
+      case "record": return void this.tell(v.record(), make("p", { className: "row" }, this.recording));
       case "refuse": return void this.tell(v.refuse(), make("p", { className: "row" }, button(this.tongue === "fr" ? "Voir Catalina" : "See the cataloguer", () => this.room.catalogue())));
     }
   }
@@ -119,6 +122,16 @@ export class Talk {
   private card(f: Found, nearest = false) {
     const id = f.id!, b = this.room.shelved(id), fr = this.tongue === "fr", does = b ? [button(fr ? "Apportez-le" : "Bring it", () => this.fetch(b)), button(fr ? "Guidez-moi" : "Guide me", () => this.guide(b)), button(fr ? "M'y conduire" : "Take me there", () => this.room.take(b))] : [button(this.lift, () => this.room.order({ id }))];
     return indexCard(f, f.shelfmark!, f.snippet ?? "", nearest, ...does);
+  }
+
+  // ---- Paths for the camera ----
+
+  private get recording() { return button(this.tongue === "fr" ? "Commencer l'enregistrement" : "Start recording", () => this.room.record()); }
+  private paths(all: Path[], play?: string) {
+    const v = this.voice, fly = (p: Path) => void this.room.play(p.file, p.file).catch((e) => this.tell((e as Error).message)), one = all.find((p) => p.file === play);
+    if (one) { this.tell(one.wrong ? v.crooked(one.file, one.wrong) : v.flying(one.file)); if (!one.wrong) fly(one); return; }
+    const long = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+    this.tell(v.paths(all.length), make("ul", { className: "paths" }, ...all.map((p) => make("li", { className: "indexcard" }, make("h3", { textContent: p.file, dir: "auto" }), make("p", { className: p.wrong ? "warning" : "facts", textContent: p.wrong ?? `${long(p.seconds!)} · ${v.hour(p.hour!)}` }), ...(p.about ? [make("p", { textContent: p.about, dir: "auto" })] : []), ...(p.wrong ? [] : [make("p", { className: "row" }, button(this.tongue === "fr" ? "Lancer" : "Play", () => fly(p)))])))), make("p", { className: "row" }, this.recording));
   }
 
   // ---- Errands ----

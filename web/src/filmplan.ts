@@ -7,7 +7,7 @@ import { FLIGHT } from "./droneplan.ts";
 export type Key = [number, ...number[]];
 /** One take without a cut. It is kept as a file of its own. */
 export interface Shot {
-  name: string; hour: string; seconds: number;
+  name?: string; hour: string; seconds: number; /** What it shows, in a few words, for whoever chooses it from a list. */ about?: string;
   /** What chance there is follows from this number, so that a shot comes out the same each time. */ seed: number;
   /** How many pictures a second in the final film: 30, unless something moves fast. */ final_fps?: number;
   /** How long the world has been going on when the shot begins: where the clouds of leaves and the ripples are. */ start?: number;
@@ -37,6 +37,7 @@ export interface Shot {
   /** The ivy in the winter garden grows from nothing: see `Growth` in ivy.ts. */ ivy?: { first: [number, number]; from: number; rest: number; rate: number; spread: number };
   /** A drawing on a table in the Sorting Hall: the picture (a file, which is handed over whole), its middle, how many degrees it is turned, how wide and high it is, and how far it is unrolled, from 0 to 1. */ sheet?: { picture: string; at: [number, number, number]; turn: number; size: [number, number]; out: Key[] };
   /** How much more light the eye takes in than a visitor's, above ground: 1 if nothing is said. */ gain?: Key[];
+  /** In a path that a visitor recorded: from when to when they flew the drone. Nobody needs it to play the path, but whoever makes a scene of it may want to know. */ flown?: [number, number][];
   /** What somebody does at a moment, and with what: `fetch` has Liberace get the volume with that number and stand at the lectern with it, `lay` has him lay it down there, and `lift` sends the lift to a place on the telegraph in its machine room, counted from 0 for the sun room to 8 for floor 300. `cart` has Aquinas bring in the cart with what was ordered, and `stamp` has him look down at his counter and nod. `tend` has Catalina see to what lies on her table for so many seconds, and then look up. */ acts?: [number, string, number][];
   /** The eruption in the north wing, for the building site there and for the villa: what its own clock says when the shot begins. See eruption.ts. */ eruption?: { clock: number };
   /** Moments of which a picture is kept. */ marks?: [number, string][];
