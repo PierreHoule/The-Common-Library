@@ -133,7 +133,7 @@ float unshaded(vec3 p){
   float k = (uTray.y-p.y)/max(uSun.y,.05); if(k > .03){ float blur = .01+.011*k; lit_ *= smoothstep(uTray.w-blur, uTray.w+blur, length(uTray.xz-p.xz-s*k)); }
   return lit_; }
 // Less light from all round, close beneath the body.
-float beneath(vec3 p){ float o = 1.; for(int k = south(p) ? 1 : 0; k < (south(p) ? ${STAFF} : 1); k++) if(uFigure[k].w > .5){ float h = p.y-uFigure[k].y, q = distance(p.xz,uFigure[k].xz); if(h > -.1 && h < .5) o *= 1.-.78*exp(-q*q*15.)*exp(-max(h,0.)*7.); }
+float beneath(vec3 p){ float o = 1.; for(int k = 0; k < (south(p) ? ${STAFF} : 1); k++) if(uFigure[k].w > .5){ float h = p.y-uFigure[k].y, q = distance(p.xz,uFigure[k].xz); if(h > -.1 && h < .5) o *= 1.-.78*exp(-q*q*15.)*exp(-max(h,0.)*7.); }
   return o; }
 void probes(vec3 p, out vec4 r, out vec4 g, out vec4 b){ vec3 u;
   if(south(p)){ u = vec3((p.xz-(${AROUND.min.toFixed(1)}))/${AROUND.size.toFixed(1)}, clamp((p.y-(${AROUND.within.y.toFixed(2)}))/${AROUND.within.high.toFixed(2)}*${AROUND.within.n}., .5, ${AROUND.within.n - 0.5})/${LAYERS}.); r = texture(uR2,u); g = texture(uG2,u); b = texture(uB2,u); return; }
@@ -159,7 +159,7 @@ vec3 lamps(vec3 p, vec3 n){
       if(q==5 && p.y < .88) cone *= smoothstep(.75,1.3,d*length(L.xz));   // and so does the lectern
       lit(n, L, uRingColour[q].rgb*(w*w*cone/(d*d+.02))); } } }
   for(int k=0;k<uWayCount;k++){ vec3 L = uWay[k].xyz-p; float d = length(L); if(d > 1.15) continue; L /= d; float w = 1.-pow(d/1.15,4.); lit(n, L, vec3(1.,.6,.28)*uWay[k].w*w*w/(d*d+.012)); }
-  for(int k = south(p) ? 1 : 0; k < (south(p) ? ${STAFF} : 1); k++) if(uBeam[k].w > 0.){ vec3 L = uBeam[k].xyz-p; float d = length(L); if(d < 3.4){ L /= d; float w = 1.-pow(d/3.4,4.), cone = smoothstep(uBeamWay[k].w, mix(uBeamWay[k].w,1.,.6), dot(-L,uBeamWay[k].xyz)); lit(n, L, vec3(1.,.68,.38)*uBeam[k].w*cone*w*w/(d*d+.06)); } }
+  for(int k = 0; k < (south(p) ? ${STAFF} : 1); k++) if(uBeam[k].w > 0.){ vec3 L = uBeam[k].xyz-p; float d = length(L); if(d < 3.4){ L /= d; float w = 1.-pow(d/3.4,4.), cone = smoothstep(uBeamWay[k].w, mix(uBeamWay[k].w,1.,.6), dot(-L,uBeamWay[k].xyz)); lit(n, L, vec3(1.,.68,.38)*uBeam[k].w*cone*w*w/(d*d+.06)); } }
   return vec3(0.); }
 vec3 skyAt(vec3 d){ return mix(uHorizon, uZenith, pow(clamp(d.y,0.,1.),.55)); }
 vec3 mirror(vec3 p, vec3 r, float rough){            // the room as seen from its middle, corrected for where we stand

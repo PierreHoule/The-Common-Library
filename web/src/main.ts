@@ -4,10 +4,9 @@ import { Box3,
   Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type InstancedBufferAttribute, type Texture,
 } from "three";
 import { instances, lettering, pick, shelve, Shelves, Titles, type Book, type Placed } from "./books.ts";
-import { frame } from "./build.ts";
-import { Carrier, Cart, Doors, FrontDoors, Gauge, GoodsDoor, Slings, Trays, TurretDoors } from "./fittings.ts";
+import { Bell, Carrier, Cart, Doors, FrontDoors, Gauge, GoodsDoor, Slings, Trays, TurretDoors } from "./fittings.ts";
 import { GRID, HOURS, rings, type Hour } from "./light.ts";
-import { CABINETS, CASE, depth, EYE, DESK, GALLERY, inLift, LECTERN, LIFT, STATIONS, STEP, type Station } from "./plan.ts";
+import { CABINETS, CASE, depth, EYE, GALLERY, inLift, LECTERN, LIFT, STATIONS, type Station } from "./plan.ts";
 import { Picture } from "./post.ts";
 import { DOME, on, type Listed as Shining } from "./sky.ts";
 import { Below, D as depth_, site, type Plan, type Row, type Volume as Spine } from "./below.ts";
@@ -19,12 +18,13 @@ import { signs } from "./signs.ts";
 import { DEN, inHall, outwardly, SORTING, spot as sorted } from "./sortingplan.ts";
 import { Cataloguer, Meeting, Registrar } from "./staff.ts";
 import { spare } from "./mover.ts";
-import { alcoveAt, at as set, LEDGER_BOX, ledgerAt, liftDoorAt, hatchAt, post, registerAt } from "./posts.ts";
+import { alcoveAt, at as set, BELLS, LEDGER_BOX, ledgerAt, liftDoorAt, hatchAt, post, registerAt } from "./posts.ts";
 import { LiftDoor, ShaftWindow } from "./engine.ts";
 import { inWorks, LOWEST, minutes, RIG, STAND, STOPS, WORKS } from "./liftplan.ts";
 import { Hand } from "./hand.ts";
 import { Lectern } from "./lectern.ts";
 import { Librarian } from "./librarian.ts";
+import { COUNTERS, NEAR as SPEAKING } from "./service.ts";
 import { BOOK_VERTEX, ROOM_VERTEX } from "./shaders.ts";
 import * as stage from "./stage.ts";
 import { Catalogue, plainly, type Tome } from "./catalogue.ts";
@@ -124,7 +124,7 @@ const scene = stage.scene, camera = stage.camera, casters = new Scene();
 let librarian: Librarian, talk: Talk, lectern: Lectern, reader: Reader, cards: Cards, guide: Guide, shelves: Shelves;
 let gl: WebGLRenderer, picture: Picture, titles: Titles, placed: Placed[] = [], shadow: WebGLRenderTarget, reflections: WebGLCubeRenderTarget, reflections2: WebGLCubeRenderTarget, reflections3: WebGLCubeRenderTarget;
 /** The doors of the four passages, from the east round by the south, and among them those of the Sorting Hall. */
-let gates: Doors[] = [], doors: Doors, slings: Slings, turrets: TurretDoors, goods: GoodsDoor, cart: Cart, trays: Trays, carrier: Carrier, gauge: Gauge, registrar: Registrar, cataloguer: Cataloguer, meeting: Meeting;
+let gates: Doors[] = [], doors: Doors, slings: Slings, turrets: TurretDoors, goods: GoodsDoor, cart: Cart, bells: Record<Who, Bell>, trays: Trays, carrier: Carrier, gauge: Gauge, registrar: Registrar, cataloguer: Cataloguer, meeting: Meeting;
 let outside: Outside, front: FrontDoors, hatchway: LiftDoor, pane: ShaftWindow;
 let wire: Wire, office: Office, workshop: Workshop, upkeep: Upkeep, stacks: Stacks, compare: Compare, panels: Panel[] = [];
 
@@ -716,30 +716,42 @@ async function bring(b: Placed) {
   const c = LECTERN.d * Math.cos(LECTERN.angle), s = LECTERN.d * Math.sin(LECTERN.angle), stayed = !down && turns === talk.turns && (Math.hypot(visitor.x - from[0], visitor.z - from[2]) < 0.7 || (visitor.y < 1 && Math.hypot(visitor.x - c, visitor.z - s) < 2.2));
   await reader.order({ id: b.id, hand: true, wait: !stayed, got });
 }
-/** Go up to the desk, if the librarian is at it, and ask. They come round to the visitor's side. */
-async function consult() {
-  const { body } = librarian;
-  alone(talk);
-  if (reader.seated || down || far()) return talk.show();
+// ---- Speaking to the androids ----
+
+type Who = keyof typeof COUNTERS;
+const NAMES: Record<Who, string> = { librarian: "Liberace", registrar: "Aquinas", cataloguer: "Catalina" }, TITLES: Record<Who, string> = { librarian: "Liberace, the reference librarian", registrar: "Aquinas, the registrar", cataloguer: "Catalina, the cataloguer" };
+const servant = (k: Who) => (k === "librarian" ? librarian : k === "registrar" ? registrar : cataloguer);
+/** Open the menu of one of them, and turn a little if they would be out of sight or behind it. */
+function speak(k: Who, at: Vector3) {
   show(null);
-  if (Math.hypot(body.x, body.z) < 1.5 && visitor.y < 1) {
-    done();
-    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), mine = Math.atan2(visitor.z, visitor.x), gap = (DESK.gap[0] + 1) * STEP;
-    // Not across a lamp, and not across the opening.
-    const free = Array.from({ length: 72 }, (_, k) => (k / 72) * Math.PI * 2).filter((a) => Math.abs(wrap(a - gap)) > 0.62 && [1, 3, 5, 7, 11].every((n) => Math.abs(wrap(a - (n * Math.PI) / 6)) > 0.27)), a = free.reduce((x, y) => (Math.abs(wrap(y - mine)) < Math.abs(wrap(x - mine)) ? y : x));
-    const at: Point = [Math.cos(a) * 2.72, 0, Math.sin(a) * 2.72];
-    // The panel covers the right of the view, so look a little past them.
-    const aside = canvas.clientWidth > 900 ? 0.52 : 0;
-    await glide(at, new Vector3(Math.cos(a) * 1.03 + Math.sin(a) * aside, 1.24, Math.sin(a) * 1.03 - Math.cos(a) * aside));
-  } else void face(new Vector3(body.x, body.y + 1.35, body.z));
-  talk.show();
-  if (held) reader.slip("The librarian can take back the book you carry.", button("Hand it over", () => { reader.slip(null); void sendBack(); }));
+  if (k === "librarian") { alone(talk); talk.show(); if (held) reader.slip("The librarian can take back the book you carry.", button("Hand it over", () => { reader.slip(null); void sendBack(); })); }
+  else { const p = k === "registrar" ? office : workshop; alone(p); p.show(); }
+  // Into the middle of what the menu leaves free.
+  const edge = ($(k === "librarian" ? "talk" : k === "registrar" ? "office" : "workshop").getBoundingClientRect().left / canvas.clientWidth) * 2 - 1, free = edge > -0.5 ? edge : 1, seen = at.clone().project(camera); if (seen.z < 1 && seen.x > -0.85 && seen.x < free - 0.2 && Math.abs(seen.y) < 0.9) return;
+  const dx = at.x - camera.position.x, dz = at.z - camera.position.z, aside = ((1 - free) / 2) * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect; void face(new Vector3(at.x - dz * aside, at.y, at.z + dx * aside));
+}
+/** Ring for one of them. Their menu opens at once, and they come to their counter. */
+function ring(k: Who) {
+  const [x, z] = COUNTERS[k].at, far = Math.hypot(visitor.x, visitor.z) || 1; bells[k].ring(); servant(k).service.ring();
+  speak(k, k === "librarian" ? new Vector3((visitor.x / far) * 1.03, 1.3, (visitor.z / far) * 1.03) : new Vector3(x, 1.3, z));
+}
+/** Speak to one of them wherever they are. From farther away they only look up. */
+function hail(k: Who) { const { body } = servant(k); if (Math.hypot(visitor.x - body.x, visitor.y - body.y, visitor.z - body.z) > SPEAKING) return servant(k).look(1.8); speak(k, new Vector3(body.x, body.y + 1.3, body.z)); }
+/** What the bell is for, beside it, for whoever stands at the counter and has it before them. */
+let rung: Who | null = null;
+function advertise() {
+  const b = $("ring"), at = !down && !visitor.air && visitor.y < 1 && !reader.seated && !talk.open && !cards.open && !panels.some((p) => p.open) ? (Object.keys(COUNTERS) as Who[]).find((k) => COUNTERS[k].before(visitor.x, visitor.z)) : undefined, top = at && bells[at].middle, near = top && top.distanceTo(camera.position) < 3.3, v = near ? top.setY(top.y + 0.07).project(camera) : null;
+  rung = at && v && v.z < 1 && Math.abs(v.x) < 0.93 && Math.abs(v.y) < 0.9 ? at : null;
+  if (!rung) { if (!b.hidden) { if (document.activeElement === b) canvas.focus({ preventScroll: true }); b.hidden = true; } return; }
+  const text = `Ring for ${NAMES[rung]}`; if (b.textContent !== text) b.textContent = text; b.hidden = false;
+  b.style.transform = `translate(calc(${((v!.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px - 50%), calc(${((1 - v!.y) / 2 * canvas.clientHeight).toFixed(1)}px - 100%))`;
 }
 // ---- The Sorting Hall ----
 
 /** Go to one of its stations. The doors stay open on the way. The panel covers the right of the view, so look a little past things. */
 async function attend(place: Station) {
   if (reader.seated) await reader.close();
+  if (place === "counter") registrar.service.ring(); else if (place === "table") cataloguer.service.ring();          // as good as a bell
   await ashore(); done(); show(null);
   const [to, look] = STATIONS[place], dx = look[0] - to[0], dz = look[2] - to[2], far = Math.hypot(dx, dz) || 1, aside = canvas.clientWidth > 900 && panels.some((p) => p.open) ? 0.3 * far : 0;
   doors.held = true;
@@ -833,6 +845,8 @@ function engine(d: Vector3) {
   add(liftDoorAt(), [-0.5, 0, -0.35], [0.5, 2.1, 0.05], "The door to the Sorting Hall", () => { const [x, z] = sorted(M.door.t, 14.7), [u, v] = sorted(M.door.t, 20); return stroll([x, 0, z], new Vector3(u, 1.5, v)); });
   if (!things.length) return null; const [far, thing] = things.reduce((a, b) => (b[0] < a[0] ? b : a)); return far < 8 ? { book: null as Placed | null, ...thing() } : null;
 }
+/** Whether the one to whom an alcove belongs stands in it. */
+const resting = (name: string, t: number) => { const k = (Object.keys(NAMES) as Who[]).find((w) => NAMES[w].toUpperCase() === name), [x, z] = sorted(t, DEN.alcove.stand); return k !== undefined && Math.hypot(servant(k).body.x - x, servant(k).body.z - z) < 0.4; };
 /** The same in the Sorting Hall and in the androids' room. */
 function work(d: Vector3) {
   if (inWorks(visitor.x, visitor.z)) return engine(d);
@@ -841,8 +855,8 @@ function work(d: Vector3) {
   /** A table that follows the curve, as four boxes. */
   const curved = (q: { from: number; to: number; r0: number; r1: number; h: number }, low: number, says: string, act: () => unknown) => { for (let k = 0; k < 4; k++) { const w = (q.to - q.from) / 4, half = (w * Math.PI * q.r1) / 360; add(post(q.from + (k + 0.5) * w, 0), [-half, low, q.r0], [half, q.h, q.r1], says, act); } };
   const tray = trays.touch(p, d), book = cart.pick(p, d, 3.2); if (book) things.push([book.distance, { says: `${book.book.title} · ${book.book.site}`, act: () => show(book.book), book: book.book }]);
-  things.push([registrar.touch(p, d), on("Aquinas, the registrar", () => go("counter", office))], [cataloguer.touch(p, d), on("Catalina, the cataloguer", () => go("table", workshop, "find"))], [cart.touch(p, d) + 0.06, on("The cart: what has just come in", () => go("cart", office, "slips"))],
-    [tray.distance, on(["Quotes that wait for your signature", "Orders under way", "Orders that have arrived"][tray.tray], () => go("counter", office, "slips"))], [gauge.touch(p, d), on("How full the disk is", () => go("gauge", upkeep, "disk"))]);
+  for (const k of Object.keys(COUNTERS) as Who[]) things.push([servant(k).touch(p, d), on(TITLES[k], () => hail(k))], [bells[k].touch(p, d), on(`Ring for ${NAMES[k]}`, () => ring(k))]);
+  things.push([tray.distance, on(["Quotes that wait for your signature", "Orders under way", "Orders that have arrived"][tray.tray], () => go("counter", office, "slips"))], [gauge.touch(p, d), on("How full the disk is", () => go("gauge", upkeep, "disk"))]);
   curved(S.counter, 0, "Acquisitions: Aquinas's counter", () => go("counter", office)); curved(S.table, 0.6, "Cataloguing: Catalina's table", () => go("table", workshop)); curved(S.bench, 0.5, "The bindery: presses, and a stove for glue", tells("Here worn volumes are pressed and mended. The presses are copied from those of an old bindery."));
   add(registerAt(), [-0.45, -0.06, -0.3], [0.45, 0.12, 0.3], "The register of orders", () => go("register", office, "slips"));
   add(liftDoorAt(), [-0.5, 0, -0.3], [0.5, 2.1, 0.1], "The lift's machine room", () => enterWorks());
@@ -852,12 +866,12 @@ function work(d: Vector3) {
   add(post(S.scale.t, S.scale.r), [-0.45, 0, -0.45], [0.45, 1.5, 0.45], "A scale for crates", tells("A scale for crates, balanced at nothing."));
   add(post(DEN.stand.t, DEN.stand.r), [-0.35, 0.1, -0.35], [0.35, 1.75, 0.35], "An android that is not finished yet", tells("It has no name so far. When it is ready, one of the alcoves is free.", 7000));
   add(post(DEN.bench.t, DEN.bench.r), [-DEN.bench.w / 2, 0.6, -DEN.bench.d / 2], [DEN.bench.w / 2, 1.1, DEN.bench.d / 2], "A workbench: arms, lenses and a drawing", tells("The androids of the library are mended here, and the next one is being built."));
-  for (const [name, t] of DEN.alcoves) add(alcoveAt(t), [-DEN.alcove.w / 2, 0, 0], [DEN.alcove.w / 2, 2.25, DEN.alcove.d], name ? `${name[0]}${name.slice(1).toLowerCase()}'s alcove` : "An alcove without a name", tells(name ? `${name[0]}${name.slice(1).toLowerCase()}'s place to rest, with a plate to charge on. It is empty: ${name[0]}${name.slice(1).toLowerCase()} is at work.` : "It is kept for whoever comes next."));
+  for (const [name, t] of DEN.alcoves) add(alcoveAt(t), [-DEN.alcove.w / 2, 0, 0], [DEN.alcove.w / 2, 2.25, DEN.alcove.d], name ? `${name[0]}${name.slice(1).toLowerCase()}'s alcove` : "An alcove without a name", tells(name ? `${name[0]}${name.slice(1).toLowerCase()}'s place to rest, with a plate to charge on. ${resting(name, t) ? `${name[0]}${name.slice(1).toLowerCase()} is resting.` : `It is empty: ${name[0]}${name.slice(1).toLowerCase()} is at work.`}` : "It is kept for whoever comes next."));
   { const { t, r, w, d: deep } = DEN.seat, [x, z] = sorted(t, r + deep / 2 + 0.36); add(post(t, r), [-w / 2, 0, -deep / 2], [w / 2, 0.95, deep / 2], "A seat across from the alcoves: sit down", () => sit([x, 0, z], Math.PI / 2 - outwardly(t), 0.42, 0.44)); }
-  if (!things.length) return null; const [far, thing] = things.reduce((a, b) => (b[0] < a[0] ? b : a));
+  // The cart says nothing of itself, and hides what is behind it.
+  if (!things.length) return null; const [far, thing] = things.reduce((a, b) => (b[0] < a[0] ? b : a)); if (cart.touch(p, d) + 0.06 < far) return null;
   return far < 7 ? { book: null as Placed | null, ...thing } : null;
 }
-const BELL = frame(1.75, 2.02, DESK.height);
 /** Go to a seat on foot and sit down in it. `at`: where one stands before it; the seat is `deep` behind that place. */
 async function sit(at: Point, look: number, deep: number, down_: number) {
   done(); visitor.rest = null; const way = trek(feet(), at); if (way && Math.hypot(at[0] - visitor.x, at[2] - visitor.z) > 0.25 && !await follow(new Way(way))) return;
@@ -1035,8 +1049,8 @@ function meet(d: Vector3): { book: Placed | null; says: string; act: () => void;
   if (visitor.y < 1 && inHall(visitor.x, visitor.z)) return work(d);
   if (inLift(visitor.x, visitor.z) && d.x < 0.82 * Math.hypot(d.x, d.z)) return { book: null, says: "The buttons of the lift: up to the sun room, or down to the Closed Stacks", act: choose };
   const steps = pointed(feet(), camera.position.toArray(), d), book = pick(placed, camera.position, d, 3.2), person = librarian.touch(camera.position, d);
-  if (person < Math.min(9, book?.distance ?? 9)) return { book: null, says: "The reference librarian", act: () => void consult() };
-  if (hitBox(BELL, [-0.07, 0, -0.07], [0.07, 0.1, 0.07], camera.position, d) < 6) return { book: null, says: "The bell: ring for the librarian", act: () => void consult() };
+  if (person < Math.min(9, book?.distance ?? 9)) return { book: null, says: TITLES.librarian, act: () => hail("librarian") };
+  if (bells.librarian.touch(camera.position, d) < 6) return { book: null, says: "Ring for Liberace", act: () => ring("librarian") };
   if (steps && steps.far < (book?.distance ?? 99)) return { book: null, says: steps.up ? "The stair: up to the gallery" : "The stair: down to the ground floor", act: () => void climb(steps.up) };
   if (book) return { book: book.book, says: `${book.book.title} · ${book.book.site}`, act: () => show(book.book) };
   const cab = cards.touch(camera.position, d);
@@ -1176,6 +1190,7 @@ function controls() {
   $("home").addEventListener("click", () => { if (visitor.flying) { void disembark(); canvas.focus({ preventScroll: true }); } else if (homing || travelling || outing) skip(); else void homeward(); });
   for (const [id, act] of [["lamps", headlights], ["craft", vanish]] as const) $(id).addEventListener("click", () => { act(); canvas.focus({ preventScroll: true }); });
   $("onto").addEventListener("click", () => { const o = onward(); if (o) { const was = sought; void venture(o.w).then(() => { if (o.w !== was) sought = was; }); } });
+  $("ring").addEventListener("click", () => { if (rung) ring(rung); });
   $("back").addEventListener("click", () => { dismiss(); canvas.focus(); });
   $("read").addEventListener("click", () => { if (chosen) void reader.order({ id: chosen.id }); else if (spine) { const v = spine; void open_(v, v.known).catch((e) => tell((e as Error).message)); } });
   $("carry").addEventListener("click", () => void carry().catch((e) => tell((e as Error).message))); $("return").addEventListener("click", () => void sendBack()); $("r-take").addEventListener("click", () => void takeUp().catch((e) => tell((e as Error).message)));
@@ -1246,7 +1261,7 @@ async function open() {
   dust();
   motion.still = Boolean(settings.still); visitor.stoops = Boolean(settings.bend);
   hand = new Hand(); lectern = new Lectern(); guide = new Guide(); librarian = new Librarian(shelves, lectern);
-  gates = [0, 1, 2, 3].map((k) => new Doors((k * Math.PI) / 2, (kind) => outside.skin(kind))); doors = gates[1]; slings = new Slings(); turrets = new TurretDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); goods = new GoodsDoor(); cart = new Cart(gl); trays = new Trays(); carrier = new Carrier(); gauge = new Gauge(); registrar = new Registrar(cart, goods); entrance = new Entrance(); hatchway = new LiftDoor(); front = new FrontDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); pane = new ShaftWindow(); cataloguer = new Cataloguer(); meeting = new Meeting(registrar, cataloguer);
+  gates = [0, 1, 2, 3].map((k) => new Doors((k * Math.PI) / 2, (kind) => outside.skin(kind))); doors = gates[1]; slings = new Slings(); turrets = new TurretDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); goods = new GoodsDoor(); cart = new Cart(gl); trays = new Trays(); bells = { librarian: new Bell(BELLS.librarian(), false), registrar: new Bell(BELLS.registrar(), true), cataloguer: new Bell(BELLS.cataloguer(), true) }; carrier = new Carrier(); gauge = new Gauge(); registrar = new Registrar(cart, goods); entrance = new Entrance(); hatchway = new LiftDoor(); front = new FrontDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); pane = new ShaftWindow(); cataloguer = new Cataloguer(); meeting = new Meeting(registrar, cataloguer);
   reader = new Reader(lectern, { approach, settings, keep, said, changed, shelved: (id) => shelves.find(id), lay: () => { offered = null; return librarian.lay(); }, unwanted: () => librarian.stop(), compare: (a, b) => void compare.show(a, b),
     asked(o) {
       if (!o.mine && isHeld(o)) { void readHeld(); return false; }
@@ -1293,8 +1308,8 @@ async function open() {
   /** Whatever moves by itself goes on for a moment. */
   const world = (dt: number) => {
     spare.time = !cut.on && !hash.has("reach"); lamps(dt); stage.advanceTweens(dt); lectern.update(dt); if (visitor.riding && down) visitor.air!.set(visitor.x, lift.y + EYE, visitor.z);
-    const who = down ? { x: 99, y: -99, z: 99, eye: AWAY, seated: false, talking: talk.open } : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.y, z: camera.position.z, eye: camera.position, seated: reader.seated, talking: talk.open };
-    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); meeting.update(dt); for (const g of gates) g.update(dt, who); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
+    const who = down ? { x: 99, y: -99, z: 99, eye: AWAY, seated: false, talking: talk.open } : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.y, z: camera.position.z, eye: camera.position, way: facing, seated: reader.seated, talking: talk.open };
+    librarian.update(dt, who); registrar.update(dt, who, office.open); cataloguer.update(dt, who, workshop.open); meeting.update(dt); for (const b of Object.values(bells)) b.update(dt); for (const g of gates) g.update(dt, who, librarian.body); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
     if (playing) { last = now; playing(now); if (!stopped) requestAnimationFrame(loop); return; }
@@ -1314,11 +1329,11 @@ async function open() {
       looked = now; offer();
       const aimed = byKeys || Math.abs(mouse.x) <= 1 || document.pointerLockElement === canvas, page = reader.seated && aimed ? reader.under(camera.position, ray()) : null, met = !reader.seated && !visitor.air && aimed ? meet(ray()) : null;
       over = met?.book ?? null; canvas.classList.toggle("over", !!met || !!page); canvas.classList.toggle("link", !!page?.link);
-      const text = page?.link ? page.link.url ? `Request ${page.link.url}` : `To page ${page.link.page}` : met && !chosen && !spine ? met.says : "";
+      const text = met && !$("ring").hidden && met.says === $("ring").textContent ? "" : page?.link ? page.link.url ? `Request ${page.link.url}` : `To page ${page.link.page}` : met && !chosen && !spine ? met.says : "";
       if ($("caption").textContent !== text) $("caption").textContent = text;
     }
     recorder.add(dt, () => { const at = down ? eye : camera.position, way = camera.getWorldDirection(new Vector3()); return { at: at.toArray(), way: way.toArray(), fov: camera.fov, hour: settings.hour, portals: Boolean(settings.portals), flying: visitor.flying, ...(down && { car: [lift.y, lift.open] as [number, number] }) }; });
-    linger(now); hand.update(dt, down ? eye.x : camera.position.x, down ? eye.z : camera.position.z, visitor.yaw, visitor.pitch, !visitor.air, camera.aspect, down ? "dusk" : settings.hour);
+    advertise(); linger(now); hand.update(dt, down ? eye.x : camera.position.x, down ? eye.z : camera.position.z, visitor.yaw, visitor.pitch, !visitor.air, camera.aspect, down ? "dusk" : settings.hour);
     draw();
     if (!stopped) requestAnimationFrame(loop);
   };
@@ -1373,6 +1388,6 @@ async function open() {
     on(x: number, y: number, z: number) { const p = new Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * canvas.clientWidth, (1 - p.y) / 2 * canvas.clientHeight]; },
     /** Whether nothing is left of what was put off when the page opened. */ get whole() { return !owed; },
     get frames() { return gl.info.render.frame; },
-    visitor, settings, lectern, librarian, registrar, cataloguer, meeting, cart, goods, trays, carrier, slings, gauge, stage, bring: (id: number) => bring(shelves.find(id)!), seat, reader, cards, talk, consult, guide, lead: (id: number) => lead(shelves.find(id)!), whisk: (id: number) => whisk(shelves.find(id)!), approach } });
+    visitor, settings, lectern, librarian, registrar, cataloguer, meeting, bells, cart, goods, trays, carrier, slings, gauge, stage, bring: (id: number) => bring(shelves.find(id)!), seat, reader, cards, talk, ring, hail, guide, lead: (id: number) => lead(shelves.find(id)!), whisk: (id: number) => whisk(shelves.find(id)!), approach } });
 }
 open().catch(fail);

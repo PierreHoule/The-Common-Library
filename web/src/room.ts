@@ -409,10 +409,8 @@ function desk(P: Parts, r: () => number) {
     P.brass.lathe([[0.021, 0.436], [0.02, 0.45], [0.008, 0.458], [0.011, 0.475], [0, 0.482]], 12, l);
     P.glow.lathe([[0, 0.325], [0.018, 0.335], [0.024, 0.36], [0.015, 0.39], [0, 0.4]], 10, l, { extra: [1, 0] });
   }
-  // A bell and a tray for slips.
-  const bell = frame(1.75, 2.02, h);
-  P.oak.lathe([[0.055, 0], [0.055, 0.014], [0.0, 0.016]], 20, bell, f());
-  P.brass.lathe([[0.046, 0.022], [0.047, 0.026], [0.04, 0.046], [0.02, 0.058], [0.006, 0.061], [0.006, 0.07], [0, 0.074]], 22, bell);
+  // A tray for slips. The bell beside it is in fittings.ts; its foot was cut from the same board, so the grain of what follows stays as it was.
+  f();
   const tray = frame(1.3, 1.96, h);
   P.oak.box(0, 0.006, 0, 0.36, 0.012, 0.25, tray, f());
   for (const s of [-1, 1]) { P.oak.box(s * 0.175, 0.025, 0, 0.012, 0.04, 0.25, tray, f()); P.oak.box(0, 0.025, s * 0.12, 0.36, 0.04, 0.012, tray, f()); }

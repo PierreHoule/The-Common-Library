@@ -10,7 +10,7 @@ import { opens, DECK, OUT, TURRET, TURRETS } from "./ring.ts";
 import { move } from "./room.ts";
 import { door, frontAt, frontLeaf, kit, TURRET_DOORS, turretSide } from "./shell.ts";
 import { BOOK_VERTEX } from "./shaders.ts";
-import { ANNEXE, WITHIN, hitBox, mix, motion, place, put, smooth, surface, tex, tween } from "./stage.ts";
+import { ANNEXE, ROTUNDA, WITHIN, hitBox, mix, motion, place, put, smooth, surface, tex, tween } from "./stage.ts";
 import { bent, pipes, rail, RAIL_HIGH } from "./sorting.ts";
 import { SORTING, spot, WAYS } from "./sortingplan.ts";
 import { others } from "./walk.ts";
@@ -19,6 +19,26 @@ const UP = new Vector3(0, 1, 0), I = new Matrix4(), turnX = (a: number) => new M
 /** For whatever takes the light of the Sorting Hall, wherever it is. */
 const HALL = { uHall: { value: 1 } };
 const made = (kind: string, fill: (p: Part) => void, own = {}) => { const p = new Part(); fill(p); return put(p.geometry(), surface(kind, { oak: [tex.oak], leather: [tex.leather] }[kind] ?? [tex.stone], own), undefined, ANNEXE); };
+
+// ---- Bells ----
+
+const DOME: [number, number][] = [[0.0435, 0.0268], [0.0455, 0.0256], [0.0478, 0.026], [0.0486, 0.0274], [0.0482, 0.0288], [0.0466, 0.0304], ...Array.from({ length: 19 }, (_, k): [number, number] => { const a = (k / 18) * 1.39; return [0.0462 * Math.cos(a) ** 0.92, 0.0318 + 0.0352 * Math.sin(a)]; }), [0.0092, 0.0668], [0.0096, 0.0682], [0.0088, 0.0698], [0.0062, 0.0704], [0, 0.0705]];
+/** A bell on a counter: a dome of brass over an oak foot, and a button that goes down when it is rung. */
+export class Bell {
+  private button: Mesh; private at: Matrix4; private since = 9;
+  constructor(at: Matrix4, hall: boolean) {
+    const of = (kind: string, fill: (p: Part) => void) => { const p = new Part(); fill(p); const mesh = put(p.geometry(), surface(kind, [kind === "oak" ? tex.oak : tex.stone], hall ? HALL : {}), undefined, hall ? ANNEXE : ROTUNDA); place(mesh, at); return mesh; }; this.at = at;
+    of("oak", (p) => p.lathe([[0.0585, 0], [0.0615, 0.0015], [0.062, 0.005], [0.0605, 0.0085], [0.0575, 0.0105], [0.0565, 0.0112], [0.0562, 0.0135], [0.0545, 0.0165], [0.0515, 0.0178], [0.049, 0.0181], [0, 0.0182]], 56, I, { seed: 0.37 }));
+    of("brass", (p) => { p.lathe([[0.0495, 0.018], [0.0505, 0.0192], [0.0498, 0.0206], [0.047, 0.0216], [0.03, 0.022], [0, 0.022]], 56, I); p.lathe([[0.036, 0.0215], [0.036, 0.03]], 24, I); p.lathe(DOME, 64, I); });
+    this.button = of("brass", (p) => p.lathe([[0.0042, -0.006], [0.0042, 0.0045], [0.0078, 0.0052], [0.0104, 0.0064], [0.011, 0.0082], [0.0102, 0.0102], [0.0078, 0.0118], [0.004, 0.0127], [0, 0.0129]], 32, move(0, 0.0705, 0)));
+  }
+  ring() { this.since = 0; }
+  /** Down at once, and up again more slowly. */
+  update(dt: number) { if (this.since > 1) return; this.since += dt; const t = this.since; place(this.button, this.at.clone().multiply(move(0, -0.0042 * (t < 0.07 ? t / 0.07 : Math.max(0, 1 - (t - 0.12) / 0.2) ** (t < 0.12 ? 0 : 1)), 0))); }
+  /** The middle of its dome. */
+  get middle() { return new Vector3(0, 0.05, 0).applyMatrix4(this.at); }
+  touch(from: Vector3, dir: Vector3) { return hitBox(this.at, [-0.07, 0, -0.07], [0.07, 0.1, 0.07], from, dir); }
+}
 
 // ---- Doors ----
 
@@ -57,8 +77,9 @@ export class Doors {
   /** Whether they are looked at from the wing. */
   from(within: boolean) { for (const l of this.leaves) for (const [k, m] of l.entries()) m.visible = (k > 1) === within; }
   private settle() { if (this.blind) this.blind.visible = this.open === 0;  this.leaves.forEach((l, k) => { const s = k ? -1 : 1; for (const m of l) place(m, this.turn.clone().multiply(move(-s * WING.door.w / 2, 0, WING.z0 - 0.03)).multiply(turnY(-s * 2.12 * smooth(this.open)))); }); }
-  update(dt: number, who: { x: number; z: number; y: number }) {
-    const c = Math.cos(this.g), s = Math.sin(this.g), out = who.x * c + who.z * s, near = Math.abs(out - WING.z0) < 2.5 && Math.abs(-who.x * s + who.z * c) < 2 && who.y < 1 && who.y > -1, want = near || this.held ? 1 : 0, was = this.open;
+  /** `all`: everybody for whom they open. */
+  update(dt: number, ...all: { x: number; z: number; y: number }[]) {
+    const c = Math.cos(this.g), s = Math.sin(this.g), near = all.some((who) => Math.abs(who.x * c + who.z * s - WING.z0) < 2.5 && Math.abs(-who.x * s + who.z * c) < 2 && who.y < 1 && who.y > -1), want = near || this.held ? 1 : 0, was = this.open;
     this.open = motion.still ? want : want > was ? Math.min(1, was + dt / 1.1) : Math.max(0, was - dt / 1.7);
     if (this.open !== was) this.settle();
   }
@@ -157,9 +178,11 @@ export class Cart {
     this.meshes = [made("oak", (p) => {
       for (const s of [-1, 1]) { p.box(s * (w / 2 - 0.02), h / 2 + 0.05, 0, 0.032, h - 0.16, d - 0.06, I, f({ grain: 1, bevel: 0.008 })); p.box(s * (w / 2 - 0.02), h - 0.02, 0, 0.045, 0.05, d, I, f({ grain: 2, bevel: 0.016 })); for (const z of [-1, 1]) p.box(s * (w / 2 - 0.02), h / 2 + 0.03, z * (d / 2 - 0.03), 0.045, h - 0.13, 0.045, I, f({ grain: 1, bevel: 0.008 })); }
       for (const y of ROWS) { p.box(0, y - 0.012, 0, w - 0.06, 0.024, d - 0.05, I, f({ bevel: 0.006 })); for (const z of [-1, 1]) p.box(0, y - 0.002, z * (d / 2 - 0.028), w - 0.07, 0.036, 0.014, I, f({ bevel: 0.004 })); }
+      // Two beams beneath the lowest shelf, from which the casters hang.
+      for (const s of [-1, 1]) p.box(s * (w / 2 - 0.1), (0.176 + ROWS[0] - 0.022) / 2, 0, 0.1, ROWS[0] - 0.022 - 0.176, d - 0.07, I, f({ grain: 2, bevel: 0.007 }));
       p.box(0, 0.71, 0, w - 0.06, 0.82, 0.02, I, f({ bevel: 0.004 })); p.box(0, h - 0.045, 0, w - 0.05, 0.026, d - 0.08, I, f({ bevel: 0.008 }));
     }, HALL), made("brass", (p) => {
-      for (const s of [-1, 1]) { p.tube([[s * (w / 2), 0.9, -0.14], [s * (w / 2 + 0.05), 0.91, -0.13], [s * (w / 2 + 0.05), 0.91, 0.13], [s * (w / 2), 0.9, 0.14]], 0.011, 9, I); for (const z of [-1, 1]) { const c = move(s * (w / 2 - 0.1), 0, z * (d / 2 - 0.06)); p.lathe([[0, -0.016], [0.05, -0.016], [0.058, -0.008], [0.058, 0.008], [0.05, 0.016], [0, 0.016]], 22, c.clone().multiply(move(0, 0.058, 0)).multiply(turnX(Math.PI / 2))); p.tube([[0, 0.058, -0.024], [0, 0.125, -0.024], [0, 0.14, 0], [0, 0.17, 0]], 0.009, 7, c); p.tube([[0, 0.058, 0.024], [0, 0.125, 0.024], [0, 0.14, 0]], 0.009, 7, c); } }
+      for (const s of [-1, 1]) { p.tube([[s * (w / 2), 0.9, -0.14], [s * (w / 2 + 0.05), 0.91, -0.13], [s * (w / 2 + 0.05), 0.91, 0.13], [s * (w / 2), 0.9, 0.14]], 0.011, 9, I); for (const z of [-1, 1]) { const c = move(s * (w / 2 - 0.1), 0, z * (d / 2 - 0.06)); p.lathe([[0, -0.016], [0.05, -0.016], [0.058, -0.008], [0.058, 0.008], [0.05, 0.016], [0, 0.016]], 22, c.clone().multiply(move(0, 0.058, 0)).multiply(turnX(Math.PI / 2))); p.tube([[0, 0.058, -0.024], [0, 0.118, -0.024], [0, 0.136, -0.012], [0, 0.14, 0], [0, 0.136, 0.012], [0, 0.118, 0.024], [0, 0.058, 0.024]], 0.008, 9, c); p.lathe([[0.016, 0.132], [0.018, 0.14], [0.018, 0.15], [0.012, 0.155], [0.012, 0.164], [0.03, 0.166], [0.034, 0.169], [0.034, 0.1775], [0, 0.1775]], 20, c); p.lathe([[0, -0.031], [0.009, -0.031], [0.012, -0.027], [0.012, 0.027], [0.009, 0.031], [0, 0.031]], 14, c.clone().multiply(move(0, 0.058, 0)).multiply(turnX(Math.PI / 2))); } }
       p.box(0, h - 0.13, d / 2 - 0.042, 0.2, 0.05, 0.004, I, { bevel: 0.001 });
     }, HALL)];
     others.push(...this.stops);

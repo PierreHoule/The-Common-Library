@@ -46,7 +46,7 @@ def test_a_book_is_asked_for_and_brought(tab):
 
 def test_errands_from_the_gallery_and_changes_of_mind(tab):
     still(tab)
-    tab.evaluate("room.consult()")
+    tab.evaluate("room.ring('librarian')")
     until(tab, "room.talk.open")
     say(tab, "bring me C-3")                                                 # upstairs
     until(tab, OPEN)
@@ -150,7 +150,7 @@ def test_a_book_from_the_shelves_is_carried_up_the_stair_and_handed_back(tab):
     tab.evaluate("void room.climb(true)")
     until(tab, "room.visitor.y === 3.3 && !room.visitor.rail", 30)
     assert tab.is_visible("#held")
-    tab.evaluate("void room.consult()")
+    tab.evaluate("room.ring('librarian')")
     until(tab, "document.querySelector('#slip').innerText.includes('Hand it over')", 15)
     tab.get_by_role("button", name="Hand it over").click()
     until(tab, "!room.held", 5)
@@ -161,3 +161,25 @@ def test_a_book_from_the_shelves_is_carried_up_the_stair_and_handed_back(tab):
     until(tab, "room.held?.id === 1", 10)
     tab.evaluate("void room.reader.order({ id: 1 })")
     until(tab, "room.reader.seated && !room.held", 20)
+
+
+def test_at_night_it_rests_in_its_alcove_until_the_bell_rings(tab):
+    tab.evaluate("() => { document.querySelector('#settings').hidden = false; }")
+    tab.click("input[value=night]")
+    until(tab, "room.settings.hour === 'night'", 15)
+    tab.wait_for_timeout(3000)                                               # the light changes little by little
+    tab.keyboard.press("Escape")
+    resting = "Math.hypot(room.librarian.body.x, room.librarian.body.z) > 11 && room.librarian.asleep"
+    tab.evaluate("() => { const l = room.librarian; Object.assign(l.body, { x: 6, z: 11.5 }); room.place([10.2, 0, 7.4], 2.4, -0.1); l.rest(); }")
+    until(tab, resting, 40)
+    tab.evaluate("room.hail('librarian')")                                   # a word on the spot: it listens, and stays where it is
+    until(tab, "room.talk.open && room.librarian.service.attended")
+    assert tab.evaluate(f"{resting} && !room.librarian.service.wanted")
+    tab.keyboard.press("Escape")
+    tab.wait_for_timeout(1500)                                               # the view has turned to it by then
+    tab.evaluate("room.place([0, 0, 2.9], 0, -0.3)")
+    until(tab, "!document.querySelector('#ring').hidden")
+    assert tab.inner_text("#ring") == "Ring for Liberace"
+    tab.click("#ring")
+    assert tab.is_visible("#talk")                                           # one can ask at once, while it is still on its way
+    until(tab, "Math.hypot(room.librarian.body.x, room.librarian.body.z) < 1.2", 60)

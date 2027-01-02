@@ -8,10 +8,12 @@ import { frame } from "./build.ts";
 import type { Placed, Shelves } from "./books.ts";
 import { Hoist } from "./hoist.ts";
 import type { Lectern } from "./lectern.ts";
-import { CASE, DESK, GALLERY, HOIST, LECTERN } from "./plan.ts";
-import { Mover, rounded, spare, wrap, type Trip, type Visitor } from "./mover.ts";
+import { CASE, DESK, GALLERY, HOIST, LECTERN, WING } from "./plan.ts";
+import { Mover, night, rounded, spare, wrap, type Trip, type Visitor } from "./mover.ts";
 import { before, route, type Point } from "./route.ts";
-import { hitBox, mix, motion, smooth, tween } from "./stage.ts";
+import { COUNTERS, Service } from "./service.ts";
+import { DEN, inward, spot } from "./sortingplan.ts";
+import { ANNEXE, hitBox, mix, motion, ROTUNDA, smooth, tween } from "./stage.ts";
 import { depths, Tome, type Binding } from "./tome.ts";
 import { floor, others } from "./walk.ts";
 
@@ -31,6 +33,10 @@ export class Librarian extends Mover {
   searching = false;
   /** Taking the book back, because it is no longer wanted. */
   returning = false;
+  /** When they come to your side of the desk, and when they attend to somebody where they are. */
+  readonly service = new Service(COUNTERS.librarian);
+  /** In their alcove, or on the way there or back. */
+  resting = false; private asleep = false; /** Seconds since anybody wanted anything. */ private quiet = 0; /** So many seconds more they look up at somebody. */ private up = 0;
   /** Has an errand, begun or not. */
   private called = false;
   /** Over the lectern with a book. That is not broken off half way. */
@@ -58,6 +64,18 @@ export class Librarian extends Mover {
     this.tail = all.then(() => { if (ok()) { this.doing = "nothing"; this.called = false; void this.home(); } }, console.error);
     return all;
   }
+  /** Look up for a moment. */
+  look(seconds: number) { this.up = seconds; }
+  /** At night, when nobody has wanted anything for a while, they go to their alcove in the androids' room. The bell fetches them from there, or an errand. */
+  private rest() {
+    const mine = this.errand, ok = () => mine === this.errand && this.drowsy(0), place = (r: number): Point => { const [x, z] = spot(DEN.alcoves[2][1], r); return [x, 0, z]; }, before = place(11.35), within = place(DEN.alcove.stand), front = inward(DEN.alcoves[2][1]); this.resting = true;
+    this.tail = (async () => {
+      if (await this.go(before, front, ok) && ok()) { await this.follow([before, within], front, true); this.asleep = true; await this.until(() => !ok()); this.asleep = false; await this.follow([within, before], front, true); }
+      this.resting = false; if (mine === this.errand) void this.home();
+    })().catch(console.error);
+  }
+  /** Whether it is a time to rest. Somebody who reads at the lectern keeps them up. */
+  private drowsy(seconds: number) { return night() && this.quiet >= seconds && !this.service.wanted && !this.busy && !motion.still && spare.time; }
   /** Leave whatever they are doing. */
   stop() { if (this.busy) void this.run(async () => null); }
   /** On the tray, or on its way to it. */
@@ -244,15 +262,21 @@ export class Librarian extends Mover {
   async wonder() { await tween(1.4, (k) => { this.bob.roll = Math.sin(Math.PI * Math.min(1, k * 1.2)) * 0.16; }); }
 
   update(dt: number, who: Visitor) {
-    const { body } = this, now = performance.now() / 1000;
+    const { body, service } = this, now = performance.now() / 1000;
     this.still = Math.hypot(who.x - this.who.x, who.z - this.who.z) < 0.01 ? this.still + dt : 0;
-    this.who = who;
+    this.who = who; service.update(dt, who, body, who.talking, Math.hypot(body.x, body.z) > 8.4 ? 6 : 14); body.room(body.z > WING.seam || (Math.hypot(body.x, body.z) > 8.4 && body.x > 1.5 && body.z > 1.5) ? ANNEXE : ROTUNDA);
+    const far = Math.hypot(who.x, who.z), heard = spare.time ? service.heeds : who.talking, near = spare.time ? service.heeds : who.y < 1 && far < 4.6 && !who.seated, awake = near || heard || this.busy;
+    this.quiet = awake || (who.seated && far < 13) ? 0 : this.quiet + dt;
+    // On the way to the alcove, or in it: whoever speaks to them has their attention, and then they go on. The bell turns them back.
+    const t_ = this.trip; this.listen(this.resting && service.attended && !service.wanted && !this.busy, this.asleep ? inward(DEN.alcoves[2][1]) : t_?.plain ? body.heading : null, service.wanted || this.busy);
+    if (this.resting && !this.asleep && t_ && !t_.plain && !this.drowsy(0) && !this.paused) t_.halt = true;
     this.advance(dt);
-    const far = Math.hypot(who.x, who.z), near = who.y < 1 && far < 4.6 && !who.seated, awake = near || who.talking || this.busy;
+    if (spare.time && !awake && !this.asleep && service.glance(dt, who, body)) this.up = 1.3 + Math.random() * 0.7; this.up = Math.max(0, this.up - dt);
     // At the desk, stand across it from the visitor, but not behind a lamp nor in the opening.
-    if (!this.trip && !this.busy && body.y < 0.1 && Math.hypot(body.x, body.z) < 1.4) {
+    const desk = !this.trip && !this.busy && !this.resting && body.y < 0.1 && Math.hypot(body.x, body.z) < 1.4; if (desk && this.drowsy(75)) this.rest();
+    else if (desk) {
       const mine = Math.atan2(body.z, body.x);
-      if ((near || who.talking) && far > 1.9 && this.still > 0.7) {
+      if ((near || heard) && far > 1.9 && this.still > 0.7) {
         const theirs = Math.atan2(who.z, who.x);
         if (Math.abs(wrap(theirs - mine)) > 0.42) {
           let best = mine, off = Infinity;
@@ -260,7 +284,7 @@ export class Librarian extends Mover {
           if (Math.abs(wrap(best - mine)) > 0.12) void this.shuffle(best);
         }
       }
-      if (near || who.talking) this.face = Math.atan2(who.x - body.x, who.z - body.z);
+      if (near || heard) this.face = Math.atan2(who.x - body.x, who.z - body.z);
       // When nobody is there they go to another part of the desk from time to time, and look out from it.
       else if (!awake && !motion.still && spare.time && (this.roam -= dt) < 0) {
         this.roam = 35 + Math.random() * 60; const free = Array.from({ length: 36 }, (_, k) => (k / 36) * TAU).filter((a) => Math.min(...[1, 3, 5, 7, 11].map((n) => Math.abs(wrap(a - (n * Math.PI) / 6)))) > 0.24 && Math.abs(wrap(a - (DESK.gap[0] + 1) * (TAU / 24))) > 0.5 && Math.abs(wrap(a - mine)) > 0.6), a = free[Math.floor(Math.random() * free.length)];
@@ -272,15 +296,16 @@ export class Librarian extends Mover {
     const t = this.trip, passing = Math.hypot(who.x - body.x, who.z - body.z) < 2.4 && Math.abs(who.y - body.y) < 1;
     let at = this.gaze;
     if (!at && t && t.way.length > 25) { const p = t.way[Math.min(t.way.length - 1, Math.floor(t.at) + 45)]; at = passing ? who.eye : new Vector3(p[0], body.y + 1.05, p[2]); }
-    if (!at && awake) at = who.eye;
+    if (!at && (awake || this.up > 0)) at = who.eye;
     if (!at) {
       if (now > this.idle.next) { this.idle.next = now + 5 + Math.random() * 9; const a = body.heading + (Math.random() - 0.5) * 1.5, low = Math.random() < 0.7; this.idle.at.set(body.x + Math.sin(a) * (low ? 0.95 : 5), low ? 1.08 : 1 + Math.random() * 3.5, body.z + Math.cos(a) * (low ? 0.95 : 5)); }
       at = this.idle.at;
     }
     const aim = body.aim(at);
     body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; body.want.roll = this.bob.roll;
-    body.want.light = this.searching ? 0.8 : this.gaze ? 1.15 : who.talking || near ? 0.46 : awake ? 0.8 : 0.36;       // softer when it is a face that they look at
-    body.want.iris = this.searching ? 0.3 : this.gaze ? 0.62 : awake ? 0.78 : 0.45;
+    const low = this.asleep && !this.paused;
+    body.want.light = low ? 0.2 : this.searching ? 0.8 : this.gaze ? 1.15 : heard || near ? 0.46 : awake ? 0.8 : 0.36;       // softer when it is a face that they look at
+    body.want.iris = low ? 0.25 : this.searching ? 0.3 : this.gaze ? 0.62 : awake ? 0.78 : 0.45;
     body.want.dial = this.searching ? DIAL.search + 0.1 * Math.sin(now * 5) : this.doing === "fetching" || this.carrying ? DIAL.fetch : this.doing === "guiding" ? DIAL.guide : awake ? DIAL.listen : DIAL.rest;
     body.update(dt);
     if (this.carrying && !this.hold.free) this.tome.at(this.lying());

@@ -95,7 +95,7 @@ Most files begin with a few lines that say what they are for. Each part of the h
 
 To do only the observatory, run `node bake/stars.ts 768` in the folder `web`. Files with new names are only found after the library has been started again.
 
-**Androids.** `automaton.ts` is the body they share and `mover.ts` how they get about. `librarian.ts` is Liberace at the desk, `staff.ts` Aquinas and Catalina. What they do when nobody needs them is there too (`hobby`, `rest` and `Meeting`); a visitor or a real order always comes first. What they say is in `speech.ts` and `lines.ts`, in English and French. What the librarian understands is in `librarian.py`.
+**Androids.** `automaton.ts` is the body they share and `mover.ts` how they get about. `librarian.ts` is Liberace at the desk, `staff.ts` Aquinas and Catalina. What they do when nobody needs them is there too (`hobby`, `rest` and `Meeting`); a real order always comes first. `service.ts` decides when they come to a visitor: for the bell on their counter, for somebody who stands before it for ten seconds, or on the spot for a click nearby. A new habit only has to ask it whether the android is wanted. What they say is in `speech.ts` and `lines.ts`, in English and French. What the librarian understands is in `librarian.py`.
 
 **Paths for the camera.** A file in `paths` says where the eye is and what it looks at, at a few moments. `filmplan.ts` draws a smooth line through them, `film.ts` moves the eye along it by a clock of its own, and `player.ts` has the bar and the keys. This is all it takes:
 

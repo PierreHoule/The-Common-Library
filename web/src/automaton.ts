@@ -251,6 +251,8 @@ export class Automaton {
   }
   /** Pincers, for whoever goes about with nothing to carry. They are seen only then. */
   hands() { if (this.parts.palm0) return; for (const s of [0, 1]) { this.parts[`palm${s}`] = this.part(palm); for (const k of [0, 1]) for (const j of [0, 1] as const) this.parts[`finger${s}${k}${j}`] = this.part((p) => finger(p, j)); } this.set(); }
+  /** Whoever goes from one room to another is drawn with the one they are in. */
+  room(layer: number) { if (!this.parts.ball.layers.isEnabled(layer)) for (const m of this.meshes) m.layers.set(layer); }
   /** All they are made of. */
   get meshes() { return Object.values(this.parts); }
   get ahead() { return new Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)); }

@@ -463,13 +463,22 @@ def test_with_the_cart_the_registrar_waits_for_whoever_stands_in_the_way(tab):
     assert tab.evaluate("[room.cart.x, room.cart.z]") == pytest.approx([11.92, 17.29], abs=0.05)
 
 
-def test_left_alone_the_two_talk_by_lantern_and_go_back_when_somebody_comes(tab):
-    tab.evaluate("() => { room.settings.still = room.stage.motion.still = false; room.place([0, 0, 17.2], Math.PI); }")
-    until(tab, "(() => { if (!room.registrar.idle || !room.cataloguer.idle) return false; void room.meeting.hold(2); return true; })()", 60)
+def test_the_two_talk_by_lantern_before_whoever_looks_on_and_come_for_the_bell(tab):
+    tab.evaluate("() => { room.settings.still = room.stage.motion.still = false; room.place([0, 0, 23.0], Math.PI); }")
+    until(tab, "(() => { if (!room.registrar.idle || !room.cataloguer.idle) return false; void room.meeting.hold(4); return true; })()", 60)
     until(tab, "room.registrar.body.spoken > 0.5", 40)                                                                            # Aquinas has the first word
     apart = tab.evaluate("(() => { const a = room.registrar.body, b = room.cataloguer.body; return Math.hypot(a.x - b.x, a.z - b.z); })()")
     assert 2 < apart < 3.5
-    tab.evaluate("room.place([6.6, 0, 17.4], 2.6)")                                                                                # before the counter
+    tab.evaluate("room.hail('cataloguer')")                                                                                       # a word in passing
+    until(tab, "room.cataloguer.paused && !document.querySelector('#workshop').hidden", 5)
+    tab.keyboard.press("Escape")
+    until(tab, "!room.cataloguer.paused", 10)
+    assert tab.evaluate("room.registrar.busy && room.cataloguer.busy && !room.cataloguer.service.wanted")                         # and they go on
+    tab.evaluate("room.place([8.0, 0, 18.6], 2.85, -0.3)")
+    until(tab, "!document.querySelector('#ring').hidden", 5)
+    assert tab.inner_text("#ring") == "Ring for Aquinas"
+    tab.click("#ring")
+    assert tab.is_visible("#office")
     until(tab, "!room.registrar.busy && !room.cataloguer.busy", 40)
     off = tab.evaluate("[room.registrar, room.cataloguer].map((c) => Math.hypot(c.body.x - c.post[0], c.body.z - c.post[2]))")
     assert max(off) < 0.05 and tab.evaluate("room.registrar.body.spoken") == 0

@@ -4,11 +4,12 @@
 import { Vector3 } from "three";
 import { Automaton, REST, type Fittings } from "./automaton.ts";
 import { MAT, PARKED, type Cart, type GoodsDoor } from "./fittings.ts";
-import { Mover, spare, wrap, type Visitor } from "./mover.ts";
+import { Mover, night, spare, wrap, type Visitor } from "./mover.ts";
 import { CART } from "./plan.ts";
 import { keyed, lit, TALK } from "./morse.ts";
 import { at as set } from "./posts.ts";
 import type { Point } from "./route.ts";
+import { COUNTERS, Service, type Counter } from "./service.ts";
 import { inWorks } from "./liftplan.ts";
 import { DEN, inDen, inHall, inward, outwardly, placeOf, SORTING, spot, STANDS, WAYS, type P2 } from "./sortingplan.ts";
 import { ANNEXE, hitBox, mix, motion, smooth, tween, U } from "./stage.ts";
@@ -28,23 +29,23 @@ abstract class Clerk extends Mover {
   /** Where the hand of the dial points when nobody is there. */
   mood = 0;
   protected gaze: Vector3 | null = null; protected tail: Promise<unknown> = Promise.resolve(); protected busy = 0;
+  /** When they come to their counter, and when they attend to somebody where they are. */ readonly service: Service;
   protected post: Point; /** The way they face at their post. */ protected front: number; private place = { x: 0, y: 0, z: 0, r: 0.21 }; private bob = { pitch: 0 }; private glance = { next: 0, at: new Vector3() };
 
-  constructor(f: Fittings, [t, r]: P2) {
-    super(new Automaton(f));
+  constructor(f: Fittings, [t, r]: P2, counter: Counter) {
+    super(new Automaton(f)); this.service = new Service(counter);
     this.post = foot(spot(t, r)); this.front = inward(t);
     Object.assign(this.body, { x: this.post[0], z: this.post[2], heading: this.front }); this.face = this.front;
     this.body.set(); others.push(this.place);
   }
   /** Things to look at when nobody is there: how likely, and where. */
   protected abstract work(): Vector3;
-  /** What they do of their own accord can be called off at any time: by a visitor, or by something that really has to be done. */
-  private idling = false; private homeward = false; private alone = 0; private away_ = 0; /** Resting in their alcove. */ protected asleep = false; /** Seconds until they find themselves something to do. */ protected later = some(20, 45);
+  /** What they do of their own accord can be called off at any time: by whoever needs them at the counter, or by something that really has to be done. */
+  private idling = false; private homeward = false; /** Seconds since anybody wanted anything. */ private quiet = 0; /** Resting in their alcove. */ protected asleep = false; /** Seconds until they find themselves something to do. */ protected later = some(20, 45);
   protected abstract berth: number;
-  private get wanted() { const { who, post } = this; return inHall(who.x, who.z) && !inWorks(who.x, who.z) && !inDen(who.x, who.z) && who.y < 1 && !who.seated && Math.hypot(who.x - post[0], who.z - post[2]) < 5.2; }
-  protected get called() { return this.met || this.wanted || this.busy > 1; }
-  /** Nothing to do, and nobody there. */
-  get idle() { return !motion.still && spare.time && !this.away && !this.busy && !this.trip && !this.called; }
+  protected get called() { return this.service.wanted || this.busy > 1; }
+  /** Nothing to do, and nobody who wants anything. */
+  get idle() { return !motion.still && spare.time && !this.away && !this.busy && !this.trip && !this.service.heeds; }
   protected own(errand: () => Promise<unknown>) { this.idling = true; return this.run(errand).finally(() => { this.idling = false; }); }
   /** Go somewhere and look at something there; false if they were called back before. */
   protected async see(to: Point, at: Vector3) { const ok = await this.glide(to, Math.atan2(at.x - to[0], at.z - to[2]), () => !this.called); if (ok) this.gaze = at; return ok && !this.called; }
@@ -71,30 +72,28 @@ abstract class Clerk extends Mover {
       await this.back();
     });
   }
-  /** At night, when nobody has been near for a while, they go to their alcoves. Whoever comes towards the hall brings them out again. */
+  /** At night, when nobody has wanted anything for a while, they go to their alcoves. The bell brings them out again, or something that has to be done. */
   protected rest() {
     return this.own(async () => {
       const t = this.berth, before = foot(spot(t, 11.35)), within = foot(spot(t, DEN.alcove.stand));
       if (await this.glide(before, inward(t), () => !this.called) && !this.called) {
         this.homeward = true; await this.follow([before, within], inward(t), true); this.asleep = true; this.gaze = new Vector3(...foot(spot(t, 11.6))).setY(0.5);
-        await this.until(() => !this.sleepy(0)); this.asleep = false; this.gaze = null; this.up = 0;
+        await this.until(() => !this.sleepy(0)); this.asleep = false; this.gaze = null;
         if (Math.hypot(this.body.x - within[0], this.body.z - within[2]) < 0.1) await this.follow([within, before], inward(t), true); this.homeward = false;
       }
       await this.back();
     });
   }
-  /** Whether it is a time to rest: at night, and nobody in the hall or on the way to it for so many seconds. */
-  private sleepy(seconds: number) { return (U.uDark.value as number) > 0.9 && this.away_ > seconds && this.busy < 2 && !motion.still && spare.time; }
-  /** Whoever comes towards the hall. Somebody who looks at them in their own room does not wake them. */
-  private coming(who: Visitor) { return who.y < 1 && who.y > -1 && !inDen(who.x, who.z) && (inHall(who.x, who.z) || Math.hypot(who.x, who.z - 17) < 15); }
+  /** Whether it is a time to rest: at night, and nobody has wanted anything for so many seconds. */
+  private sleepy(seconds: number) { return night() && this.quiet >= seconds && !this.called && !motion.still && spare.time; }
   protected abstract hobby(): void;
   /** One errand after another. */
   protected run(errand: () => Promise<unknown>) { this.busy++; const all = this.tail.then(errand).catch(console.error).finally(() => { this.busy--; }); this.tail = all; return all; }
   protected home() { return this.glide(this.post, this.front, () => true); }
   async nod() { await tween(0.75, (k) => { this.bob.pitch = Math.sin(Math.PI * k) * 0.24; }); }
   touch(from: Vector3, dir: Vector3) { const { x, z } = this.body; return hitBox(set(x, 0, z), [-0.27, 0, -0.27], [0.27, 1.62, 0.27], from, dir); }
-  /** Somebody is here. */
-  protected get met() { const { who, body } = this; return !this.asleep && inHall(who.x, who.z) && !inWorks(who.x, who.z) && who.y < 1 && !who.seated && Math.hypot(who.x - body.x, who.z - body.z) < 5.2; }
+  /** Somebody is to be looked at. In the film that is whoever comes near: all is settled there beforehand. */
+  protected get met() { const { who, body } = this; return spare.time ? this.service.heeds : inHall(who.x, who.z) && !inWorks(who.x, who.z) && who.y < 1 && !who.seated && Math.hypot(who.x - body.x, who.z - body.z) < 5.2; }
 
   /** Out of the house, and led by somebody else: see film.ts. */
   away = false;
@@ -103,29 +102,30 @@ abstract class Clerk extends Mover {
   /** Look up for a moment, with the head alone, and go on with the work. */
   look(seconds: number) { this.up = seconds; }
 
-  update(dt: number, who: Visitor) {
-    if (this.away) return; const { body } = this, now = performance.now() / 1000, t = this.trip, { met } = this;
-    // Who comes by a short cut, and not on foot, finds them at their places.
-    const jumped = Math.hypot(who.x - this.who.x, who.z - this.who.z) > 3, was = met; this.who = who; this.away_ = this.coming(who) ? 0 : this.away_ + dt;
-    if (jumped && this.asleep && !this.away_) { Object.assign(body, { x: this.post[0], z: this.post[2], heading: this.front }); this.face = this.front; }
-    // Somebody who has not been there for a while is greeted.
-    if (!was && this.met && this.alone > 40 && spare.time && !motion.still && !this.busy) void this.nod(); this.alone = this.met ? 0 : this.alone + dt;
+  /** `menu`: whether the menu of this one is open. */
+  update(dt: number, who: Visitor, menu = false) {
+    if (this.away) return; const { body, service } = this, now = performance.now() / 1000, t = this.trip; service.update(dt, who, body, menu); const { met } = this;
+    this.who = who; this.quiet = service.heeds || this.busy > (this.idling ? 1 : 0) ? 0 : this.quiet + dt;
+    // Whoever only looks on gets a glance now and then, but not while the lanterns talk.
+    if (spare.time && !this.asleep && !body.spoken && service.glance(dt, who, body)) this.look(some(1.3, 2));
+    // Whoever speaks to them in the middle of something has their attention, and then they go on with it.
+    this.listen(this.idling && service.attended && !this.called, this.asleep ? inward(this.berth) : t?.plain ? body.heading : null, this.called);
     if (this.idling && this.trip && (this.homeward ? this.sent && !this.trip.plain : this.called)) this.trip.halt = true;
     if (this.idle && (this.later -= dt) < 0) { this.later = some(35, 75); if (this.sleepy(75)) void this.rest(); else this.hobby(); }
     this.advance(dt);
-    if (!t && !this.busy) { const to = met ? wrap(Math.atan2(who.x - body.x, who.z - body.z) - this.front) : 0; this.face = this.front + Math.max(-1.1, Math.min(1.1, to)); }
+    if (!t && !this.busy) this.face = this.front + (met ? Math.max(-1.1, Math.min(1.1, wrap(Math.atan2(who.x - body.x, who.z - body.z) - this.front))) : 0);
     this.turn(dt);
-    const gaze = (this.up = Math.max(0, this.up - dt)) > 0 ? null : this.gaze;
-    let at = gaze ?? (this.up > 0 ? who.eye : null);
+    const gaze = (this.up = Math.max(0, this.up - dt)) > 0 || this.paused ? null : this.gaze; if (this.paused) body.spoken = 0;
+    let at = gaze ?? (this.up > 0 || this.paused ? who.eye : null);
     if (!at && t && t.way.length > 25) { const p = t.way[Math.min(t.way.length - 1, Math.floor(t.at) + 45)]; at = new Vector3(p[0], 1.05, p[2]); }
     if (!at && met) at = who.eye;
     if (!at) { if (now > this.glance.next) { this.glance.next = now + 4 + Math.random() * 8; this.glance.at.copy(this.work()); } at = this.glance.at; }
     const aim = body.aim(at);
-    body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; body.want.light = this.asleep ? 0.2 : gaze ? 1.05 : met ? 0.46 : 0.75; body.want.iris = this.asleep ? 0.25 : gaze ? 0.6 : met ? 0.78 : 0.55;
-    body.want.dial = this.asleep ? 0 : met && !this.mood ? 1 : this.mood;
+    body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; const low = this.asleep && !this.paused; body.want.light = low ? 0.2 : gaze ? 1.05 : met ? 0.46 : 0.75; body.want.iris = low ? 0.25 : gaze ? 0.6 : met ? 0.78 : 0.55;
+    body.want.dial = low ? 0 : met && !this.mood ? 1 : this.mood;
     body.update(dt);
     Object.assign(this.place, { x: body.x, y: 0, z: body.z });
-    this.settle(dt);
+    this.settle(this.paused ? 0 : dt);
   }
 }
 
@@ -133,7 +133,7 @@ abstract class Clerk extends Mover {
 const REACH = CART.w / 2 + 0.36, ASIDE = CART.d / 2 + 0.38, QUARTER = Math.PI / 2;
 export class Registrar extends Clerk {
   protected berth = DEN.alcoves[0][1]; private cart: Cart; private door: GoodsDoor; private towing: { /** Before the one who pushes it, or drawn along beside them as it stands. */ dx: number; dz: number; turn: number | null; end: number } | null = null;
-  constructor(cart: Cart, door: GoodsDoor) { super(OXBLOOD, SORTING.aquinas); this.cart = cart; this.door = door; }
+  constructor(cart: Cart, door: GoodsDoor) { super(OXBLOOD, SORTING.aquinas, COUNTERS.registrar); this.cart = cart; this.door = door; }
   protected work() { const { x, z } = this.body, a = this.body.heading; return Math.random() < 0.7 ? new Vector3(x + Math.sin(a) * 0.34, 0.95, z + Math.cos(a) * 0.34) : new Vector3(x + Math.sin(a) * 0.9 - Math.cos(a) * (Math.random() * 2.4 - 1.2), 1.05, z + Math.cos(a) * 0.9 + Math.sin(a) * (Math.random() * 2.4 - 1.2)); }
 
   /** Something to do when nobody is there: slips to stamp, the gauge, the register, or the cart, if it has come in. */
@@ -239,7 +239,7 @@ export class Registrar extends Clerk {
       await this.home();
     });
   }
-  update(dt: number, who: Visitor) { super.update(dt, who); if (!this.away) this.lead(); }
+  update(dt: number, who: Visitor, menu = false) { super.update(dt, who, menu); if (!this.away) this.lead(); }
 }
 
 /** Catalina at work, for the film: when, how far to her left or right along the table (degrees), where on it she looks (degrees, and how far out), how much the tray is lifted and turned, and how far she bends. */
@@ -260,7 +260,7 @@ export class Cataloguer extends Clerk {
       Object.assign(body.want, { y: REST.y, turn: REST.turn, bow: 0 }); this.gaze = null; this.tending = false;
     });
   }
-  constructor() { super(BOTTLE, SORTING.catalina); }
+  constructor() { super(BOTTLE, SORTING.catalina, COUNTERS.cataloguer); }
   protected work() { return MAT.clone().add(new Vector3((Math.random() - 0.5) * 0.12, 0.03, (Math.random() - 0.5) * 0.08)); }
   /** When nobody is there, she sees to what lies on the table, or to something else: a shelf of work in hand, or the press. */
   protected hobby() { if (Math.random() < 0.45) void this.tend(some(9, 20), true); else void this.round(); }
@@ -274,10 +274,10 @@ export class Cataloguer extends Clerk {
       await this.back();
     });
   }
-  update(dt: number, who: Visitor) {
-    super.update(dt, who);
+  update(dt: number, who: Visitor, menu = false) {
+    super.update(dt, who, menu);
     const work = !this.met && !this.trip && !this.busy;
-    this.body.loupe += ((work || (this.tending && !this.up) ? 1 : 0) - this.body.loupe) * (motion.still ? 1 : 1 - Math.exp(-dt * 3.5));
+    this.body.loupe += ((work || (this.tending && !this.up && !this.paused) ? 1 : 0) - this.body.loupe) * (motion.still ? 1 : 1 - Math.exp(-dt * 3.5));
   }
 }
 

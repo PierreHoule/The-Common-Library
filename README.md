@@ -89,7 +89,7 @@ Click the lectern to see your bookmarks, notes and what you read lately, or to f
 
 ## Ordering new pages
 
-Press O, or go through the south doors into the Sorting Hall and click Aquinas, the registrar. Under "New order":
+Press O, or go through the south doors into the Sorting Hall and ring for Aquinas, the registrar. Under "New order":
 
 1. Say what you want: a site or part of one, a list of addresses, a search of the index, pages at random, or newer editions of what you hold.
 2. "What does the crawl have?" then "Read the index". This is a small download, stated beforehand. You see how many pages the crawl holds, in which
@@ -106,7 +106,7 @@ for about 45 seconds; the program in its window has to stay open. A download ove
 
 ## Putting the catalogue right
 
-Press B, or click the cataloguer. "Find" lists volumes by words, place, collection, topic, kind, language or site. Tick some, or all of them, and write a slip: correct the
+Press B, or ring for Catalina, the cataloguer. "Find" lists volumes by words, place, collection, topic, kind, language or site. Tick some, or all of them, and write a slip: correct the
 topic or the kind of text, move them to a collection, send them to the Cellar, or withdraw them. The slip says how many volumes it is about, and nothing happens until you sign.
 Everything can be undone under "Bin and log", until you empty the bin. "Collections" makes and renames your own. "Doubles" shows pairs that say nearly the same.
 
@@ -157,7 +157,7 @@ Click the aquarium in the bay window to feed the fish. It is filled about twelve
 The Villa of the Papyri, in the north, is a Roman house after the one at Herculaneum whose library Vesuvius buried. It holds the Selected Collection. Every page is a scroll in its cabinets, or in the basket by the couches: click one to see its page. The coloured tags tell the sites apart. Ancient portraits stand among the columns: click one to read who it is.
 The ten largest sites are the islands of the sea in the floor, and the ships' routes follow the links between their pages. Click an island to read of its trade, an emblem in the frieze for a page on that thinker, or the machine by the west door to see where the planets stand today.
 The Sorting Hall, in the south, is where new pages come in, after the great post offices and binderies. Aquinas the registrar has the counter on the east side, Catalina the cataloguer the long table on the west side. The round sorting table in the bay names eight of the subjects by which new pages are shelved.
-Books on the rail under the roof and messages in the glass tubes move only while real work is under way. When nobody needs them, the two androids find something to do. An arch leads to their room, where each has an alcove to rest in at night. There is a bench there to sit on.
+Books on the rail under the roof and messages in the glass tubes move only while real work is under way. When nobody needs them, the two androids find something to do. They come to their counters when you ring the bell there or stand in front of it for ten seconds, and a click on one of them nearby opens its menu on the spot. An arch leads to their room, where each has an alcove to rest in at night, Liberace too. There is a bench there to sit on.
 The door marked "Lift maintenance" leads to the lift's machine room. Click a place on the telegraph to send the real lift there, and watch the wheel, the ropes and the long scale follow it. It comes back when you walk up to it.
 The observatory stands on a low hill in the north-east of the garden. Its path begins at the turret with the painted garden. The floor of the hall is a map of the universe: the earth is the pillar in the middle, and every ring is much farther out than the one before, up to the oldest light on the wall.
 Four things there can be tried. On the eclipse machine, click the board to go on to the next eclipse or back to the one before. Round the black hole, switch off the glowing gas to see only how light bends. Watch a star fall in on itself, behind a horizon or in the open. And on Norton's dome, set a direction and a time: the ball starts by itself, and no law of Newton's is broken.

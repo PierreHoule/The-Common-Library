@@ -2,6 +2,8 @@
 // sorting.ts, its measures are in sortingplan.ts.
 
 import { Matrix4 } from "three";
+import { frame } from "./build.ts";
+import { DESK } from "./plan.ts";
 import { PARTY } from "./ring.ts";
 import { move } from "./room.ts";
 import { DEN, SORTING } from "./sortingplan.ts";
@@ -26,6 +28,8 @@ export const registerAt = () => wallAt(S.register.t).multiply(move(S.register.al
 /** The door to the machine room of the lift, and the hatch by which goods come in. */
 export const liftDoorAt = () => wallAt(S.lift.t);
 export const hatchAt = () => wallAt(S.hatch.t);
+/** The bells of the three: at the desk in the Rotunda, on the counter, and on the long table. */
+export const BELLS = { librarian: () => frame(1.75, 2.02, DESK.height), registrar: () => post(-22.4, 21.25, 1.054, true).multiply(move(0.18, 0, 0)), cataloguer: () => post(24.25, 21.27, 0.954, true) };
 /** The list of what lies in the Cellar: a ledger on Catalina's table. */
 export const LEDGER = { t: 28.45, r: 21.28, y: 0.952 };
 export const ledgerAt = () => post(LEDGER.t, LEDGER.r, LEDGER.y, true), LEDGER_BOX = [[-0.26, -0.02, -0.2], [0.26, 0.1, 0.24]];
