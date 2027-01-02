@@ -6,11 +6,13 @@ import { detour, route, type Point } from "./route.ts";
 import { mix, motion } from "./stage.ts";
 
 const TAU = Math.PI * 2, PACE = 1.3, PULL = 0.95, /** How fast something heavy is turned while it is pushed, in radians a second. */ SWING = 0.5;
+/** Whether they keep themselves busy when nobody asks for anything. Not in the film, where all is settled beforehand. */
+export const spare = { time: true };
 export const wrap = (a: number) => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
 
 /** The visitor, as the androids see them. */
 export interface Visitor { x: number; y: number; z: number; eye: Vector3; seated: boolean; /** Talking with the librarian. */ talking: boolean }
-export interface Trip { way: Point[]; at: number; pace: number; to: Point; face: number | null; waited: number; asked: boolean; plain: boolean; /** Going sideways or backwards, without turning. */ still?: boolean; /** The way is that of something pushed along, whose middle is so far before them. */ before?: number; done(ok: boolean): void }
+export interface Trip { way: Point[]; at: number; pace: number; to: Point; face: number | null; waited: number; asked: boolean; plain: boolean; /** Going sideways or backwards, without turning. */ still?: boolean; /** The way is that of something pushed along, whose middle is so far before them. */ before?: number; /** Called off: come to rest, and go no farther. */ halt?: boolean; done(ok: boolean): void }
 
 /** A way at even steps, its corners rounded off as something heavy would take them. */
 export function rounded(way: Point[], step = 0.04, soft = 0.26) {
@@ -72,7 +74,7 @@ export class Mover {
     // Slower round corners and before stopping, and not at all if somebody is in the way.
     const next = t.way[Math.min(last, Math.floor(t.at) + 26)], bend = next === near ? 0 : Math.abs(wrap(Math.atan2(next[0] - near[0], next[2] - near[2]) - Math.atan2(dx, dz))), gap = Math.hypot(who.x - body.x, who.z - body.z), met = !t.plain && Math.abs(who.y - body.y) < 1 && !who.seated && gap < 0.95 && ((who.x - body.x) * dx + (who.z - body.z) * dz) / (gap * far + 1e-6) > 0.35;
     const block = t.plain && Math.abs(who.y - body.y) < 1 && this.wide().some((p) => { const x = who.x - p.x, z = who.z - p.z, d = Math.hypot(x, z); return d < p.r && x * dx + z * dz > 0.3 * d * far; });
-    const want = met || block ? 0 : Math.min(PACE, Math.sqrt(2 * 0.75 * left) + 0.05) / (1 + 1.3 * Math.max(0, bend - 0.2));
+    const want = met || block || t.halt ? 0 : Math.min(PACE, Math.sqrt(2 * 0.75 * left) + 0.05) / (1 + 1.3 * Math.max(0, bend - 0.2));
     // What is pushed takes its bends no faster than SWING.
     let slow = want; if (t.before) for (let k = Math.floor(t.at), n = 0; n < 24 && k + 2 < last; n++, k++) slow = Math.min(slow, (SWING * 0.08) / (Math.abs(wrap(course(t.way, k + 2) - course(t.way, k))) + 1e-6));
     t.pace += Math.max(-2.6 * dt, Math.min(PULL * dt, slow - t.pace));
@@ -82,6 +84,7 @@ export class Mover {
       if (t.waited > 1.1 && !t.asked) { t.asked = true; this.pardon(); }
       if (t.waited > 1.6) { t.waited = 0.4; const way = detour([body.x, body.y, body.z], t.to, { x: who.x, z: who.z, r: 0.72 }); if (way.length > 2 || Math.hypot(who.x - body.x, who.z - body.z) > 0.95) { t.way = rounded(way); t.at = 0; } }
     } else t.waited = Math.max(0, t.waited - dt);
+    if (t.halt && t.pace <= 0) { if (left > 0.5) { t.done(false); return; } t.halt = false; }
     t.at = Math.min(last, t.at + (t.pace * dt) / 0.04);
     const k = Math.floor(t.at), f = t.at - k, a = t.way[k], b = t.way[Math.min(last, k + 1)];
     body.x = mix(a[0], b[0], f); body.z = mix(a[2], b[2], f);

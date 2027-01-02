@@ -4,7 +4,7 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, GLSL3, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, RedFormat, ShaderMaterial, Vector2, type Mesh, type Scene } from "three";
 import { dice } from "./build.ts";
 import { gaze, LEAF_LIGHT, PLANT_HEAD, PLANT_VERTEX, span, Stand } from "./flora.ts";
-import { herb, HERBS, type Herbs } from "./herbs.ts";
+import { closely, herb, HERBS, type Herbs } from "./herbs.ts";
 import { WHITE, ARMS, pale, stars } from "./hillgarden.ts";
 import { MEADOW, READ_PLAN } from "./land.ts";
 import { HILL } from "./observatoryplan.ts";
@@ -52,6 +52,8 @@ export function planting() {
     const a = r() * TAU, R = 50 + 75 * r(), cx = Math.cos(a) * R, cz = Math.sin(a) * R, n = (["buttercup", "daisy", "fieldpoppy", "parsley", "buttercup", "daisy"] as Herbs[])[Math.floor(r() * 6)], many = 5 + Math.floor(r() * 14);
     for (let j = 0; j < many; j++) { const g = j * 2.39996, q = 0.75 * Math.sqrt(j) * (0.7 + 0.6 * r()), x = cx + Math.cos(g) * q, z = cz + Math.sin(g) * q, o = offPath(x, z), y = land(x, z); if (o < 1.3 || Math.hypot(x, z) < 52 || y < WATER + 0.35 || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < 5.5 || shaded(x, z)) continue; add(n, x, y - 0.03, z, 0.95); made++; }
   }
+  // Where the lawn is mown, a few of them at the edge of a company would look like weeds.
+  for (const n of ["buttercup", "daisy", "fieldpoppy", "parsley"] as Herbs[]) all[n] = all[n].filter((p) => Math.hypot(p.x, p.z) < 51 || Math.hypot(p.x, p.z) > 57);
   // Ferns under the trees.
   for (const t of TREES.slice(0, PLANTED)) if (Math.hypot(t.x, t.z) < 105 && t.kind !== "shrub" && t.kind !== "willow" && r() < 0.5) { const n = 2 + Math.floor(r() * 4), a = r() * TAU; for (let k = 0; k < n; k++) { const g = a + k * 0.8 + r() * 0.4, q = 1.1 + r() * 1.6, x = t.x + Math.cos(g) * q, z = t.z + Math.sin(g) * q; if (offPath(x, z) > 0.8 && land(x, z) > WATER + 0.3) add("fern", x, land(x, z) - 0.03, z, 1.2); } }
   // Reeds along the water, and lilies in the quiet bays.
@@ -72,14 +74,19 @@ void swing;
 
 const PLANT = /* glsl */ `
 in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vD; flat in vec4 vI; in vec2 vShare; in float vAo; in vec3 vC;
-void main(){ float k = ign(gl_FragCoord.xy); if(k > vShare.x || k < vShare.y) discard; V = normalize(uEye-vP); vec3 n = normalize(vN); if(dot(n,V) < -.2) n = -n; vec3 c = vC*(.84+.32*vI.z)*(.9+.2*fract(vD.y*13.)); vec3 l = leafLit(vP, n, c, c*.75, vAo, .35);
+void main(){ float k = ign(gl_FragCoord.xy); if(k > vShare.x || k < vShare.y) discard; V = normalize(uEye-vP); vec3 n = normalize(vN); if(dot(n,V) < -.2) n = -n; vec3 c = clamp(vC,0.,1.)*(.84+.32*vI.z)*(.9+.2*fract(vD.y*13.)); vec3 l = leafLit(vP, n, c, c*.75, vAo, .35);
+  // At the rim of a tiny triangle far off, the colour may lie outside of what its corners have.
   // The pale petals of the white garden give light of their own when it is dark.
   if(vD.w > .5 && uDark > 0.){ float here = smoothstep(${(WHITE.r + WHITE.wide + 1.2).toFixed(1)},${(WHITE.r + WHITE.wide + 0.4).toFixed(1)},distance(vP.xz,vec2(${HILL.x.toFixed(1)},${HILL.z.toFixed(1)}))), pale = smoothstep(.2,.5,min(vC.r,min(vC.g,vC.b))); l += mix(vC, vec3(.45,.8,1.), .5)*here*pale*uDark*(.8+.2*sin(uTime*.45+vP.x*.9+vP.z*.7))*.26; } o = vec4(min(far_(l,vP),vec3(14.)),1.); }`;
 /** Each kind in its three forms, and where it stands: in the garden, and up on the terrace. */
 const bedding = kept("beds", () => (Object.entries(planting()) as [Herbs, Plant[]][]).map(([name, list]) => ({ name, forms: herb(name), where: [list.filter((p) => p.y < DECK), list.filter((p) => p.y >= DECK)].map((part) => { const data = new Float32Array(part.length * 8); part.forEach((p, k) => data.set([p.x, p.y, p.z, p.size, Math.cos(p.yaw), Math.sin(p.yaw), p.tint, (k * 0.618034) % 1], k * 8)); return data; }) })));
+/** The fourth form, for a visitor who bends over them. The garden and the terrace share it. */
+const made = new Map<Herbs, BufferGeometry>(), closest = (n: Herbs) => { let g = made.get(n); if (!g) made.set(n, (g = closely(n))); return g; };
 /** All the smaller plants. */
+/** From how near a flower is drawn with all its curves. */
+const CLOSE = 3.2;
 export class Beds {
-  private stands: Stand[] = [];
+  private stands: Stand[] = []; /** What is left to make of the closest forms. One kind takes a few thousandths of a second, so they are made one by one while the visitor is already walking. */ private closer: (() => void)[] = []; private last = 0;
   constructor(taps: number, casters: { near: Scene; wide: Scene }, dark: () => ShaderMaterial, grade = 1) {
     // Tall ones lean against the house. None of them may reach through its wall into a room.
     const outdoors = `{ vec3 at_ = q+iPlace.xyz; float r_ = length(at_.xz); if(at_.y < ${(DECK - 0.5).toFixed(2)} && r_ > 10. && r_ < ${(OUT + 0.06).toFixed(2)}) q.xz += at_.xz*(${(OUT + 0.06).toFixed(2)}/r_-1.); }`;
@@ -89,12 +96,16 @@ export class Beds {
       for (const [data, layer] of [[where[0], OUTSIDE], [where[1], CROWN]] as const) {
         if (!data.length) continue;
         const m = (s: { value: number[] }) => new ShaderMaterial({ name: "plants", glslVersion: GLSL3, side: DoubleSide, vertexShader, fragmentShader: `${head} ${LEAF_LIGHT} ${PLANT}`, uniforms: { ...U, uSpan: s, uWind: n === "palm" || n === "lily" ? still : wind } });
-        this.stands.push(new Stand(data, [{ from: 0, to: a, parts: [{ geometry: g[0], material: m(span(0, a)) }] }, { from: a, to: b, parts: [{ geometry: g[1], material: m(span(a, b)) }] }, { from: b, to: far, parts: [{ geometry: g[2], material: m(span(b, far)) }] }], layer));
+        const whole = m(span(0, a)), stand = new Stand(data, [{ from: 0, to: a, parts: [{ geometry: g[0], material: whole }] }, { from: a, to: b, parts: [{ geometry: g[1], material: m(span(a, b)) }] }, { from: b, to: far, parts: [{ geometry: g[2], material: m(span(b, far)) }] }], layer), near = Math.min(CLOSE * Math.min(grade, 2), a * 0.75); this.stands.push(stand);
+        this.closer.push(() => { this.stands.push(new Stand(data, [{ from: 0, to: near, parts: [{ geometry: closest(n), material: m(span(0, near)) }] }], layer)); whole.uniforms.uSpan.value = span(near, a).value; stand.yield(near); });
         if (n !== "lily") new Stand(data, [{ from: 0, to: 1e4, parts: [{ geometry: g[1], material: dark() }] }], 0, n === "reeds" ? casters.wide : casters.near).update(0, 0);
       }
     }
+    if (grade > 1) while (this.tend());
   }
-  update(x: number, z: number) { for (const s of this.stands) s.update(x, z, 0.6); }
+  /** Make one more of the closest forms. */
+  private tend() { this.closer.shift()?.(); return this.closer.length > 0; }
+  update(x: number, z: number) { const now = performance.now(); if (this.closer.length && now - this.last > 250) { this.last = now; this.tend(); } for (const s of this.stands) s.update(x, z, 0.6); }
 }
 
 // ---- Grass ----

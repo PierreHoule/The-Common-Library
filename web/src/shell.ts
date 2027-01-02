@@ -2,7 +2,7 @@
 // outer dome, and the sun room. Pure geometry, so it also runs offline. The insides of the wings are in wings.ts.
 
 import { CatmullRomCurve3, Matrix4, Path, Shape, ShapeGeometry, ExtrudeGeometry, Vector3 } from "three";
-import { dice, frame, Part, type Finish } from "./build.ts";
+import { dice, frame, Part, stands, type Finish } from "./build.ts";
 import { LIFT, STEP } from "./plan.ts";
 import { archivolt, archPath, move } from "./room.ts";
 import { BAYS, BEDS, CEILING, DECK, DESKS, DRUM, EAVE, FLOODS, GLASS, IN, LIGHTS, OUT, PALM, PALMS, PORTICO, REACH, RISE, ROOFLIGHTS, swing, THICK, TURRET, TURRETS, WINDOW, WINGS } from "./ring.ts";
@@ -155,12 +155,12 @@ function band(P: Part, m: Matrix4, line: [number, number, number, number, number
   line.forEach(([x, y, c, d, far], k) => { const w = 0.3 * far * (0.55 + 0.45 * (far / big)), up = high * (0.45 + 0.55 * (far / big)); for (const [t, q, nr, nz] of cut_) { a.set(s * (x - c * w * t), y - d * w * t, z * (from + up * q)).applyMatrix4(m); n.set(s * c * nr, d * nr, z * nz).normalize().transformDirection(m); P.vertex([a.x, a.y, a.z], [n.x, n.y, n.z], [k * 0.05, t * w], f); } });
   for (let k = 0; k + 1 < line.length; k++) for (let j = 0; j < 3; j++) { const o = first + k * 4 + j; if (s * z > 0) P.i.push(o, o + 1, o + 4, o + 1, o + 5, o + 4); else P.i.push(o, o + 4, o + 1, o + 1, o + 4, o + 5); }
 }
-/** Turned balusters between two places, with a rail above. */
-const TURNED: V2[] = [[0.07, 0], [0.075, 0.05], [0.05, 0.08], [0.062, 0.12], [0.092, 0.24], [0.085, 0.32], [0.048, 0.47], [0.04, 0.53], [0.06, 0.56], [0.045, 0.59], [0.072, 0.63], [0.072, 0.67]];
-function balusters(P: Part, a: V2, b: V2, y: number, r: () => number) {
+/** Turned balusters between two places, with a rail above. `where`: a list of the places they stand, for turned.ts. */
+export const TURNED: V2[] = [[0.07, 0], [0.075, 0.05], [0.05, 0.08], [0.062, 0.12], [0.092, 0.24], [0.085, 0.32], [0.048, 0.47], [0.04, 0.53], [0.06, 0.56], [0.045, 0.59], [0.072, 0.63], [0.072, 0.67]];
+function balusters(P: Part, a: V2, b: V2, y: number, r: () => number, where: number[]) {
   const { m, w } = between(a, b), q = m.clone().multiply(move(0, y, 0)), f = () => cut({ seed: r() }), n = Math.max(1, Math.round(w / 0.3));
   P.box(0, 0.09, 0, w, 0.18, 0.3, q, f()); P.box(0, 0.95, 0, w + 0.02, 0.07, 0.36, q, f()); P.box(0, 0.885, 0, w, 0.07, 0.27, q, f());
-  for (let k = 0; k < n; k++) P.lathe(TURNED, 9, q.clone().multiply(move(-w / 2 + ((k + 0.5) * w) / n, 0.18, 0)), f());
+  for (let k = 0; k < n; k++) { const at = q.clone().multiply(move(-w / 2 + ((k + 0.5) * w) / n, 0.18, 0)), finish = f(); where.push(...stands(at, finish.seed!)); P.lathe(TURNED, 9, at, finish); }
 }
 const urn = (P: Part, m: Matrix4, k: number, seed: number) => P.lathe(([[0.16, 0], [0.17, 0.04], [0.08, 0.1], [0.06, 0.17], [0.13, 0.24], [0.24, 0.42], [0.27, 0.58], [0.23, 0.68], [0.13, 0.75], [0.15, 0.8], [0.21, 0.83], [0.13, 0.9], [0.06, 0.98], [0.045, 1.02], [0.06, 1.07], [0, 1.13]] as V2[]).map(([a, b]) => [a * k, b * k]), 20, m, cut({ seed }));
 
@@ -325,7 +325,7 @@ export function lantern(P: Kit, m: Matrix4, k: number, chain: number, hue = 0) {
 /** Openings of a turret, by the side they are in: 0 looks outwards, and each step is an eighth of a turn. */
 /** How far to the side of a turret's face a direction lies. */
 const aside = (k: number, g: number) => new Vector3(Math.cos(g) * 4, 0, Math.sin(g) * 4).applyMatrix4(outward(0, 0).multiply(rotY(-(k * PI) / 4)).invert()).setY(0).multiplyScalar(TURRET.outer / (4 * Math.cos(g - (k * PI) / 4))).x;
-export const TURRET_DOORS: Record<number, Hole[]> = { 0: [{ w: 1.0, sill: 0.02, spring: 1.75 }, { w: 0.62, sill: 6.9, spring: 8.2 }], 1: [{ w: 0.36, sill: 4.0, spring: 4.9 }, { w: 0.62, sill: 6.9, spring: 8.2 }], 2: [{ w: 0.62, sill: 6.9, spring: 8.2 }], 3: [{ w: 0.86, sill: 0.02, spring: 1.75, x: aside(3, TURRET.wing) }, { w: 0.62, sill: 6.9, spring: 8.2 }], 4: [{ w: 1.0, sill: DECK + 0.02, spring: DECK + 1.75 }], 5: [{ w: 0.62, sill: 6.9, spring: 8.2 }], 6: [{ w: 0.62, sill: 6.9, spring: 8.2 }], 7: [{ w: 0.36, sill: 2.4, spring: 3.3 }, { w: 0.62, sill: 6.9, spring: 8.2 }] };
+export const TURRET_DOORS: Record<number, Hole[]> = { 0: [{ w: 1.0, sill: 0.02, spring: 1.75 }, { w: 0.62, sill: 6.9, spring: 8.2 }], 1: [{ w: 0.36, sill: 4.0, spring: 4.9 }, { w: 0.62, sill: 6.9, spring: 8.2 }], 2: [{ w: 0.62, sill: 6.9, spring: 8.2 }], 3: [{ w: 0.86, sill: 0.02, spring: 1.75, x: aside(3, TURRET.wing) }, { w: 0.62, sill: 6.9, spring: 8.2 }], 4: [{ w: 1.0, sill: DECK + 0.02, spring: DECK + 1.75 }], 5: [{ w: 0.62, sill: 6.9, spring: 8.2 }], 6: [{ w: 0.62, sill: 6.9, spring: 8.2 }], 7: [{ w: 0.36, sill: 2.64, spring: 3.3 }, { w: 0.62, sill: 6.9, spring: 8.2 }] };
 export const turretSide = (a: number, k: number, d = TURRET.outer) => outward(a, TURRET.r).multiply(rotY(-(k * PI) / 4)).multiply(move(0, 0, d));
 /** The roof of a turret: the great dome again, small, with its attic, ribs, stone lantern and gilt ball. */
 function roof(P: Kit, c: Matrix4, oct: (p: V2[], q?: Part, more?: Finish) => void, r: () => number, f: () => Finish) {
@@ -355,7 +355,7 @@ function turrets(P: Kit, r: () => number) {
 // ---- The terrace, and the Rotunda above it ----
 
 /** Between the turrets the balustrade runs from pedestal to pedestal. */
-function terrace(P: Kit, r: () => number) {
+function terrace(P: Kit, r: () => number, where: number[]) {
   const S = P.dressed, f = () => cut({ seed: r() });
   const free: [number, number][] = WINGS.flatMap((w) => ROOFLIGHTS.angles.map((l): [number, number] => [w.angle + l, 0]));
   sector(P.paving, IN - 0.05, ROOFLIGHTS.r - ROOFLIGHTS.along, DECK, 0, TAU, true, { seed: 0.4 }); rim(P.paving, ROOFLIGHTS.r + ROOFLIGHTS.along - 0.05, OUT - 0.2, DECK, 0, TAU, true, { seed: 0.4 });
@@ -369,7 +369,7 @@ function terrace(P: Kit, r: () => number) {
     P.white.tube([[0, top, -L + 0.5], [0, top, L - 0.5]], 0.035, 6, m); for (const s of [-1, 1]) for (const z of [-1, 1]) P.white.tube([[s * W, low, z * L], [0, top, z * (L - 0.5)]], 0.028, 6, m); for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) P.white.tube([[s * W, low, k * 0.52], [0, top, k * 0.52]], 0.016, 5, m);
   }
   const pedestal = (a: number, ball: boolean) => { const m = outward(a, OUT - 0.02, DECK); S.box(0, 0.5, 0, 0.62, 1.0, 0.62, m, f()); S.box(0, 0.09, 0, 0.74, 0.18, 0.74, m, f()); S.box(0, 1.03, 0, 0.76, 0.1, 0.76, m, f()); if (ball) S.lathe([[0.2, 1.08], [0.12, 1.14], [0.1, 1.2], ...Array.from({ length: 15 }, (_, k): V2 => { const t = -1.2 + (k / 14) * (1.2 + PI / 2); return [Math.cos(t) * 0.29, 1.48 + Math.sin(t) * 0.3]; })], 32, m, f()); else urn(S, m.clone().multiply(move(0, 1.08, 0)), 0.86, r()); };
-  for (const w of WINGS) { const c = [-39, -29, -19, -9, 9, 19, 29, 39]; c.forEach((v, k) => { pedestal(w.angle + v * D, k % 2 === 0); if (k) { const a = w.angle + c[k - 1] * D + 0.013, b = w.angle + v * D - 0.013; balusters(S, polar(b, OUT - 0.02), polar(a, OUT - 0.02), DECK, r); } }); for (const s of [-1, 1]) { const a = w.angle + s * 39.7 * D, b = w.angle + s * 41 * D; balusters(S, polar(s > 0 ? b : a, OUT - 0.02), polar(s > 0 ? a : b, OUT - 0.02), DECK, r); } }
+  for (const w of WINGS) { const c = [-39, -29, -19, -9, 9, 19, 29, 39]; c.forEach((v, k) => { pedestal(w.angle + v * D, k % 2 === 0); if (k) { const a = w.angle + c[k - 1] * D + 0.013, b = w.angle + v * D - 0.013; balusters(S, polar(b, OUT - 0.02), polar(a, OUT - 0.02), DECK, r, where); } }); for (const s of [-1, 1]) { const a = w.angle + s * 39.7 * D, b = w.angle + s * 41 * D; balusters(S, polar(s > 0 ? b : a, OUT - 0.02), polar(s > 0 ? a : b, OUT - 0.02), DECK, r, where); } }
   // Lamps that light the dome from below: a foot, a fork, and a drum of brass that looks up at it.
   for (let k = 0; k < FLOODS.n; k++) {
     const m = outward(((k + 0.5) * TAU) / FLOODS.n, FLOODS.r, DECK), tilt = m.clone().multiply(move(0, FLOODS.high, 0)).multiply(rotX(0.57)); P.iron.lathe([[0.17, 0], [0.17, 0.025], [0.05, 0.05], [0.03, 0.16], [0, 0.16]], 20, m, f());
@@ -528,8 +528,9 @@ function cage(P: Kit, r: () => number) {
   P.lead.lathe([[1.72, 2.4], [1.7, 2.48], [1.35, 2.72], [0.8, 2.95], [0.3, 3.1], [0.12, 3.2]], 6, m.clone().multiply(rotY(PI / 6)), { seed: r() }); P.gilt.lathe([[0.08, 3.16], [0.12, 3.22], [0.05, 3.28], [0.11, 3.4], [0.09, 3.5], [0, 3.6]], 14, m, {}); P.iron.lathe([[1.6, 2.4], [0, 2.4]].reverse() as V2[], 6, m.clone().multiply(rotY(PI / 6)), {});
 }
 
-export function buildShell() {
+/** `where`: a list of the places where the balusters of the terrace stand, for turned.ts. */
+export function buildShell(where: number[] = []) {
   const facade = kit(), crown = kit(), r = dice(1851);
-  ringWall(facade, r); portico(facade, r); turrets(facade, r); terrace(crown, r); drum(crown, r); sunroom(crown, r);
+  ringWall(facade, r); portico(facade, r); turrets(facade, r); terrace(crown, r, where); drum(crown, r); sunroom(crown, r);
   return { facade, crown };
 }

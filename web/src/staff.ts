@@ -4,13 +4,14 @@
 import { Vector3 } from "three";
 import { Automaton, REST, type Fittings } from "./automaton.ts";
 import { MAT, PARKED, type Cart, type GoodsDoor } from "./fittings.ts";
-import { Mover, wrap, type Visitor } from "./mover.ts";
+import { Mover, spare, wrap, type Visitor } from "./mover.ts";
 import { CART } from "./plan.ts";
+import { keyed, lit, TALK } from "./morse.ts";
 import { at as set } from "./posts.ts";
 import type { Point } from "./route.ts";
 import { inWorks } from "./liftplan.ts";
-import { inHall, inward, outwardly, SORTING, spot, WAYS, type P2 } from "./sortingplan.ts";
-import { ANNEXE, hitBox, mix, motion, smooth, tween } from "./stage.ts";
+import { DEN, inDen, inHall, inward, outwardly, placeOf, SORTING, spot, STANDS, WAYS, type P2 } from "./sortingplan.ts";
+import { ANNEXE, hitBox, mix, motion, smooth, tween, U } from "./stage.ts";
 import { others } from "./walk.ts";
 
 const foot = ([x, z]: P2): Point => [x, 0, z];
@@ -19,6 +20,8 @@ const OXBLOOD: Fittings = { enamel: [0.03, 0.0035, 0.004], name: "ACQUISITIONS",
   words: [["REPOS", "AT REST"], ["À L’ÉCOUTE", "LISTENING"], ["DEVIS", "QUOTING"], ["EN COURS", "UNDER WAY"], ["ARRIVAGE", "ARRIVED"]] };
 const BOTTLE: Fittings = { enamel: [0.0022, 0.0125, 0.0062], name: "CATALOGAGE", called: "CATALINA", index: 2, layer: ANNEXE, loupe: true,
   words: [["REPOS", "AT REST"], ["À L’ÉCOUTE", "LISTENING"], ["EXAMEN", "EXAMINING"], ["CLASSEMENT", "FILING"], ["ÉLAGAGE", "WEEDING"]] };
+
+const some = (from: number, to: number) => from + Math.random() * (to - from);
 
 /** What the two have in common: a post, somebody to look up for, and work to look down at. */
 abstract class Clerk extends Mover {
@@ -35,13 +38,61 @@ abstract class Clerk extends Mover {
   }
   /** Things to look at when nobody is there: how likely, and where. */
   protected abstract work(): Vector3;
+  /** What they do of their own accord can be called off at any time: by a visitor, or by something that really has to be done. */
+  private idling = false; private homeward = false; private alone = 0; private away_ = 0; /** Resting in their alcove. */ protected asleep = false; /** Seconds until they find themselves something to do. */ protected later = some(20, 45);
+  protected abstract berth: number;
+  private get wanted() { const { who, post } = this; return inHall(who.x, who.z) && !inWorks(who.x, who.z) && !inDen(who.x, who.z) && who.y < 1 && !who.seated && Math.hypot(who.x - post[0], who.z - post[2]) < 5.2; }
+  protected get called() { return this.met || this.wanted || this.busy > 1; }
+  /** Nothing to do, and nobody there. */
+  get idle() { return !motion.still && spare.time && !this.away && !this.busy && !this.trip && !this.called; }
+  protected own(errand: () => Promise<unknown>) { this.idling = true; return this.run(errand).finally(() => { this.idling = false; }); }
+  /** Go somewhere and look at something there; false if they were called back before. */
+  protected async see(to: Point, at: Vector3) { const ok = await this.glide(to, Math.atan2(at.x - to[0], at.z - to[2]), () => !this.called); if (ok) this.gaze = at; return ok && !this.called; }
+  /** So many seconds of something, unless they are called: `each` is given the time since it began. */
+  protected async spend(seconds: number, each: (t: number) => void = () => {}) { let t = 0; await this.until((dt) => { t += dt; if (t < seconds) each(t); return t >= seconds || this.called; }); return !this.called; }
+  /** Back to their place, looking where they go. */
+  protected async back() { this.gaze = null; Object.assign(this.body.want, { y: REST.y, turn: REST.turn, bow: 0 }); this.homeward = true; await this.home(); this.homeward = false; }
+  /** Say something with the lantern alone. */
+  protected async signal(text: string, stop: () => boolean) { const keys = keyed(text); let t = 0; await this.until((dt) => { t += dt; const on = lit(keys, t); this.body.spoken = on === null ? 0 : on ? 0.9 : -0.8; return on === null || stop(); }); this.body.spoken = 0; }
+  /** Their half of a talk at the round table: see `Meeting`. */
+  confer(other: Clerk, at: Point, words: string, first: boolean, talk: { here: number; said: number; off: boolean }) {
+    return this.own(async () => {
+      const off = () => (talk.off ||= this.called), on = new Vector3(0, 0.9, SORTING.wheel.r);
+      if (await this.see(at, on)) {
+        talk.here++; await this.until(() => talk.here > 1 || off()); await this.spend(0.9);
+        const eye = new Vector3(other.body.x, 1.42, other.body.z); this.gaze = eye;
+        if (!first) await this.until(() => talk.said > 0 || off());
+        if (!off()) { await this.spend(0.8); await this.nod(); await this.signal(words, off); await this.spend(0.5); } talk.said++;
+        if (first) { await this.until(() => talk.said > 1 || off()); if (!off()) await this.nod(); }
+        this.gaze = on; await this.spend(2.2);
+      } else talk.off = true;
+      await this.back();
+    });
+  }
+  /** At night, when nobody has been near for a while, they go to their alcoves. Whoever comes towards the hall brings them out again. */
+  protected rest() {
+    return this.own(async () => {
+      const t = this.berth, before = foot(spot(t, 11.35)), within = foot(spot(t, DEN.alcove.stand));
+      if (await this.glide(before, inward(t), () => !this.called) && !this.called) {
+        this.homeward = true; await this.follow([before, within], inward(t), true); this.asleep = true; this.gaze = new Vector3(...foot(spot(t, 11.6))).setY(0.5);
+        await this.until(() => !this.sleepy(0)); this.asleep = false; this.gaze = null; this.up = 0;
+        if (Math.hypot(this.body.x - within[0], this.body.z - within[2]) < 0.1) await this.follow([within, before], inward(t), true); this.homeward = false;
+      }
+      await this.back();
+    });
+  }
+  /** Whether it is a time to rest: at night, and nobody in the hall or on the way to it for so many seconds. */
+  private sleepy(seconds: number) { return (U.uDark.value as number) > 0.9 && this.away_ > seconds && this.busy < 2 && !motion.still && spare.time; }
+  /** Whoever comes towards the hall. Somebody who looks at them in their own room does not wake them. */
+  private coming(who: Visitor) { return who.y < 1 && who.y > -1 && !inDen(who.x, who.z) && (inHall(who.x, who.z) || Math.hypot(who.x, who.z - 17) < 15); }
+  protected abstract hobby(): void;
   /** One errand after another. */
   protected run(errand: () => Promise<unknown>) { this.busy++; const all = this.tail.then(errand).catch(console.error).finally(() => { this.busy--; }); this.tail = all; return all; }
   protected home() { return this.glide(this.post, this.front, () => true); }
   async nod() { await tween(0.75, (k) => { this.bob.pitch = Math.sin(Math.PI * k) * 0.24; }); }
   touch(from: Vector3, dir: Vector3) { const { x, z } = this.body; return hitBox(set(x, 0, z), [-0.27, 0, -0.27], [0.27, 1.62, 0.27], from, dir); }
   /** Somebody is here. */
-  protected get met() { const { who, body } = this; return inHall(who.x, who.z) && !inWorks(who.x, who.z) && who.y < 1 && !who.seated && Math.hypot(who.x - body.x, who.z - body.z) < 5.2; }
+  protected get met() { const { who, body } = this; return !this.asleep && inHall(who.x, who.z) && !inWorks(who.x, who.z) && who.y < 1 && !who.seated && Math.hypot(who.x - body.x, who.z - body.z) < 5.2; }
 
   /** Out of the house, and led by somebody else: see film.ts. */
   away = false;
@@ -52,7 +103,13 @@ abstract class Clerk extends Mover {
 
   update(dt: number, who: Visitor) {
     if (this.away) return; const { body } = this, now = performance.now() / 1000, t = this.trip, { met } = this;
-    this.who = who;
+    // Who comes by a short cut, and not on foot, finds them at their places.
+    const jumped = Math.hypot(who.x - this.who.x, who.z - this.who.z) > 3, was = met; this.who = who; this.away_ = this.coming(who) ? 0 : this.away_ + dt;
+    if (jumped && this.asleep && !this.away_) { Object.assign(body, { x: this.post[0], z: this.post[2], heading: this.front }); this.face = this.front; }
+    // Somebody who has not been there for a while is greeted.
+    if (!was && this.met && this.alone > 40 && spare.time && !motion.still && !this.busy) void this.nod(); this.alone = this.met ? 0 : this.alone + dt;
+    if (this.idling && !this.homeward && this.trip && this.called) this.trip.halt = true;
+    if (this.idle && (this.later -= dt) < 0) { this.later = some(35, 75); if (this.sleepy(75)) void this.rest(); else this.hobby(); }
     this.advance(dt);
     if (!t && !this.busy) { const to = met ? wrap(Math.atan2(who.x - body.x, who.z - body.z) - this.front) : 0; this.face = this.front + Math.max(-1.1, Math.min(1.1, to)); }
     this.turn(dt);
@@ -62,8 +119,8 @@ abstract class Clerk extends Mover {
     if (!at && met) at = who.eye;
     if (!at) { if (now > this.glance.next) { this.glance.next = now + 4 + Math.random() * 8; this.glance.at.copy(this.work()); } at = this.glance.at; }
     const aim = body.aim(at);
-    body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; body.want.light = gaze ? 1.05 : met ? 0.46 : 0.75; body.want.iris = gaze ? 0.6 : met ? 0.78 : 0.55;
-    body.want.dial = met && !this.mood ? 1 : this.mood;
+    body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; body.want.light = this.asleep ? 0.2 : gaze ? 1.05 : met ? 0.46 : 0.75; body.want.iris = this.asleep ? 0.25 : gaze ? 0.6 : met ? 0.78 : 0.55;
+    body.want.dial = this.asleep ? 0 : met && !this.mood ? 1 : this.mood;
     body.update(dt);
     Object.assign(this.place, { x: body.x, y: 0, z: body.z });
     this.settle(dt);
@@ -73,10 +130,31 @@ abstract class Clerk extends Mover {
 /** How far from the middle of the cart one stands to push it along, and to draw it out sideways. */
 const REACH = CART.w / 2 + 0.36, ASIDE = CART.d / 2 + 0.38, QUARTER = Math.PI / 2;
 export class Registrar extends Clerk {
-  private cart: Cart; private door: GoodsDoor; private towing: { /** Before the one who pushes it, or drawn along beside them as it stands. */ dx: number; dz: number; turn: number | null; end: number } | null = null;
+  protected berth = DEN.alcoves[0][1]; private cart: Cart; private door: GoodsDoor; private towing: { /** Before the one who pushes it, or drawn along beside them as it stands. */ dx: number; dz: number; turn: number | null; end: number } | null = null;
   constructor(cart: Cart, door: GoodsDoor) { super(OXBLOOD, SORTING.aquinas); this.cart = cart; this.door = door; }
   protected work() { const { x, z } = this.body, a = this.body.heading; return Math.random() < 0.7 ? new Vector3(x + Math.sin(a) * 0.34, 0.95, z + Math.cos(a) * 0.34) : new Vector3(x + Math.sin(a) * 0.9 - Math.cos(a) * (Math.random() * 2.4 - 1.2), 1.05, z + Math.cos(a) * 0.9 + Math.sin(a) * (Math.random() * 2.4 - 1.2)); }
 
+  /** Something to do when nobody is there: slips to stamp, the gauge, the register, or the cart, if it has come in. */
+  protected hobby() {
+    const n = Math.random(), { body, cart } = this, look = (s: readonly [readonly number[], readonly number[]]) => [[...s[0]] as Point, new Vector3(...(s[1] as [number, number, number]))] as const;
+    if (n < 0.45) void this.own(async () => {
+      const a = body.heading; for (let k = 2 + Math.floor(Math.random() * 3); k > 0 && !this.called; k--) { const s = some(-0.2, 0.2); this.gaze = new Vector3(body.x + Math.sin(a) * 0.36 + Math.cos(a) * s, 0.96, body.z + Math.cos(a) * 0.36 - Math.sin(a) * s); if (!await this.spend(some(0.7, 1.3))) break; Object.assign(body.want, { y: REST.y - 0.07, bow: 0.05 }); await this.spend(0.24); Object.assign(body.want, { y: REST.y, bow: 0 }); await this.spend(0.5); }
+      this.gaze = null; Object.assign(body.want, { y: REST.y, bow: 0 });
+    });
+    else if (n < 0.65) void this.own(async () => {
+      const [to, dial] = look(STANDS.gauge); if (await this.see(to, dial) && await this.spend(3)) { const a = body.heading; this.gaze = new Vector3(body.x + Math.sin(a) * 0.34, 0.95, body.z + Math.cos(a) * 0.34); if (await this.spend(2.4, (t) => { body.want.turn = 0.06 * Math.sin(t * 7); })) { body.want.turn = REST.turn; this.gaze = dial; await this.spend(1.6); } }
+      await this.back();
+    });
+    else if (n < 0.85 || !cart.here) void this.own(async () => {
+      // The eye runs along three lines of the book.
+      const [to, book] = look(STANDS.register); if (await this.see(to, book.clone())) { const a = body.heading, at = this.gaze!; await this.spend(7.5, (t) => { const u = (t % 2.5) / 2.5, s = u < 0.86 ? u / 0.86 - 0.5 : 0.5 - (u - 0.86) / 0.14; at.set(book.x - Math.cos(a) * s * 0.34, book.y - Math.floor(t / 2.5) * 0.03, book.z + Math.sin(a) * s * 0.34); }); }
+      await this.back();
+    });
+    else void this.own(async () => {
+      const [to, load] = look(STANDS.cart); if (await this.see(to, load.clone())) { const at = this.gaze!, a = cart.turn; await this.spend(7, (t) => { const s = 0.42 * Math.sin(t * 0.9 - 1.5); at.set(cart.x + Math.cos(a) * s, t < 3.5 ? 0.9 : 0.5, cart.z - Math.sin(a) * s); }); }
+      await this.back();
+    });
+  }
   /** A slip was signed: look at it, stamp it, and look up again. */
   stamp() {
     return this.run(async () => {
@@ -163,13 +241,13 @@ export class Registrar extends Clerk {
 /** Catalina at work, for the film: when, how far to her left or right along the table (degrees), where on it she looks (degrees, and how far out), how much the tray is lifted and turned, and how far she bends. */
 const TENDING = [[0, 0, 0.4, 21.45, 0, 0, 0.05], [1.8, 0.75, 1.9, 21.5, -0.03, 0.16, 0.1], [4.2, 0.9, 2.5, 21.6, 0.035, 0.05, 0.05], [6.4, -0.1, 0.3, 21.42, -0.035, -0.06, 0.11], [8.8, -0.85, -2.2, 21.5, 0.02, -0.18, 0.08], [10.8, -0.7, -1.1, 21.6, -0.03, -0.05, 0.1]];
 export class Cataloguer extends Clerk {
-  private next = 40; private tending = false;
+  protected berth = DEN.alcoves[1][1]; private tending = false;
   /** See to what lies on the table for so many seconds, moving a little from side to side; then stop, and look up at whoever is there. */
-  tend(seconds: number) {
-    return this.run(async () => {
+  tend(seconds: number, own = false) {
+    return (own ? this.own.bind(this) : this.run.bind(this))(async () => {
       const { body } = this, T = SORTING.catalina, round = 12.6; let t = 0; this.tending = true; this.gaze = new Vector3(MAT.x, 0.96, MAT.z);
       await this.until((dt) => {
-        t += dt; const u = t % round, n = TENDING.length; let k = 0; while (k < n - 1 && u >= TENDING[k + 1][0]) k++; const a = TENDING[k], b = TENDING[(k + 1) % n], w = Math.min(1, (u - a[0]) / (((k + 1 < n ? b[0] : round) - a[0]) * 0.72)), s = w * w * (3 - 2 * w);
+        t += dt; if (own && this.called) seconds = Math.min(seconds, t + 1.1); const u = t % round, n = TENDING.length; let k = 0; while (k < n - 1 && u >= TENDING[k + 1][0]) k++; const a = TENDING[k], b = TENDING[(k + 1) % n], w = Math.min(1, (u - a[0]) / (((k + 1 < n ? b[0] : round) - a[0]) * 0.72)), s = w * w * (3 - 2 * w);
         // Back to her place at the end, before she looks up.
         const out = Math.min(1, Math.max(0, (seconds - t) / 1.1)), last = out * out * (3 - 2 * out), v = (i: number) => a[i] + (b[i] - a[i]) * s, [x, z] = spot(T[0] + v(1) * last, T[1]), [gx, gz] = spot(T[0] + v(1) * last * 0.5 + v(2), v(3));
         body.x = x; body.z = z; this.gaze!.set(gx, 0.96, gz); this.face = this.front + wrap(Math.atan2(gx - x, gz - z) - this.front) * 0.55; Object.assign(body.want, { y: REST.y + v(4) * last, turn: v(5) * last, bow: v(6) * last });
@@ -180,20 +258,32 @@ export class Cataloguer extends Clerk {
   }
   constructor() { super(BOTTLE, SORTING.catalina); }
   protected work() { return MAT.clone().add(new Vector3((Math.random() - 0.5) * 0.12, 0.03, (Math.random() - 0.5) * 0.08)); }
-  /** From time to time they see to something else: a shelf of work in hand, or the press. */
+  /** When nobody is there, she sees to what lies on the table, or to something else: a shelf of work in hand, or the press. */
+  protected hobby() { if (Math.random() < 0.45) void this.tend(some(9, 20), true); else void this.round(); }
   private round() {
-    return this.run(async () => {
+    return this.own(async () => {
       const press = Math.random() < 0.5, to = foot(press ? WAYS.press : WAYS.shelves), face = press ? outwardly(24.5) : Math.atan2(-Math.SQRT1_2, -Math.SQRT1_2);
-      if (!await this.glide(to, face, () => true)) return;
-      this.gaze = new Vector3(to[0] + Math.sin(face) * 0.9, press ? 1.25 : 1.35, to[2] + Math.cos(face) * 0.9);
-      let left = 5 + Math.random() * 4; await this.until((dt) => { left -= dt; return left < 0 || this.met; });
-      this.gaze = null; await this.home();
+      const { body } = this; if (await this.see(to, new Vector3(to[0] + Math.sin(face) * 0.9, press ? 1.25 : 1.35, to[2] + Math.cos(face) * 0.9))) {
+        // The screw of the press is turned a little tighter; along the shelf the eye goes from back to back.
+        const at = this.gaze!, [x, z] = [at.x, at.z]; await this.spend(some(6, 10), (t) => { if (press) Object.assign(body.want, { turn: 0.24 * Math.sin(t * 2.1), bow: 0.06 }); else { const s = 0.45 * Math.sin(t * 0.8); at.set(x + Math.cos(face) * s, 1.35 - 0.3 * Math.floor(t / 4), z - Math.sin(face) * s); } });
+      }
+      await this.back();
     });
   }
   update(dt: number, who: Visitor) {
     super.update(dt, who);
     const work = !this.met && !this.trip && !this.busy;
     this.body.loupe += ((work || (this.tending && !this.up) ? 1 : 0) - this.body.loupe) * (motion.still ? 1 : 1 - Math.exp(-dt * 3.5));
-    if (work && !motion.still && (this.next -= dt) < 0) { this.next = 45 + Math.random() * 60; void this.round(); }
   }
+}
+
+/** From time to time the two leave their places, meet at the round table in the bay, and tell each other something with their lanterns. */
+export class Meeting {
+  private next = some(70, 130); private a: Registrar; private b: Cataloguer;
+  constructor(a: Registrar, b: Cataloguer) { this.a = a; this.b = b; }
+  update(dt: number) {
+    if ((this.next -= dt) > 0 || !this.a.idle || !this.b.idle) return; this.next = some(170, 320); void this.hold();
+  }
+  /** `which`: what they say, if it is not left to chance. */
+  hold(which = Math.floor(Math.random() * TALK.length)) { const talk = { here: 0, said: 0, off: false }, [ask, answer] = TALK[which]; return Promise.all([this.a.confer(this.b, [1.5, 0, 24.15], ask, true, talk), this.b.confer(this.a, [-1.5, 0, 24.15], answer, false, talk)]); }
 }

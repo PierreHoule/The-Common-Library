@@ -180,3 +180,5 @@ export function dice(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/** Where a turned thing stands, in six numbers for each: x, y, z, the cosine and sine of its turn, and its chance. */
+export const stands = (m: Matrix4, seed: number): number[] => { const e = m.elements, l = Math.hypot(e[0], e[2]); return [e[12], e[13], e[14], e[0] / l, e[2] / l, seed]; };

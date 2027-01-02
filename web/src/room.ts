@@ -1,7 +1,7 @@
 // The Rotunda: every fixed surface, grouped by material. Pure geometry, so it also runs offline.
 
 import { CatmullRomCurve3, ExtrudeGeometry, Matrix4, Path, Shape, ShapeGeometry, Vector3 } from "three";
-import { dice, frame, Part, type Finish } from "./build.ts";
+import { dice, frame, Part, stands, type Finish } from "./build.ts";
 import {
   ARCHES, BOARD, CABINETS, CASE, DESK, DRAWER, EDGE, FACETS, GALLERY, GALLERY_ROWS, GROUND_ROWS, HALF, isArch, isWindow, LECTERN, LIFT,
   LANDING, NEWEL, onLanding, OPENINGS, RISE, slots, SPRING, STAIR, STAIR_X, STAIR_Z, STEP, WALL, WING,
@@ -187,7 +187,8 @@ function lobby(P: Parts, door: Matrix4) {
   P.brass.box(0, 0.003, -0.275, w, 0.012, 0.08, door, { bevel: 0.003 });
 }
 
-function balustrade(P: Parts, r: () => number) {
+/** `where`: a list of the places where its balusters stand, for turned.ts. */
+function balustrade(P: Parts, r: () => number, where: number[]) {
   const d = EDGE + 0.07, half = d * Math.tan(STEP / 2);
   for (const k of ALL) {
     const m = frame((k + 0.5) * STEP, d, GALLERY);
@@ -196,7 +197,7 @@ function balustrade(P: Parts, r: () => number) {
     P.oak.box(mid, 0.875, 0, w + 0.02, 0.05, 0.13, m, { grain: 0, seed: r(), bevel: 0.018 });
     P.oak.box(mid, 0.84, 0, w, 0.04, 0.08, m, { grain: 0, seed: r(), bevel: 0.008 });
     const n = Math.round(w / 0.125);
-    for (let j = 0; j < n; j++) P.oak.lathe(TURNED, 9, m.clone().multiply(move(x0 + ((j + 0.5) * w) / n, 0.13, 0)), { seed: r(), grain: 1 });
+    for (let j = 0; j < n; j++) { const at = m.clone().multiply(move(x0 + ((j + 0.5) * w) / n, 0.13, 0)), seed = r(); where.push(...stands(at, seed)); P.oak.lathe(TURNED, 9, at, { seed, grain: 1 }); }
     if (!after) P.oak.box(-half, 0.46, 0, 0.11, 0.92, 0.12, m, { grain: 1, seed: r(), bevel: 0.01 });
     if (!after) P.oak.lathe([[0.03, 0], [0.05, 0.02], [0.056, 0.05], [0.04, 0.085], [0, 0.1]], 12, m.clone().multiply(move(-half, 0.9, 0)), { seed: r() });
     for (const x of ahead ? [x1] : after || gap ? [x0] : []) P.oak.box(x, 0.47, 0, 0.09, 0.94, 0.11, m, { grain: 1, seed: r(), bevel: 0.01 });
@@ -324,7 +325,7 @@ function handrail(P: Part, points: [number, number, number][], w: number, h: num
   for (let k = 0; k < n; k++) for (let j = 0; j < S; j++) { const a = o + k * (S + 1) + j, b = a + S + 1; P.i.push(a, b, a + 1, a + 1, b, b + 1); }
 }
 /** The balusters of the gallery, from their feet, and the same more slender for the stair. */
-const TURNED: [number, number][] = [[0.026, 0], [0.026, 0.05], [0.014, 0.07], [0.03, 0.17], [0.034, 0.24], [0.022, 0.38], [0.012, 0.5], [0.015, 0.56], [0.021, 0.575], [0.013, 0.6], [0.026, 0.64], [0.026, 0.7]];
+export const TURNED: [number, number][] = [[0.026, 0], [0.026, 0.05], [0.014, 0.07], [0.03, 0.17], [0.034, 0.24], [0.022, 0.38], [0.012, 0.5], [0.015, 0.56], [0.021, 0.575], [0.013, 0.6], [0.026, 0.64], [0.026, 0.7]];
 /** How wide and how high the handrail of the stair is. */
 const SLIM = [0.06, 0.036] as const;
 const slender = (high: number): [number, number][] => TURNED.map(([a, y]) => [a * 0.64, (y * high) / 0.7]);
@@ -573,7 +574,7 @@ function chandelier(P: Parts) {
 /** A ball of glass as a profile. */
 export const globe = (r: number, y: number) => Array.from({ length: 15 }, (_, k): [number, number] => [Math.sin((k / 14) * Math.PI) * r, y - Math.cos((k / 14) * Math.PI) * r]);
 export const parts = () => Object.fromEntries(["oak", "stone", "floor", "brass", "iron", "paint", "leather", "glass", "glow", "shade", "shell"].map((k) => [k, new Part()])) as Parts;
-export function buildRoom() {
+export function buildRoom(where: number[] = []) {
   const P = parts();
   const r = dice(1602), f = (): Finish => ({ seed: r() });
   // The floor leaves the shaft of the lift open.
@@ -625,7 +626,7 @@ export function buildRoom() {
     P.shell.poly([[-0.2, 5.9, -0.3], [0.2, 5.9, -0.3], [0.2, SPRING + 0.1, -0.3], [-0.2, SPRING + 0.1, -0.3]], [0, 0, 1], frame(k * STEP, WALL / Math.cos(STEP / 2)));
   }
   for (const a of ARCHES) arch(P, a.corner, r);
-  balustrade(P, r); drum(P, r); dome(P, r); stair(P, r); desk(P, r); cardCatalogue(P, r); readingDesk(P, dice(77)); ladder(P, r); chandelier(P);
+  balustrade(P, r, where); drum(P, r); dome(P, r); stair(P, r); desk(P, r); cardCatalogue(P, r); readingDesk(P, dice(77)); ladder(P, r); chandelier(P);
   return P;
 }
 

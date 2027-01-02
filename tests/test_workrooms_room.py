@@ -461,3 +461,15 @@ def test_with_the_cart_the_registrar_waits_for_whoever_stands_in_the_way(tab):
     tab.evaluate("() => { clearInterval(room.watch); room.place([0, 0, 22], 0); }")
     until(tab, "room.cart.here && !room.registrar.busy", 40)                                                # and goes on when they step aside
     assert tab.evaluate("[room.cart.x, room.cart.z]") == pytest.approx([11.92, 17.29], abs=0.05)
+
+
+def test_left_alone_the_two_talk_by_lantern_and_go_back_when_somebody_comes(tab):
+    tab.evaluate("() => { room.settings.still = room.stage.motion.still = false; room.place([0, 0, 17.2], Math.PI); }")
+    until(tab, "(() => { if (!room.registrar.idle || !room.cataloguer.idle) return false; void room.meeting.hold(2); return true; })()", 60)
+    until(tab, "room.registrar.body.spoken > 0.5", 40)                                                                            # Aquinas has the first word
+    apart = tab.evaluate("(() => { const a = room.registrar.body, b = room.cataloguer.body; return Math.hypot(a.x - b.x, a.z - b.z); })()")
+    assert 2 < apart < 3.5
+    tab.evaluate("room.place([6.6, 0, 17.4], 2.6)")                                                                                # before the counter
+    until(tab, "!room.registrar.busy && !room.cataloguer.busy", 40)
+    off = tab.evaluate("[room.registrar, room.cataloguer].map((c) => Math.hypot(c.body.x - c.post[0], c.body.z - c.post[2]))")
+    assert max(off) < 0.05 and tab.evaluate("room.registrar.body.spoken") == 0

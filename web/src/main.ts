@@ -17,7 +17,8 @@ import { rotunda } from "./house.ts";
 import { fetchShapes } from "./shapes.ts";
 import { signs } from "./signs.ts";
 import { DEN, inHall, outwardly, SORTING, spot as sorted } from "./sortingplan.ts";
-import { Cataloguer, Registrar } from "./staff.ts";
+import { Cataloguer, Meeting, Registrar } from "./staff.ts";
+import { spare } from "./mover.ts";
 import { alcoveAt, at as set, LEDGER_BOX, ledgerAt, liftDoorAt, hatchAt, post, registerAt } from "./posts.ts";
 import { LiftDoor, ShaftWindow } from "./engine.ts";
 import { inWorks, LOWEST, minutes, RIG, STAND, STOPS, WORKS } from "./liftplan.ts";
@@ -123,7 +124,7 @@ const scene = stage.scene, camera = stage.camera, casters = new Scene();
 let librarian: Librarian, talk: Talk, lectern: Lectern, reader: Reader, cards: Cards, guide: Guide, shelves: Shelves;
 let gl: WebGLRenderer, picture: Picture, titles: Titles, placed: Placed[] = [], shadow: WebGLRenderTarget, reflections: WebGLCubeRenderTarget, reflections2: WebGLCubeRenderTarget, reflections3: WebGLCubeRenderTarget;
 /** The doors of the four passages, from the east round by the south, and among them those of the Sorting Hall. */
-let gates: Doors[] = [], doors: Doors, slings: Slings, turrets: TurretDoors, goods: GoodsDoor, cart: Cart, trays: Trays, carrier: Carrier, gauge: Gauge, registrar: Registrar, cataloguer: Cataloguer;
+let gates: Doors[] = [], doors: Doors, slings: Slings, turrets: TurretDoors, goods: GoodsDoor, cart: Cart, trays: Trays, carrier: Carrier, gauge: Gauge, registrar: Registrar, cataloguer: Cataloguer, meeting: Meeting;
 let outside: Outside, front: FrontDoors, hatchway: LiftDoor, pane: ShaftWindow;
 let wire: Wire, office: Office, workshop: Workshop, upkeep: Upkeep, stacks: Stacks, compare: Compare, panels: Panel[] = [];
 
@@ -1078,7 +1079,7 @@ function emerge(k: number, x: number, z: number, turn: number) {
 }
 /** Put the teleportals up or away. Whoever stands where a ring comes up is moved to just before it. */
 function pitch(on: boolean) {
-  portals.stand(on); const deck = visitor.y > DECK - 1; if (down || visitor.flying || !barred(visitor.x, visitor.z, deck)) return;
+  portals.stand(on); outside.plan.gravel(on); const deck = visitor.y > DECK - 1; if (down || visitor.flying || !barred(visitor.x, visitor.z, deck)) return;
   const k = PORTALS.findIndex((p) => !!p.deck === deck && Math.hypot(p.x - visitor.x, p.z - visitor.z) < 2.8), [x, z] = beforeIt(PORTALS[k]); leave(); visitor.goal = null; visitor.x = x; visitor.z = z; visitor.y = floor(x, z, footing(k)) ?? footing(k);
 }
 /** Whoever walks into a ring comes out of the one it leads to, which from then on leads back. */
@@ -1235,7 +1236,7 @@ async function open() {
     if (!["glass", "glow", "shade", "floor"].includes(kind)) put(g, plainDepth, casters);
   }
   outside = new Outside(gl, grade.taps, plainDepth, casters, Number(hash.get("reach")) || 1); outside.pond.pages = settle(volumes(stock)); void rolled(volumes(stock)); void outside.villa.decorate(() => { if (owed) dull = true; else outside.polish(); });
-  portals = new Portals(gl, (kind, own) => outside.skin(kind, "garden", own), glimpse, 2048, outside.stones); portals.stand(Boolean(settings.portals));
+  portals = new Portals(gl, (kind, own) => outside.skin(kind, "garden", own), glimpse, 2048, outside.stones); portals.stand(Boolean(settings.portals)); outside.plan.gravel(Boolean(settings.portals));
   const g = instances(placed);
   titles = new Titles(gl, placed, g.getAttribute("iSlot") as InstancedBufferAttribute, 8, 256, null);
   stocked.spines = put(g, surface("book", [tex.leather, tex.cloth], { uFar: { value: titles.far }, uNear: { value: titles.near } }, BOOK_VERTEX));
@@ -1245,7 +1246,7 @@ async function open() {
   dust();
   motion.still = Boolean(settings.still); visitor.stoops = Boolean(settings.bend);
   hand = new Hand(); lectern = new Lectern(); guide = new Guide(); librarian = new Librarian(shelves, lectern);
-  gates = [0, 1, 2, 3].map((k) => new Doors((k * Math.PI) / 2, (kind) => outside.skin(kind))); doors = gates[1]; slings = new Slings(); turrets = new TurretDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); goods = new GoodsDoor(); cart = new Cart(gl); trays = new Trays(); carrier = new Carrier(); gauge = new Gauge(); registrar = new Registrar(cart, goods); entrance = new Entrance(); hatchway = new LiftDoor(); front = new FrontDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); pane = new ShaftWindow(); cataloguer = new Cataloguer();
+  gates = [0, 1, 2, 3].map((k) => new Doors((k * Math.PI) / 2, (kind) => outside.skin(kind))); doors = gates[1]; slings = new Slings(); turrets = new TurretDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); goods = new GoodsDoor(); cart = new Cart(gl); trays = new Trays(); carrier = new Carrier(); gauge = new Gauge(); registrar = new Registrar(cart, goods); entrance = new Entrance(); hatchway = new LiftDoor(); front = new FrontDoors((kind, place) => outside.skin(kind, place), (g, box, faces) => outside.swings(g, box, faces), (box) => outside.recast(box)); pane = new ShaftWindow(); cataloguer = new Cataloguer(); meeting = new Meeting(registrar, cataloguer);
   reader = new Reader(lectern, { approach, settings, keep, said, changed, shelved: (id) => shelves.find(id), lay: () => { offered = null; return librarian.lay(); }, unwanted: () => librarian.stop(), compare: (a, b) => void compare.show(a, b),
     asked(o) {
       if (!o.mine && isHeld(o)) { void readHeld(); return false; }
@@ -1291,9 +1292,9 @@ async function open() {
   const AWAY = new Vector3(99, -99, 99);
   /** Whatever moves by itself goes on for a moment. */
   const world = (dt: number) => {
-    lamps(dt); stage.advanceTweens(dt); lectern.update(dt); if (visitor.riding && down) visitor.air!.set(visitor.x, lift.y + EYE, visitor.z);
+    spare.time = !cut.on && !hash.has("reach"); lamps(dt); stage.advanceTweens(dt); lectern.update(dt); if (visitor.riding && down) visitor.air!.set(visitor.x, lift.y + EYE, visitor.z);
     const who = down ? { x: 99, y: -99, z: 99, eye: AWAY, seated: false, talking: talk.open } : { x: camera.position.x, y: visitor.air ? visitor.air.y - EYE : visitor.y, z: camera.position.z, eye: camera.position, seated: reader.seated, talking: talk.open };
-    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
+    librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); meeting.update(dt); for (const g of gates) g.update(dt, who); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
     if (playing) { last = now; playing(now); if (!stopped) requestAnimationFrame(loop); return; }
@@ -1325,7 +1326,7 @@ async function open() {
   if (!posing) { requestAnimationFrame(loop); wire.start(); }
   else { aim(); while (titles.update(camera.position, facing, 40)); draw(); draw(); }
   /** The film, once one is wanted: see film.ts. */
-  let film: Film | null = null, ordered: Book[] = [], /** What Liberace has been sent for. */ fetched: Placed | null = null; const filming = () => (film ??= new Film({ gl, camera, outside, veil(e) { picture.veil = e; }, portals(on) { portals.stand(on ?? Boolean(settings.portals)); }, views() { const was = cut.on; cut.on = false; try { portals.all(settled); } finally { cut.on = was; } }, letter() { if (!down) lettered(); }, ground: () => ({ villa: true, lamps: VILLA.lamps.map(([t, r]) => { const [x, z] = northward(t, r); return [x, VILLA.stand + 0.1, z]; }) }), aquinas: registrar.body, size: () => picture.size, world, aim, adapt, draw, hour: setHour, flying(on) { visitor.flying = on; }, out(on) { registrar.away = on; },
+  let film: Film | null = null, ordered: Book[] = [], /** What Liberace has been sent for. */ fetched: Placed | null = null; const filming = () => (film ??= new Film({ gl, camera, outside, veil(e) { picture.veil = e; }, portals(on) { const there = on ?? Boolean(settings.portals); portals.stand(there); outside.plan.gravel(there); }, views() { const was = cut.on; cut.on = false; try { portals.all(settled); } finally { cut.on = was; } }, letter() { if (!down) lettered(); }, ground: () => ({ villa: true, lamps: VILLA.lamps.map(([t, r]) => { const [x, z] = northward(t, r); return [x, VILLA.stand + 0.1, z]; }) }), aquinas: registrar.body, size: () => picture.size, world, aim, adapt, draw, hour: setHour, flying(on) { visitor.flying = on; }, out(on) { registrar.away = on; },
     async furnish() { ordered = volumes(await (await fetch("/api/shelves")).json() as Stock, "cart"); await Promise.all([fill_(), shelveTomes()]); }, stand(at) { visitor.air = null; visitor.x = at.x; visitor.z = at.z; visitor.y = at.y - EYE; entrance.bear(shaft(at.x, at.z) && Math.abs(visitor.y) > 0.03 && visitor.y > -4.4 && visitor.y < DECK - 0.03 ? visitor.y : null); }, lantern(more) { cataloguer.body.spoken = more; }, tidy() { librarian.stop(); if (lectern.state === "closed" && !reader.volume && reader.laid === null && fetched) { lectern.clear(); fetched.gone = false; shelves.shift(fetched, 0); } fetched = null; }, hail(e) { if (!shaft(e[0], e[2])) return false; entrance.put(e[1] > DECK); return true; }, act(what, how) { if (what === "lift") dispatch(how); else if (what === "fetch") { const b = shelves.find(how); if (!b) throw new Error(`No volume here has the number ${how}.`); fetched = b; void librarian.bring(b, binding({ ...b, url: "", languages: b.language }, b)); } else if (what === "lay") void librarian.lay(); else if (what === "stamp") void registrar.stamp(); else if (what === "tend") void cataloguer.tend(how); else if (what === "look") cataloguer.look(how); else if (what === "cart") { cart.here = false; cart.set(); void registrar.bring(() => cart.load(ordered)); } else throw new Error(`Nobody can do this: ${what}`); },
     async under(on) { if (!on) { if (down) await swap(false); return null; } await dig(); await starry; if (!down) await swap(true); below!.rushing = false; below!.keen = true; return { car: (y, open, end) => lift.hold(y, open, end), clear(far, light) { depth_.uClear.value = far; dusk = light; }, draw: (floor, aisle, row, out) => below!.mark({ floor: floor - 1, aisle: aisle - 1, row: row - 1 }, out), foresee: (floor) => below!.foresee(floor), spread(bays) { below!.spread = Math.min(bays, below!.enough); }, async ready(fast) { below!.hasty = fast; for (let k = 0; k < 40000; k++) { const more = below!.update(eye, facing, 1e9); if (!more && !below!.busy) return; await new Promise((f) => setTimeout(f, 3)); } throw new Error("The volumes of the stacks did not come."); }, tend: (ms) => void below!.update(eye, facing, ms), release() { Object.assign(below!, { hasty: false, keen: false, rushing: false, spread: 9 }); depth_.uClear.value = 105; dusk = 1; lift.set(0); } }; } })); filming_ = filming;
   // For looking at the work and timing it: see scripts/look.py.
@@ -1372,6 +1373,6 @@ async function open() {
     on(x: number, y: number, z: number) { const p = new Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * canvas.clientWidth, (1 - p.y) / 2 * canvas.clientHeight]; },
     /** Whether nothing is left of what was put off when the page opened. */ get whole() { return !owed; },
     get frames() { return gl.info.render.frame; },
-    visitor, settings, lectern, librarian, registrar, cataloguer, cart, goods, trays, carrier, slings, gauge, stage, bring: (id: number) => bring(shelves.find(id)!), seat, reader, cards, talk, consult, guide, lead: (id: number) => lead(shelves.find(id)!), whisk: (id: number) => whisk(shelves.find(id)!), approach } });
+    visitor, settings, lectern, librarian, registrar, cataloguer, meeting, cart, goods, trays, carrier, slings, gauge, stage, bring: (id: number) => bring(shelves.find(id)!), seat, reader, cards, talk, consult, guide, lead: (id: number) => lead(shelves.find(id)!), whisk: (id: number) => whisk(shelves.find(id)!), approach } });
 }
 open().catch(fail);

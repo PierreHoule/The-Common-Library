@@ -46,6 +46,8 @@ export class Stand {
       this.levels.push({ buffer, geometry: mine, from: l.from, to: l.to, meshes });
     }
   }
+  /** From now on something else stands for the plants that are nearer than this. */
+  yield(from: number) { this.levels[0].from = from; this.again(); }
   /** Sort them again at the next chance, wherever the eye is. */
   again() { this.x = NaN; }
   /** Sort them by distance again, once the eye has moved a little. */

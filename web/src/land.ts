@@ -23,7 +23,13 @@ const mapped = kept("ground plan", () => {
 export function groundPlan() {
   const { half, n } = PLAN, { d, off, litter } = mapped(), k = n / (2 * half), at = (v: number) => (v + half) * k - 0.5;
   const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType); Object.assign(t, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
-  return { texture: t, off: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? REACH : off[j * n + i]; }, litter: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? 0.4 : litter[j * n + i]; } };
+  // The round of gravel under each teleportal, as it is and as lawn: how far to the edge of a path there, with them and without.
+  const spots: { o: number; with: number; without: number }[] = []; let lawn = false;
+  const turf = () => { for (const q of PATHS.filter((w) => w.name === "portal" && w.p.length === 1)) { const [x, z] = q.p[0], r = 9, by = PATHS.filter((w) => w.name !== "portal").flatMap(({ w, p }) => p.flatMap(([a, b], s) => { const [c, e] = p[Math.min(s + 1, p.length - 1)]; return [[a, b, w / 2], [(a + c) / 2, (b + e) / 2, w / 2]]; })).filter(([a, b, w]) => Math.hypot(a - x, b - z) < r * 1.5 + REACH + w);
+    for (let j = Math.ceil(at(z - r)); j <= at(z + r); j++) for (let i = Math.ceil(at(x - r)); i <= at(x + r); i++) { const X = (i + 0.5) / k - half, Z = (j + 0.5) / k - half, o = (j * n + i) * 4, far = by.reduce((m, [a, b, w]) => Math.min(m, Math.hypot(a - X, b - Z) - w), Math.min(REACH, (Math.hypot((X - COURT.x) / COURT.a, (Z - COURT.z) / COURT.b) - 1) * COURT.a)), now = Math.max(0, Math.min(255, Math.floor(((far + 2) / (REACH + 2)) * 255))); if (now > d[o] && !spots.some((s) => s.o === o)) spots.push({ o, with: d[o], without: now }); } } };
+  /** Whether there is gravel where the teleportals stand, or lawn as if they had never been. */
+  const gravel = (on: boolean) => { if (on !== lawn) return; if (!spots.length) turf(); lawn = !on; for (const s of spots) d[s.o] = on ? s.with : s.without; t.needsUpdate = true; };
+  return { texture: t, gravel, off: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? REACH : off[j * n + i]; }, litter: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? 0.4 : litter[j * n + i]; } };
 }
 export const READ_PLAN = /* glsl */ `
 uniform sampler2D uPlan; vec4 plan(vec2 p){ vec4 c = texture(uPlan, p/${(2 * PLAN.half).toFixed(1)}+.5); float far = smoothstep(${(PLAN.half - 25).toFixed(1)}, ${PLAN.half.toFixed(1)}, max(abs(p.x),abs(p.y))); c = mix(c, vec4(1.,0.,.45,.8), far); c.x = c.x*${(REACH + 2).toFixed(1)}-2.; return c; }`;

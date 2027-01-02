@@ -68,10 +68,10 @@ function body(P: Kit) {
   }
   // Two levers, for the hands.
   for (const s of [-1, 1]) { P.brass.tube([[s * 0.27, 0.49, -0.2], [s * 0.275, 0.68, -0.235], [s * 0.27, 0.8, -0.27]], 0.0085, 8, I); P.oak.lathe([[0, -0.028], [0.017, -0.022], [0.025, 0], [0.019, 0.02], [0, 0.028]], 14, move(s * 0.27, 0.815, -0.274), { seed: 0.8 }); P.brass.lathe([[0.04, 0], [0.036, 0.012], [0.012, 0.018]], 16, move(s * 0.27, 0.488, -0.2), {}); }
-  // A low windscreen in a brass frame.
-  { const arc = (x: number, h: number): V3 => { const z = -0.74 + 0.5 * x * x * 1.6 + h * 0.55; return [x, over(x, Math.min(z, -0.5)) - 0.012 + h, z]; }, n = 20, top = (x: number) => 0.17 * (1 - (x / 0.335) ** 4) ** 0.5, xs = Array.from({ length: n + 1 }, (_, k) => -0.33 * Math.cos((k / n) * PI));
-    P.brass.tube(xs.map((x) => arc(x, top(x))), 0.0065, 7, I, { seed: 0.2 }); P.brass.tube(xs.map((x) => arc(x, 0.004)), 0.0075, 7, I, { seed: 0.25 });
-    skin(P.visor, 24, 4, (u, v) => { const x = -0.328 * Math.cos(u * PI); return arc(x, 0.004 + (top(x) - 0.004) * v); }, (p) => new Vector3(p.x * 0.5, p.y - 0.3, p.z + 0.6), {}); }
+  // A low windscreen in a brass frame. It is right before the eye of whoever flies, so it is bent finely.
+  { const arc = (x: number, h: number): V3 => { const z = -0.74 + 0.5 * x * x * 1.6 + h * 0.55; return [x, over(x, Math.min(z, -0.5)) - 0.012 + h, z]; }, n = 80, top = (x: number) => 0.17 * (1 - (x / 0.335) ** 4) ** 0.5, xs = Array.from({ length: n + 1 }, (_, k) => -0.33 * Math.cos((k / n) * PI));
+    P.brass.tube(xs.map((x) => arc(x, top(x))), 0.0065, 16, I, { seed: 0.2 }); P.brass.tube(xs.map((x) => arc(x, 0.004)), 0.0075, 16, I, { seed: 0.25 });
+    skin(P.visor, 72, 4, (u, v) => { const x = -0.328 * Math.cos(u * PI); return arc(x, 0.004 + (top(x) - 0.004) * v); }, (p) => new Vector3(p.x * 0.5, p.y - 0.3, p.z + 0.6), {}); }
   // The seat: rolls of leather, side by side.
   for (let k = -2; k <= 2; k++) { const x = k * 0.102, f: Finish = { seed: 0.31 + 0.13 * k }; P.leather.tube([[x, 0.565, -0.12], [x, 0.578, 0.05], [x, 0.572, 0.3]], 0.056, 12, I, f); P.leather.tube([[x, 0.6, 0.335], [x, 0.78, 0.385], [x, 1.0, 0.44], [x, 1.07, 0.462]], 0.053, 12, I, f); }
   const roll = (y: number, z: number, r: number, w: number) => P.leather.lathe([[0, -w], [r * 0.6, -w + 0.004], [r * 0.93, -w + 0.02], [r, -w + 0.05], [r, w - 0.05], [r * 0.93, w - 0.02], [r * 0.6, w - 0.004], [0, w]], 16, move(0, y, z).multiply(rotZ(PI / 2)), { seed: 0.44 });

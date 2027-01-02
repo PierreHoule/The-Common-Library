@@ -173,7 +173,7 @@ export const OUT: Record<string, string> = {
   // The blind windows of the observatory: see nebula.ts.
   night: /* glsl */ `${PAINTED} albedo = c*.42*(1.-.72*uDark); rough = .24; ao = .9;`,
   white: /* glsl */ ` float t = texture(uTex, vU*1.4).z, rust = smoothstep(.68,.82,texture(uTex, vU*.6+vP.y*.2).z); albedo = mix(vec3(.66,.67,.61)*(.88+.2*t), vec3(.26,.13,.06), rust*.35); rough = .38+.2*t; ao = vD.x;`,
-  gilt: /* glsl */ ` float t = texture(uTex, vU*2.1).z; albedo = mix(vec3(.95,.66,.25), vec3(.62,.38,.13), smoothstep(.45,.8,t)); metal = 1.; rough = .26+.16*t;`,
+  gilt: /* glsl */ ` float t = texture(uTex, vU*2.1).z; albedo = mix(vec3(.95,.66,.25), vec3(.8,.53,.19), smoothstep(.3,.95,t)); metal = 1.; rough = .27+.12*t;`,
   brass: BODY.brass, iron: BODY.iron, oak: BODY.oak,
   // Bricks in lime mortar, headers and stretchers by turns, and plaster over them as far as it has come (vX.x).
   brick: /* glsl */ `

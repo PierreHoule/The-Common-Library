@@ -31,8 +31,9 @@ layout(location=0) out vec4 oShade; layout(location=1) out vec4 oHaze; uniform s
 void main(){ vec4 c = texture(uA,uvs), a = vec4(0.), h = vec4(0.); float w = 0.;
   for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ vec2 o = uvs+vec2(x,y)/uSize; vec4 s = textureLod(uA,o,0.); float k = exp(-abs(s.y-c.y)*14./(.4+c.y))*(1.-.12*float(x*x+y*y)*.5); k = max(k,1e-4); a += s*k; h += textureLod(uB,o,0.)*k; w += k; }
   oShade = vec4(a.x/w, c.y, 0., 1.); oHaze = h/w; }`;
+/** One dot that is darker than black, or no number at all, would become a blot here. So nothing of the kind gets in. */
 const DOWN = /* glsl */ `${HEAD} out vec4 o; uniform sampler2D uA; uniform vec2 uSize; uniform float uFirst;
-vec3 t(vec2 d){ vec3 c = textureLod(uA,uvs+d/uSize,0.).rgb; return uFirst > .5 ? c/(1.+max(c.r,max(c.g,c.b))*.25) : c; }
+vec3 t(vec2 d){ vec3 c = textureLod(uA,uvs+d/uSize,0.).rgb; if(uFirst < .5) return c; c = min(max(c,vec3(0.)),vec3(64.)); return c/(1.+max(c.r,max(c.g,c.b))*.25); }
 void main(){ o = vec4(t(vec2(0.))*.25 + (t(vec2(-1.,-1.))+t(vec2(1.,-1.))+t(vec2(-1.,1.))+t(vec2(1.,1.)))*.125 + (t(vec2(-2.,0.))+t(vec2(2.,0.))+t(vec2(0.,2.))+t(vec2(0.,-2.)))*.0625, 1.); }`;
 const UP = /* glsl */ `${HEAD} out vec4 o; uniform sampler2D uA, uB; uniform vec2 uSize;
 void main(){ vec3 s = vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) s += textureLod(uA,uvs+vec2(x,y)/uSize,0.).rgb*float((2-abs(x))*(2-abs(y))); o = vec4(texture(uB,uvs).rgb + s/16., 1.); }`;

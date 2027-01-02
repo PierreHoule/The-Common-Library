@@ -9,10 +9,12 @@ import { Drone } from "./drone.ts";
 import { Beds, Grass } from "./garden.ts";
 import { LOBBY, TREES } from "./ring.ts";
 import { ROOM_VERTEX } from "./shaders.ts";
-import { lights, type Kit } from "./shell.ts";
+import { lights, TURNED as STONE, type Kit } from "./shell.ts";
+import { TURNED as OAK } from "./room.ts";
+import { Turned } from "./turned.ts";
 import * as stage from "./stage.ts";
 import { put, scene, surface, tex, U } from "./stage.ts";
-import { house } from "./house.ts";
+import { house, railed } from "./house.ts";
 import { Maze } from "./maze.ts";
 import { posted } from "./waymarks.ts";
 import { halos } from "./halo.ts";
@@ -79,6 +81,7 @@ export class Outside {
   private readonly towers: Record<string, Record<string, IUniform>> = { grove: (({ garden, band }) => ({ uGrove: { value: garden }, uBand: { value: band } }))(planted()), chart: { uChart: { value: lettered() }, ...WAY }, route: WAY, ...((sheet) => ({ drawers: { uFiled: { value: sheet } }, filed: { uFiled: { value: sheet } } }))(filed()) };
   /** The painted skies in the sun room, and what is engraved on the instruments before them. */
   private charted: { uArt: { value: Texture } };
+  /** The balusters of the terrace and the gallery, for whoever stands beside them. */ private turned: Turned[];
   /** The stones of the teleportals and their shadows, which can be put away. */ readonly stones: Mesh[];
   /** The plates in the garden. */ private posted: { uArt: { value: Texture } };
   /** What is written on the things in the lobby's niches. */
@@ -92,6 +95,7 @@ export class Outside {
     U.uPlan.value = this.plan.texture;
     const h = house(); this.posted = { uArt: { value: posted() } }; this.charted = { uArt: { value: charted(h.charts) } }; this.kit(h.grounds, "garden", stage.OUTSIDE); this.stones = this.kit(h.stones, "garden", stage.OUTSIDE); this.kit(h.facade, "garden", stage.OUTSIDE, undefined, true); this.kit(h.crown, "crown", stage.CROWN, inner); for (const [kind, part] of Object.entries(h.land)) this.little(kind, part.geometry()); this.art = { uArt: { value: painted(h.art) } }; this.kept = { uArt: { value: kept(h.keepsakes) } }; this.villa = new Villa(gl, taps, h.pictures, h.statues, h.panels, { near: this.near, blank }); this.kit(h.villa, "villa", stage.WITHIN); this.kit(h.wings, "within", stage.WITHIN); this.kit(h.hall, "hall", stage.WITHIN); this.kit(h.winter, "winter", stage.WITHIN); this.kit(h.sorting, "sorting", stage.WITHIN); this.kit(h.den, "den", stage.WITHIN);
     { const { still, moving, labels } = h.works; this.plates = { uArt: { value: drawn(labels) } }; this.kit(still, "works", stage.WITHIN); this.engine = new Engine(moving, (kind, own) => Object.assign(this.skin(kind, "works", kind === "inked" ? this.plates : own), kind === "sheet" ? { side: DoubleSide } : {}), scene); this.owned.works.push(...this.engine.meshes); }
+    this.turned = [new Turned(h.balusters, STONE, (v) => surface("dressed", (USE.dressed ?? (() => [tex.stone]))(), {}, v, openFragment("dressed", "crown", taps)), stage.CROWN, [1, 0], 7 * reach), new Turned(railed(), OAK, (v) => surface("oak", [tex.oak], {}, v), stage.ROTUNDA, [0, 0], 5 * reach)];
     const all = lights().filter((l) => !l.clear), o = new Vector3(), at = new Vector3(); if (all.length > LIGHTS_MAX) throw new Error("Too many windows.");
     U.uLightCount.value = all.length; U.uLights.value = Array.from({ length: LIGHTS_MAX }, (_, k) => { const l = all[k]; if (!l) return new Vector4(); at.set(l.h.x ?? 0, l.h.sill, -0.34).applyMatrix4(l.m); return new Vector4(at.x, at.y, at.z, l.design); });
     U.uLightWay.value = Array.from({ length: LIGHTS_MAX }, (_, k) => { const l = all[k]; if (!l) return new Vector4(1, 0, 0, 0); o.set(0, 0, 1).transformDirection(l.m); return new Vector4(o.x, o.z, l.h.w / 2, l.h.spring + l.h.w / 2 - l.h.sill); });
@@ -211,7 +215,7 @@ export class Outside {
     }
   }
   /** What stands near is drawn whole, and what is far off more simply. */
-  update(x: number, y: number, z: number) { this.flora.update(x, z); this.beds.update(x, z); this.maze.update(x, z); const r = Math.hypot(x, z), near = r < 13 || (x > 0 && (Math.abs(z) < x * 1.7 || r > 26)); this.greenery.show(near && this.near_.winter); this.pond.show(near && this.near_.winter); if (near && this.near_.winter) { this.greenery.update(x, z); this.pond.update(x, y, z); } this.villa.show(this.near_.villa && (r < 13 || (z < 0 && (Math.abs(x) < -z * 1.7 || r > 26)))); this.villa.update(x, y, z); this.grass.update(y, this.slit); }
+  update(x: number, y: number, z: number) { for (const t of this.turned) t.update(x, y, z); this.flora.update(x, z); this.beds.update(x, z); this.maze.update(x, z); const r = Math.hypot(x, z), near = r < 13 || (x > 0 && (Math.abs(z) < x * 1.7 || r > 26)); this.greenery.show(near && this.near_.winter); this.pond.show(near && this.near_.winter); if (near && this.near_.winter) { this.greenery.update(x, z); this.pond.update(x, y, z); } this.villa.show(this.near_.villa && (r < 13 || (z < 0 && (Math.abs(x) < -z * 1.7 || r > 26)))); this.villa.update(x, y, z); this.grass.update(y, this.slit); }
   resize(w: number, h: number) { this.pool.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); }
   /** Whether the lake may be in sight. Within the wings that is seldom so. */
   wet = true;

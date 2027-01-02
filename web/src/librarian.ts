@@ -9,7 +9,7 @@ import type { Placed, Shelves } from "./books.ts";
 import { Hoist } from "./hoist.ts";
 import type { Lectern } from "./lectern.ts";
 import { CASE, DESK, GALLERY, HOIST, LECTERN } from "./plan.ts";
-import { Mover, rounded, wrap, type Trip, type Visitor } from "./mover.ts";
+import { Mover, rounded, spare, wrap, type Trip, type Visitor } from "./mover.ts";
 import { before, route, type Point } from "./route.ts";
 import { hitBox, mix, motion, smooth, tween } from "./stage.ts";
 import { depths, Tome, type Binding } from "./tome.ts";
@@ -36,7 +36,7 @@ export class Librarian extends Mover {
   /** Over the lectern with a book. That is not broken off half way. */
   private laying = false;
   private taking: Placed | null = null; private shelves: Shelves; private lectern: Lectern; private tome = new Tome(); private errand = 0; private tail: Promise<unknown> = Promise.resolve();
-  private gaze: Vector3 | null = null; private still = 0; private idle = { next: 0, at: new Vector3() }; private bob = { pitch: 0, roll: 0 };
+  private gaze: Vector3 | null = null; private still = 0; /** Seconds until they take a few steps, when nobody is there. */ private roam = 45; private idle = { next: 0, at: new Vector3() }; private bob = { pitch: 0, roll: 0 };
   /** How the book lies on the tray: from upright, 0, to flat, a quarter turn; and turned to suit whoever will read it. */
   private hold = { tip: Math.PI / 2, spin: 0, free: null as Matrix4 | null }; private place = { x: 0, y: 0, z: 0, r: 0.21 };
 
@@ -261,6 +261,11 @@ export class Librarian extends Mover {
         }
       }
       if (near || who.talking) this.face = Math.atan2(who.x - body.x, who.z - body.z);
+      // When nobody is there they go to another part of the desk from time to time, and look out from it.
+      else if (!awake && !motion.still && spare.time && (this.roam -= dt) < 0) {
+        this.roam = 35 + Math.random() * 60; const free = Array.from({ length: 36 }, (_, k) => (k / 36) * TAU).filter((a) => Math.min(...[1, 3, 5, 7, 11].map((n) => Math.abs(wrap(a - (n * Math.PI) / 6)))) > 0.24 && Math.abs(wrap(a - (DESK.gap[0] + 1) * (TAU / 24))) > 0.5 && Math.abs(wrap(a - mine)) > 0.6), a = free[Math.floor(Math.random() * free.length)];
+        if (a !== undefined) { this.face = Math.atan2(Math.cos(a), Math.sin(a)); void this.shuffle(a); }
+      }
     }
     this.turn(dt);
     // Where the lantern looks: at the work, at the visitor, along the way, or at whatever the desk has to offer.

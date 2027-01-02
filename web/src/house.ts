@@ -16,11 +16,13 @@ import { dwell, EMBLEMS } from "./villa.ts";
 import { buildWings } from "./wings.ts";
 
 const whole = kept("house", () => {
-  const { facade, crown } = buildShell(), charts = instruments(crown), grounds = buildGrounds(), stones = kit(), land = modelLand(), { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); pipes.length = 0; placePortals(stones);
+  const where: number[] = [], { facade, crown } = buildShell(where), charts = instruments(crown), grounds = buildGrounds(), stones = kit(), land = modelLand(), { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); pipes.length = 0; placePortals(stones);
   const art = sort(sorting, den), keepsakes = furnish(hall); plant(winter, bay); const { pictures, statues } = dwell(villa, north, panels), works = assemble();
-  return { facade, crown, charts, grounds, stones, land, wings, hall, winter, villa, sorting, den, panels, art, keepsakes, pictures, statues, works, emblems: [...EMBLEMS], pipes: [...pipes] };
+  return { facade, crown, charts, grounds, stones, land, wings, hall, winter, villa, sorting, den, panels, art, keepsakes, pictures, statues, works, emblems: [...EMBLEMS], pipes: [...pipes], balusters: new Float32Array(where) };
 });
 /** The building, with the two lists that others look things up in. */
 export function house() { const h = whole(); EMBLEMS.splice(0, EMBLEMS.length, ...h.emblems); pipes.splice(0, pipes.length, ...h.pipes); return h; }
 /** The Rotunda. */
-export const rotunda = kept("rotunda", buildRoom);
+export const rotunda = kept("rotunda", () => buildRoom());
+/** Where the balusters of its gallery stand: see turned.ts. */
+export const railed = kept("railed", () => { const where: number[] = []; buildRoom(where); return new Float32Array(where); });

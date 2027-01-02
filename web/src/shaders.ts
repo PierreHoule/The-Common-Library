@@ -222,10 +222,10 @@ export const BODY: Record<string, string> = {
     float tone = t.z*.75+t2.z*.35-.06+(h-.5)*.2; albedo = mix(ramp(vec3(.2,.172,.14),vec3(.39,.355,.3),vec3(.55,.515,.455),tone), ramp(vec3(.012,.014,.016),vec3(.035,.038,.042),vec3(.1,.1,.1),tone), dark); albedo *= 1.-.6*joint;
     float worn = smoothstep(1.3,.0,abs(r-3.5))*.6 + smoothstep(.9,.0,min(abs(vP.x),abs(vP.z)))*.35; albedo *= 1.-.08*worn;
     rough = clamp(mix(.46,.27,worn) + (t.w-.72)*.7 + (t2.z-.5)*.3 + joint*.3 - dark*.05, .24, .9); n = bumped(n, vU, (t.xy*2.-1.)*.07);`,
-  // Its tarnish is laid out in the measure of the piece itself. For what stands still that is the same as its place in the room; on what moves, it stays where it is.
+  // Its tarnish is laid out in the measure of the piece itself, and not along its turned surface, where it would look like the grain of wood. For what stands still that is the same as its place in the room; on what moves, it stays where it is.
   brass: /* glsl */ `
-    vec3 own = transpose(mat3(modelMatrix))*(vP-modelMatrix[3].xyz); float w = texture(uTex, vU*1.7+own.xy*.6).z, fine = texture(uTex, vU*9.).z; float old = smoothstep(.4,.75,w+(fine-.5)*.35);
-    albedo = mix(vec3(.80,.56,.25), vec3(.30,.185,.075), old); metal = 1.; rough = mix(.2,.5,old)+(fine-.5)*.12;`,
+    vec3 own = transpose(mat3(modelMatrix))*(vP-modelMatrix[3].xyz); float w = texture(uTex, own.xy*1.15+own.zz*vec2(.83,-.69)).z, fine = texture(uTex, vU*9.).z; float old = smoothstep(.42,.85,w+(fine-.5)*.3);
+    albedo = mix(vec3(.80,.56,.25), vec3(.43,.275,.115), old); metal = 1.; rough = mix(.2,.42,old)+(fine-.5)*.1;`,
   iron: /* glsl */ ` float w = texture(uTex, vU*4.).z; albedo = vec3(.035,.034,.033)*(.7+w*.6); metal = .4; rough = .42+w*.2;`,
   steel: /* glsl */ ` float w = texture(uTex, vU*vec2(.6,14.)).z, w2 = texture(uTex, vU*1.3).z; albedo = vec3(.53,.55,.57)*(.82+.3*w2); metal = 1.; rough = .24+.16*w;`,
   // A pane of the lift gives back light and has no colour of its own. It is added to what is behind it.
