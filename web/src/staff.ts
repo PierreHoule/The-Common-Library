@@ -50,10 +50,11 @@ abstract class Clerk extends Mover {
   protected async see(to: Point, at: Vector3) { const ok = await this.glide(to, Math.atan2(at.x - to[0], at.z - to[2]), () => !this.called); if (ok) this.gaze = at; return ok && !this.called; }
   /** So many seconds of something, unless they are called: `each` is given the time since it began. */
   protected async spend(seconds: number, each: (t: number) => void = () => {}) { let t = 0; await this.until((dt) => { t += dt; if (t < seconds) each(t); return t >= seconds || this.called; }); return !this.called; }
+  /** A job waits that begins somewhere else, so there is no need to go back to their place first. */ protected sent = false;
   /** Back to their place, looking where they go. */
-  protected async back() { this.gaze = null; Object.assign(this.body.want, { y: REST.y, turn: REST.turn, bow: 0 }); this.homeward = true; await this.home(); this.homeward = false; }
+  protected async back() { this.gaze = null; Object.assign(this.body.want, { y: REST.y, turn: REST.turn, bow: 0 }); this.homeward = true; if (!this.sent) await this.home(); this.homeward = false; }
   /** Say something with the lantern alone. */
-  protected async signal(text: string, stop: () => boolean) { const keys = keyed(text); let t = 0; await this.until((dt) => { t += dt; const on = lit(keys, t); this.body.spoken = on === null ? 0 : on ? 0.9 : -0.8; return on === null || stop(); }); this.body.spoken = 0; }
+  protected async signal(text: string, stop: () => boolean) { const keys = keyed(text); let t = 0; await this.until((dt) => { t += dt; const on = lit(keys, t); this.body.spoken = on === null ? 0 : on ? 2.4 : -0.85; return on === null || stop(); }); this.body.spoken = 0; }
   /** Their half of a talk at the round table: see `Meeting`. */
   confer(other: Clerk, at: Point, words: string, first: boolean, talk: { here: number; said: number; off: boolean }) {
     return this.own(async () => {
@@ -62,7 +63,8 @@ abstract class Clerk extends Mover {
         talk.here++; await this.until(() => talk.here > 1 || off()); await this.spend(0.9);
         const eye = new Vector3(other.body.x, 1.42, other.body.z); this.gaze = eye;
         if (!first) await this.until(() => talk.said > 0 || off());
-        if (!off()) { await this.spend(0.8); await this.nod(); await this.signal(words, off); await this.spend(0.5); } talk.said++;
+        // Whoever speaks looks out over the table, so that the other sees the light, and so does anybody in the hall.
+        if (!off()) { await this.spend(0.8); await this.nod(); this.gaze = new Vector3(at[0] * 0.25, 1.2, 24.6); await this.spend(0.9); await this.signal(words, off); await this.spend(0.5); this.gaze = eye; } talk.said++;
         if (first) { await this.until(() => talk.said > 1 || off()); if (!off()) await this.nod(); }
         this.gaze = on; await this.spend(2.2);
       } else talk.off = true;
@@ -108,7 +110,7 @@ abstract class Clerk extends Mover {
     if (jumped && this.asleep && !this.away_) { Object.assign(body, { x: this.post[0], z: this.post[2], heading: this.front }); this.face = this.front; }
     // Somebody who has not been there for a while is greeted.
     if (!was && this.met && this.alone > 40 && spare.time && !motion.still && !this.busy) void this.nod(); this.alone = this.met ? 0 : this.alone + dt;
-    if (this.idling && !this.homeward && this.trip && this.called) this.trip.halt = true;
+    if (this.idling && this.trip && (this.homeward ? this.sent && !this.trip.plain : this.called)) this.trip.halt = true;
     if (this.idle && (this.later -= dt) < 0) { this.later = some(35, 75); if (this.sleepy(75)) void this.rest(); else this.hobby(); }
     this.advance(dt);
     if (!t && !this.busy) { const to = met ? wrap(Math.atan2(who.x - body.x, who.z - body.z) - this.front) : 0; this.face = this.front + Math.max(-1.1, Math.min(1.1, to)); }
@@ -196,7 +198,8 @@ export class Registrar extends Clerk {
   private ride = () => { this.cart.low = this.door.depth; this.cart.set(); };
   /** The cart comes up behind the gate; draw it out, and push it to where it can be looked over. */
   bring(load: () => void) {
-    return this.run(async () => {
+    this.sent = true; return this.run(async () => {
+      this.sent = false;
       const { cart, door } = this, t = SORTING.hatch.t, [hx, hz] = WAYS.hatch, [ox, oz] = WAYS.out, turn = inward(t), out = outwardly(t), [ux, uz] = [Math.sin(out), Math.cos(out)];
       const before: Point = [hx + ux * ASIDE, 0, hz + uz * ASIDE], drawn: Point = [ox + ux * ASIDE, 0, oz + uz * ASIDE];
       await Promise.all([this.glide([ox, 0, oz], turn, () => true), door.sink(true, () => {})]);
@@ -219,7 +222,8 @@ export class Registrar extends Clerk {
   park(load: () => void) { return this.run(async () => { load(); this.stop(); }); }
   /** Push the cart back to the hatch, and let it down to the stacks. */
   take() {
-    return this.run(async () => {
+    this.sent = true; return this.run(async () => {
+      this.sent = false;
       const { cart, door } = this, t = SORTING.hatch.t, [hx, hz] = WAYS.hatch, [ox, oz] = WAYS.out, turn = inward(t), out = outwardly(t), [ux, uz] = [Math.sin(out), Math.cos(out)], west = turn + QUARTER, away = PARKED.turn - QUARTER;
       if (!cart.here) return;
       const behind: Point = [cart.x + Math.sin(away) * REACH, 0, cart.z + Math.cos(away) * REACH], last: Point = [ox - Math.sin(west) * REACH, 0, oz - Math.cos(west) * REACH], straight: Point = [ox - Math.sin(west) * 1.9, 0, oz - Math.cos(west) * 1.9];
@@ -285,5 +289,5 @@ export class Meeting {
     if ((this.next -= dt) > 0 || !this.a.idle || !this.b.idle) return; this.next = some(170, 320); void this.hold();
   }
   /** `which`: what they say, if it is not left to chance. */
-  hold(which = Math.floor(Math.random() * TALK.length)) { const talk = { here: 0, said: 0, off: false }, [ask, answer] = TALK[which]; return Promise.all([this.a.confer(this.b, [1.5, 0, 24.15], ask, true, talk), this.b.confer(this.a, [-1.5, 0, 24.15], answer, false, talk)]); }
+  hold(which = Math.floor(Math.random() * TALK.length)) { const talk = { here: 0, said: 0, off: false }, [ask, answer] = TALK[which]; return Promise.all([this.a.confer(this.b, [1.45, 0, 26.4], ask, true, talk), this.b.confer(this.a, [-1.45, 0, 26.4], answer, false, talk)]); }
 }

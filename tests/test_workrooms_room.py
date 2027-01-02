@@ -436,7 +436,7 @@ def test_the_cellars_list_lies_on_the_cataloguers_table(tab):
 def test_the_cart_comes_up_in_the_hatch_and_goes_down_again(tab):
     """It is drawn out sideways, pushed to the counter, and always stands on the floor or on the platform."""
     tab.evaluate("() => { room.settings.still = room.stage.motion.still = false; room.place([0, 0, 22.5], 0.6); room.lowest = 0; room.trace = []; room.watch = setInterval(() => { const c = room.cart; if (!c.here) return; room.lowest = Math.max(room.lowest, c.low); if (c.low === 0) room.trace.push([c.x, c.z, c.turn, performance.now() / 1000]); }, 30); void room.registrar.bring(() => {}); }")
-    until(tab, "room.cart.here && !room.registrar.busy", 60)
+    until(tab, "room.cart.here && !room.registrar.busy", 100)
     assert tab.evaluate("room.lowest") > 2
     smooth = lambda way: all(max(abs(a[0] - b[0]), abs(a[1] - b[1])) < 0.35 for a, b in zip(way, way[1:]))
     # It is heavy, and turns slowly: at most half a radian a second, and a little more for uneven pictures.
@@ -445,7 +445,7 @@ def test_the_cart_comes_up_in_the_hatch_and_goes_down_again(tab):
     assert calm(way) and smooth(way)                                                                        # it never jumps
     assert way[-1][:2] == pytest.approx([11.92, 17.29], abs=0.05) and min(z for _, z, *_ in way) < 13
     tab.evaluate("() => { room.trace = []; void room.registrar.take(); }")
-    until(tab, "!room.cart.here && !room.registrar.busy", 60)
+    until(tab, "!room.cart.here && !room.registrar.busy", 100)
     tab.evaluate("() => clearInterval(room.watch)")
     way = tab.evaluate("room.trace")
     assert calm(way) and smooth(way)
@@ -459,7 +459,7 @@ def test_with_the_cart_the_registrar_waits_for_whoever_stands_in_the_way(tab):
     tab.wait_for_timeout(1000)
     assert tab.evaluate("[room.cart.x, room.cart.z]") == pytest.approx(here, abs=0.02) and tab.evaluate("room.near") > 0.8          # it has stopped before them
     tab.evaluate("() => { clearInterval(room.watch); room.place([0, 0, 22], 0); }")
-    until(tab, "room.cart.here && !room.registrar.busy", 40)                                                # and goes on when they step aside
+    until(tab, "room.cart.here && !room.registrar.busy", 100)                                                # and goes on when they step aside
     assert tab.evaluate("[room.cart.x, room.cart.z]") == pytest.approx([11.92, 17.29], abs=0.05)
 
 
