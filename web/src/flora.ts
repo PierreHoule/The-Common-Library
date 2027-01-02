@@ -12,6 +12,7 @@ import { AIR, GARDEN_LIGHT, SUNLIGHT } from "./outshade.ts";
 import { WATER, type Kind, type Tree } from "./ring.ts";
 import { NOISE } from "./shaders.ts";
 import { put, scene, tex, TOPS, U } from "./stage.ts";
+import { kept } from "./shapes.ts";
 
 const TAU = Math.PI * 2;
 
@@ -192,6 +193,11 @@ const SPRAYS: Record<string, () => DataTexture> = { oak: () => broad(11, LOBED, 
 const FINER: Record<string, () => DataTexture> = { oak: () => broad(21, LOBED, 27, 16), beech: () => broad(22, OVAL(0.36), 22, 18), lime: () => broad(23, HEART, 23, 16) };
 const FORMS: Record<string, number> = { oak: 2, beech: 2, lime: 2, birch: 1, cedar: 2, willow: 2, shrub: 2 };
 
+/** Every form of every tree: whole, with fewer leaves, its wood, and less of that. */
+const grown = kept("trees", () => Object.fromEntries(Object.entries(HABITS).map(([name, q]) => [name, Array.from({ length: FORMS[name] }, (_, f) => {
+  const g = grow(q, name.length * 100 + f * 7 + 3); return { whole: foliage(q, g, 1, 1, 1), fewer: foliage(q, g, q.hang ? 0.5 : 0.56, q.hang ? 1.4 : 1.3, 2), logs: wood(g, q.twig * q.h * (q.hang ? 0.9 : 1.5), 10), few: wood(g, q.twig * q.h * (q.hang ? 1.6 : 3.6), 5) };
+})])));
+
 /** All the trees, sown where ring.ts says. `casters`: the two scenes that the sun's shadows are drawn from. */
 export class Flora {
   private stands: Stand[] = [];
@@ -203,10 +209,10 @@ export class Flora {
     const dark = (leaf: Texture | null) => new ShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, vertexShader: PLANT_VERTEX(), fragmentShader: SHADOW, uniforms: { ...U, uSpan: { value: [-2, -1, 1e4, 1e5] }, uWind: { value: 0 }, uLeaf: { value: leaf }, uWood: { value: leaf ? 0 : 1 } } });
     const solid = dark(null); this.dark = () => solid; const quad = new BufferGeometry(); quad.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
     const sow = (list: Tree[], h: number) => { const a = new Float32Array(list.length * 8); list.forEach((t, k) => a.set([t.x, t.y, t.z, t.h / h, Math.cos(t.yaw), Math.sin(t.yaw), t.tint, (k * 0.618034) % 1], k * 8)); return a; };
-    for (const [name, q] of Object.entries(HABITS)) {
+    const forms = grown(); for (const [name, q] of Object.entries(HABITS)) {
       const leaf = SPRAYS[name](), finer = FINER[name]?.() ?? leaf, here: [string, number[], number[], number[]][] = [[name, q.leaf, q.through, q.bark]]; if (name === "beech") here.push(["copper", [0.036, 0.013, 0.016], [0.12, 0.022, 0.018], [0.075, 0.065, 0.06]]);
       for (let f = 0; f < FORMS[name]; f++) {
-        const g = grow(q, name.length * 100 + f * 7 + 3), whole = foliage(q, g, 1, 1, 1), fewer = foliage(q, g, q.hang ? 0.5 : 0.56, q.hang ? 1.4 : 1.3, 2), logs = wood(g, q.twig * q.h * (q.hang ? 0.9 : 1.5), 10), few = wood(g, q.twig * q.h * (q.hang ? 1.6 : 3.6), 5), far = picture(gl, q, whole, logs, finer);
+        const { whole, fewer, logs, few } = forms[name][f], far = picture(gl, q, whole, logs, finer);
         for (const [kind, colour, through, trunk] of here) {
           const list = trees.filter((t) => t.kind === kind).filter((_, k) => k % FORMS[name] === f); if (!list.length) continue; const [a, b] = REACH[kind].map((v) => v * grade), data = sow(list, q.h), s1 = span(0, a), s2 = span(a, b), s3 = span(b, 2000);
           this.stands.push(new Stand(data, [{ from: 0, to: a, parts: [{ geometry: whole, material: leafy(q, leaf, colour, through, s1, name === "shrub") }, { geometry: logs, material: barked(trunk, name === "birch", s1) }] }, { from: a, to: b, parts: [{ geometry: fewer, material: leafy(q, finer, colour, through, s2, name === "shrub") }, { geometry: few, material: barked(trunk, name === "birch", s2) }] },

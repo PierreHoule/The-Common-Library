@@ -12,6 +12,7 @@ import { julian, moonAt, wanderers, type Wanderer } from "./skies.ts";
 import * as stage from "./stage.ts";
 import { motion, place, put, scene, smooth, tween, U } from "./stage.ts";
 import { Board, brasswork, ceiling, eclipseBoard, list, rowAt, starsheet, timeAt, TIMES, twoEnds } from "./starpaint.ts";
+import { kept } from "./shapes.ts";
 
 const PI = Math.PI, TAU = PI * 2, D = PI / 180, swing = (a: number) => ((((a + PI) % TAU) + TAU) % TAU) - PI;
 type Skin = (kind: string, place: Place, own?: Record<string, IUniform>) => ShaderMaterial;
@@ -19,6 +20,7 @@ type Skin = (kind: string, place: Place, own?: Record<string, IUniform>) => Shad
 const TILT = 3.6, ARM = 0.56, PATH = 0.2, HIGH = 1.16;
 const colour = (c: [number, number, number]) => new Vector3(...c);
 
+const built = kept("observatory", () => ({ inside: insideObservatory(), movers: movers(), panels: panels(), copper: copper() }));
 export class Stars {
   private parts = new Map<string, { at: Matrix4; meshes: Mesh[] }>(); private gl: WebGLRenderer; private taken = ""; private hour_: Hour | null = null; private light = new Map<string, Data3DTexture[]>(); private sun: () => void;
   /** The leaves of the doors: how far each is open, the meshes one sees from within and those one sees from the garden. */
@@ -32,11 +34,11 @@ export class Stars {
     const planets = PLANETS.map(([name, a, , size]) => { const e = turn(sky[name as Wanderer] - sky.sun), away = a > 1 ? Math.cos(e) + Math.sqrt(Math.max(0, a * a - Math.sin(e) ** 2)) : 1 + a * Math.cos(e * 5), r = far(away * 1.496e11), g = turn(sky[name as Wanderer]); return new Vector4(Math.cos(g) * r, -Math.sin(g) * r, size, 0); });
     const own: Record<string, Record<string, IUniform>> = { inked: sheet, starfloor: { uBrass: { value: brasswork() }, uPlanet: { value: planets }, uPlanetTint: { value: PLANETS.map((p) => colour(p[2])) } }, starroof: { uGold: { value: ceiling() } } }, made = new Map<string, ShaderMaterial>(), look = (kind: string) => { let m = made.get(kind); if (!m) { made.set(kind, (m = skin(kind, "stars", own[kind]))); if (kind === "sheet") m.side = DoubleSide; } return m; };
     const lay = (kit: Kit, layer: number, use = look) => Object.entries(kit).filter(([, p]) => p.p.length).map(([kind, p]) => put(p.geometry(), use(kind), scene, layer));
-    for (const m of lay(insideObservatory(), stage.STARS)) place(m, SITE);
-    for (const { name, kit, at } of movers()) { const meshes = lay(kit, stage.STARS), m = SITE.clone().multiply(at), door = this.doors.find((d) => d.name === name); this.parts.set(name, { at: m, meshes }); if (door) { door.inner = meshes; door.outer = lay(kit, stage.OUTSIDE, (kind) => skin(kind, "garden")); } else for (const q of meshes) place(q, m); }
+    const whole = built(); for (const m of lay(whole.inside, stage.STARS)) place(m, SITE);
+    for (const { name, kit, at } of whole.movers) { const meshes = lay(kit, stage.STARS), m = SITE.clone().multiply(at), door = this.doors.find((d) => d.name === name); this.parts.set(name, { at: m, meshes }); if (door) { door.inner = meshes; door.outer = lay(kit, stage.OUTSIDE, (kind) => skin(kind, "garden")); } else for (const q of meshes) place(q, m); }
     for (const q of this.parts.get("inner")!.meshes) q.layers.enable(stage.OUTSIDE);          // one sees it through the slit from far away
-    for (const { name, kit, at } of panels()) { const art = name === "hole" ? undefined : { uArt: { value: this.boards[name as "date"].texture } }, meshes = lay(kit, stage.STARS, (kind) => skin(kind, "stars", art)), m = SITE.clone().multiply(at); this.parts.set(name, { at: m, meshes }); for (const q of meshes) { place(q, m); if (name === "glass") { Object.assign(q.material, { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }); q.renderOrder = 2; } } if (name === "hole" || name === "glass") this.clear.push(...meshes); }
-    for (const [kind, part] of Object.entries(copper())) if (part.p.length) { const g = part.geometry(); this.copper.push(put(g, skin(kind, "garden"), scene, stage.OUTSIDE), put(g, shade.blank, shade.wide)); }
+    for (const { name, kit, at } of whole.panels) { const art = name === "hole" ? undefined : { uArt: { value: this.boards[name as "date"].texture } }, meshes = lay(kit, stage.STARS, (kind) => skin(kind, "stars", art)), m = SITE.clone().multiply(at); this.parts.set(name, { at: m, meshes }); for (const q of meshes) { place(q, m); if (name === "glass") { Object.assign(q.material, { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }); q.renderOrder = 2; } } if (name === "hole" || name === "glass") this.clear.push(...meshes); }
+    for (const [kind, part] of Object.entries(whole.copper)) if (part.p.length) { const g = part.geometry(); this.copper.push(put(g, skin(kind, "garden"), scene, stage.OUTSIDE), put(g, shade.blank, shade.wide)); }
     [this.rooms, this.vault] = [768, 256].map((n) => new WebGLCubeRenderTarget(n, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }));
     this.swing_(); this.point(); this.ball(0); this.sky(now); this.next = eclipses(now, 1)[0]; this.jd = this.next.jd; this.sky(this.jd); this.plate(true); this.fall(); this.parts.get("blank")!.meshes.forEach((m) => { m.visible = false; }); this.card(false); this.hand(0);
   }

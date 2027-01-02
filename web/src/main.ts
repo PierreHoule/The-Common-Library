@@ -13,7 +13,8 @@ import { DOME, on, type Listed as Shining } from "./sky.ts";
 import { Below, D as depth_, site, type Plan, type Row, type Volume as Spine } from "./below.ts";
 import { abroad, BAY, bays, facingIt, farthest, firstOf, FRONT, ground, heading, LEVEL, level, spot as standing, START, towards, TOWER, within, written, type Where } from "./deep.ts";
 import { Entrance, Lift } from "./lift.ts";
-import { buildRoom } from "./room.ts";
+import { rotunda } from "./house.ts";
+import { fetchShapes } from "./shapes.ts";
 import { signs } from "./signs.ts";
 import { DEN, inHall, outwardly, SORTING, spot as sorted } from "./sortingplan.ts";
 import { Cataloguer, Registrar } from "./staff.ts";
@@ -1189,11 +1190,11 @@ async function open() {
   try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false }); }
   catch { throw new Error("This browser cannot draw the room. The plain catalogue has the same books."); }
   gl.toneMapping = NoToneMapping; gl.autoClear = false; gl.info.autoReset = false;
-  const ahead_ = ahead(), reply = await fetch("/api/shelves"), stock = await reply.json() as Stock, shelving = shelve(volumes(stock));
+  const ahead_ = ahead(), shapes = fetchShapes(), reply = await fetch("/api/shelves"), stock = await reply.json() as Stock, shelving = shelve(volumes(stock));
   placed = shelving.books; stocked.left = shelving.left; stockNote(stock, shelving.left);
   $("stock").textContent = `${placed.length.toLocaleString("en")} books on these shelves, every one a page from the crawl. The Selected Collection is on the ground floor; the Cabinet of the Ordinary Web is in the gallery.` + (shelving.left ? ` ${shelving.left} more did not fit.` : "");
-  const threads = await ahead_, spines = threads.spines(placed); await Promise.all([threads.glass.ready, spines.ready]); stage.prepare(gl, grade.taps);
-  const parts = buildRoom(), use: Record<string, Texture[]> = { oak: [tex.oak], leather: [tex.leather], stone: [tex.stone], floor: [tex.stone], brass: [tex.stone], iron: [tex.stone], paint: [tex.stone], glass: [], glow: [], shade: [] };
+  const threads = await ahead_, spines = threads.spines(placed); await Promise.all([threads.glass.ready, spines.ready, shapes]); stage.prepare(gl, grade.taps);
+  const parts = rotunda(), use: Record<string, Texture[]> = { oak: [tex.oak], leather: [tex.leather], stone: [tex.stone], floor: [tex.stone], brass: [tex.stone], iron: [tex.stone], paint: [tex.stone], glass: [], glow: [], shade: [] };
   const depthOnly = (vertexShader: string) => new ShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, vertexShader, fragmentShader: "precision highp float; out vec4 o; void main(){ o = vec4(1.); }" });
   const plainDepth = depthOnly(ROOM_VERTEX), bookDepth = depthOnly(BOOK_VERTEX);
   for (const [kind, part] of Object.entries(parts)) {

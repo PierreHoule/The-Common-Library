@@ -47,7 +47,7 @@ Double-click `start.cmd`, or in PowerShell:
     .\start.cmd
 
 It needs Python 3.11, and Node.js 24 for the room. Without Node.js it opens on the plain catalogue instead.
-The first start installs packages; the first lookup downloads a 113 MB index map.
+The first start installs packages and works out the shapes of the building, which takes about ten seconds and 95 MB; the first lookup downloads a 113 MB index map.
 The library opens at <http://127.0.0.1:8765/>. The plain catalogue is at `/plain`: type words to search it, or an address to fetch that page. Press Ctrl+C in its window to close it.
 
 ## The reference librarian

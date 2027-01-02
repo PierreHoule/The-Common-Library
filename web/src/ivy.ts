@@ -7,6 +7,7 @@ import { type BufferAttribute, type BufferGeometry, Vector3 } from "three";
 import { dice } from "./build.ts";
 import { bedded, CABINET, EDGES, type P2 } from "./cabinetplan.ts";
 import { Grower, WOOD } from "./greenery.ts";
+import { kept } from "./shapes.ts";
 
 type V3 = [number, number, number];
 export const IVY = 6, PIED = 7;
@@ -61,16 +62,20 @@ const DEEP: V3 = [0.02, 0.062, 0.02], GREEN: V3 = [0.045, 0.125, 0.03], YOUNG: V
 
 export interface Stretch { x: number; z: number; forms: BufferGeometry[]; /** The same again, each strand grown only so many steps, or whole. For the film. */ regrow(upto: (t: Strand) => number): void; /** Every strand, and where it roots. */ roots: { t: Strand; x: number; z: number }[] }
 /** The rims in stretches of a few metres, and what grows on each, measured from its middle. */
-export function ivy(): Stretch[] {
-  const out: Stretch[] = [];
+function stretches() {
+  const out: { x: number; z: number; form: (fine: number, upto?: (t: Strand) => number) => BufferGeometry; roots: Stretch["roots"] }[] = [];
   EDGES.forEach((edge, which) => {
     const m = measure(edge), all = strands(edge, 91 + which * 7), n = Math.round(m.long / 2.5), part = m.long / n;
     for (let j = 0; j < n; j++) { const [x, z] = m.at((j + 0.5) * part), mine = all.filter((t) => Math.min(n - 1, Math.floor(t.p[0].s / part)) === j); if (!mine.length) continue;
-      const form = (fine: number, upto?: (t: Strand) => number) => { const g = new Grower(j + 1, fine); for (const t of mine) draw(g, t, m, x, z, fine, upto?.(t)); return g.done(); }, forms = [0, 1, 2].map((fine) => form(fine));
-      // Nothing is added or taken away: what has not grown yet is folded up at the tip of its strand.
-      out.push({ x, z, forms, regrow(upto) { forms.forEach((f, fine) => { const g = form(fine, upto); for (const name of ["position", "normal"]) { const a = f.attributes[name] as BufferAttribute; a.set(g.attributes[name].array); a.needsUpdate = true; } }); }, roots: mine.map((t) => { const [a, b] = m.at(t.p[0].s); return { t, x: a, z: b }; }) }); }
+      const form = (fine: number, upto?: (t: Strand) => number) => { const g = new Grower(j + 1, fine); for (const t of mine) draw(g, t, m, x, z, fine, upto?.(t)); return g.done(); };
+      out.push({ x, z, form, roots: mine.map((t) => { const [a, b] = m.at(t.p[0].s); return { t, x: a, z: b }; }) }); }
   });
   return out;
+}
+const whole = kept("ivy", () => stretches().map(({ form }) => [0, 1, 2].map((fine) => form(fine))));
+export function ivy(): Stretch[] {
+  // Nothing is added or taken away: what has not grown yet is folded up at the tip of its strand.
+  const all = whole(); return stretches().map(({ x, z, form, roots }, k) => ({ x, z, roots, forms: all[k], regrow(upto) { all[k].forEach((f, fine) => { const g = form(fine, upto); for (const name of ["position", "normal"]) { const a = f.attributes[name] as BufferAttribute; a.set(g.attributes[name].array); a.needsUpdate = true; } }); } }));
 }
 /** When a strand begins to grow, in seconds, and how far it has got: the one that roots nearest to `first` sets out alone, and the others follow, the nearest first. */
 export interface Growth { /** Where the first one roots: east and south of the middle. */ first: [number, number]; /** When it begins, and when the others do. */ from: number; rest: number; /** How fast they grow and how fast the wave of beginnings spreads, in metres a second. */ rate: number; spread: number }

@@ -13,6 +13,7 @@ import { type Growth, ivy, schedule, type Stretch } from "./ivy.ts";
 import { NOISE } from "./shaders.ts";
 import { Herbarium } from "./species.ts";
 import { tex, U, WITHIN } from "./stage.ts";
+import { kept } from "./shapes.ts";
 
 type V3 = [number, number, number];
 const TAU = Math.PI * 2, D = Math.PI / 180, v3 = (x: number, y: number, z: number) => new Vector3(x, y, z), mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], shade = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
@@ -260,6 +261,9 @@ void main(){ float k = ign(gl_FragCoord.xy); if(k > vShare.x || k < vShare.y) di
 /** How far each reaches before it gives way to a plainer one. */
 const REACH: Partial<Record<Growing, [number, number]>> = { agapanthus: [4, 10], bluelily: [4, 10], eucharis: [4, 10], amazonlily: [4, 10], banana: [6, 16], palm: [6, 15], treefern: [6, 15], sprig: [2.6, 7], bougain: [3, 8], jasmine: [3, 8], creeper: [2.4, 6], moss: [3, 8], orchid: [4, 10], white: [4, 10] };
 
+/** Every plant, and where each stands. */
+const grown = kept("greenery", () => ({ where: sown(), forms: (Object.keys(MAKE) as Growing[]).map((kind) => [kind, growing(kind)] as const) }));
+
 export class Greenery {
   private stands: Stand[] = [];
   /** What stands where, for whoever points at it. */
@@ -268,7 +272,7 @@ export class Greenery {
   /** For the film: the ivy as it stood at a moment of its growing. */
   growing(how: Growth) { const at = schedule(this.rims, how); return (t: number) => { const upto = at(t); for (const r of this.rims) r.regrow(upto); }; }
   constructor(taps: number, casters: { near: Scene }, dark: () => ShaderMaterial, grade = 1) {
-    const all = sown(), rims = ivy(); this.rims = rims; this.herbs = new Herbarium(all, rims);
+    const { where: all, forms } = grown(), rims = ivy(); for (const [kind, g] of forms) made.set(kind, g); this.rims = rims; this.herbs = new Herbarium(all, rims);
     const wind = { value: 0.16 }, vertexShader = `in vec3 colour; out vec3 vC;${PLANT_VERTEX(`vC = colour; ${INDOORS}`)}`, fragmentShader = `${GROWN_HEAD(Math.min(taps, 4))} ${GROWN}`, m = (s: { value: number[] }) => new ShaderMaterial({ name: "greenery", glslVersion: GLSL3, side: DoubleSide, vertexShader, fragmentShader, uniforms: { ...U, uSpan: s, uWind: wind, uTex: { value: tex.oak } } });
     for (const [kind, list] of Object.entries(all) as [Growing, Grown[]][]) {
       if (!list.length) continue; const g = growing(kind), [a, b] = (REACH[kind] ?? [3.4, 9]).map((v) => v * grade), data = new Float32Array(list.length * 8); list.forEach((p, k) => data.set([p.x, p.y, p.z, p.size, Math.cos(p.yaw), Math.sin(p.yaw), p.tint, (k * 0.618034) % 1], k * 8));

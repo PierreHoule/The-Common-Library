@@ -10,6 +10,7 @@ import { MEADOW, READ_PLAN } from "./land.ts";
 import { HILL } from "./observatoryplan.ts";
 import { BEDS, BENCHES, border, DECK, land, LOW, offPath, OUT, PALM, PALMS, PLANTED, swing, TEMPLE, TREES, WATER } from "./ring.ts";
 import { CROWN, OUTSIDE, put, scene, U } from "./stage.ts";
+import { kept } from "./shapes.ts";
 
 const PI = Math.PI, D = PI / 180, TAU = PI * 2;
 export interface Plant { x: number; y: number; z: number; size: number; yaw: number; tint: number }
@@ -74,17 +75,19 @@ in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vD; flat in vec4 vI; in vec2 vS
 void main(){ float k = ign(gl_FragCoord.xy); if(k > vShare.x || k < vShare.y) discard; V = normalize(uEye-vP); vec3 n = normalize(vN); if(dot(n,V) < -.2) n = -n; vec3 c = vC*(.84+.32*vI.z)*(.9+.2*fract(vD.y*13.)); vec3 l = leafLit(vP, n, c, c*.75, vAo, .35);
   // The pale petals of the white garden give light of their own when it is dark.
   if(vD.w > .5 && uDark > 0.){ float here = smoothstep(${(WHITE.r + WHITE.wide + 1.2).toFixed(1)},${(WHITE.r + WHITE.wide + 0.4).toFixed(1)},distance(vP.xz,vec2(${HILL.x.toFixed(1)},${HILL.z.toFixed(1)}))), pale = smoothstep(.2,.5,min(vC.r,min(vC.g,vC.b))); l += mix(vC, vec3(.45,.8,1.), .5)*here*pale*uDark*(.8+.2*sin(uTime*.45+vP.x*.9+vP.z*.7))*.26; } o = vec4(min(far_(l,vP),vec3(14.)),1.); }`;
+/** Each kind in its three forms, and where it stands: in the garden, and up on the terrace. */
+const bedding = kept("beds", () => (Object.entries(planting()) as [Herbs, Plant[]][]).map(([name, list]) => ({ name, forms: herb(name), where: [list.filter((p) => p.y < DECK), list.filter((p) => p.y >= DECK)].map((part) => { const data = new Float32Array(part.length * 8); part.forEach((p, k) => data.set([p.x, p.y, p.z, p.size, Math.cos(p.yaw), Math.sin(p.yaw), p.tint, (k * 0.618034) % 1], k * 8)); return data; }) })));
 /** All the smaller plants. */
 export class Beds {
   private stands: Stand[] = [];
   constructor(taps: number, casters: { near: Scene; wide: Scene }, dark: () => ShaderMaterial, grade = 1) {
     // Tall ones lean against the house. None of them may reach through its wall into a room.
     const outdoors = `{ vec3 at_ = q+iPlace.xyz; float r_ = length(at_.xz); if(at_.y < ${(DECK - 0.5).toFixed(2)} && r_ > 10. && r_ < ${(OUT + 0.06).toFixed(2)}) q.xz += at_.xz*(${(OUT + 0.06).toFixed(2)}/r_-1.); }`;
-    const plants = planting(), head = PLANT_HEAD(Math.min(taps, 4)), wind = { value: 1 }, still = { value: 0 }, vertexShader = `in vec3 colour; out vec3 vC;${PLANT_VERTEX(`vC = colour; ${outdoors}`, true)}`;
-    for (const [n, list] of Object.entries(plants) as [Herbs, Plant[]][]) {
-      const g = herb(n), a = (n === "climber" ? 9 : n === "palm" ? 7 : n === "reeds" ? 14 : 5) * grade, b = (n === "climber" || n === "palm" ? 34 : n === "reeds" ? 40 : 19) * grade, far = n === "reeds" || n === "lily" ? 190 : 120;
-      for (const [part, layer] of [[list.filter((p) => p.y < DECK), OUTSIDE], [list.filter((p) => p.y >= DECK), CROWN]] as const) {
-        if (!part.length) continue; const data = new Float32Array(part.length * 8); part.forEach((p, k) => data.set([p.x, p.y, p.z, p.size, Math.cos(p.yaw), Math.sin(p.yaw), p.tint, (k * 0.618034) % 1], k * 8));
+    const head = PLANT_HEAD(Math.min(taps, 4)), wind = { value: 1 }, still = { value: 0 }, vertexShader = `in vec3 colour; out vec3 vC;${PLANT_VERTEX(`vC = colour; ${outdoors}`, true)}`;
+    for (const { name: n, forms: g, where } of bedding()) {
+      const a = (n === "climber" ? 9 : n === "palm" ? 7 : n === "reeds" ? 14 : 5) * grade, b = (n === "climber" || n === "palm" ? 34 : n === "reeds" ? 40 : 19) * grade, far = n === "reeds" || n === "lily" ? 190 : 120;
+      for (const [data, layer] of [[where[0], OUTSIDE], [where[1], CROWN]] as const) {
+        if (!data.length) continue;
         const m = (s: { value: number[] }) => new ShaderMaterial({ name: "plants", glslVersion: GLSL3, side: DoubleSide, vertexShader, fragmentShader: `${head} ${LEAF_LIGHT} ${PLANT}`, uniforms: { ...U, uSpan: s, uWind: n === "palm" || n === "lily" ? still : wind } });
         this.stands.push(new Stand(data, [{ from: 0, to: a, parts: [{ geometry: g[0], material: m(span(0, a)) }] }, { from: a, to: b, parts: [{ geometry: g[1], material: m(span(a, b)) }] }, { from: b, to: far, parts: [{ geometry: g[2], material: m(span(b, far)) }] }], layer));
         if (n !== "lily") new Stand(data, [{ from: 0, to: 1e4, parts: [{ geometry: g[1], material: dark() }] }], 0, n === "reeds" ? casters.wide : casters.near).update(0, 0);
@@ -98,7 +101,8 @@ export class Beds {
 
 const HIGH = { half: 128, n: 768 };
 /** The height of the ground, for the roots of the grass. */
-function heights() { const { half, n } = HIGH, d = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n) * 2 * half - half, z = ((j + 0.5) / n) * 2 * half - half; d[j * n + i] = DataUtils.toHalfFloat(land(x, z)); } return Object.assign(new DataTexture(d, n, n, RedFormat, HalfFloatType), { minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, needsUpdate: true }); }
+const measured = kept("heights", () => { const { half, n } = HIGH, d = new Uint16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n) * 2 * half - half, z = ((j + 0.5) / n) * 2 * half - half; d[j * n + i] = DataUtils.toHalfFloat(land(x, z)); } return d; });
+function heights() { const { n } = HIGH; return Object.assign(new DataTexture(measured(), n, n, RedFormat, HalfFloatType), { minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, needsUpdate: true }); }
 /** One tuft: some blades, each of so many pieces. */
 function tuft(blades: number, pieces: number, wide: number, spread: number) {
   const r = dice(blades * 7 + pieces), p: number[] = [], w: number[] = [], index: number[] = [];

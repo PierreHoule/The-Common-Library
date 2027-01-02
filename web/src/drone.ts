@@ -7,6 +7,7 @@ import { drone as way, LOW, PADS, WATER, type Pad } from "./ring.ts";
 import { move } from "./room.ts";
 import { rotX, rotY, rotZ, type Kit } from "./shell.ts";
 import { motion, OUTSIDE, place, put, scene, U } from "./stage.ts";
+import { kept } from "./shapes.ts";
 
 const TOP = 110, DEEP = 125;
 /** How high everything stands that throws a shadow, seen from straight above. */
@@ -21,6 +22,7 @@ function heights(gl: WebGLRenderer, scenes: Scene[], half: number, n: number): H
 }
 
 const KEPT = "drone";
+const assembled = kept("drone", assembleDrone);
 export class Drone {
   /** Where it is and how it moves. */
   at: State;
@@ -29,7 +31,7 @@ export class Drone {
   private meshes: Record<"still" | "left" | "right", Mesh[]>; private blades: Mesh[]; private needle = { value: U.uDroneRun.value.clone() }; private turned = 0; /** How much it sways on the air. */ private afloat = 0; private m = new Matrix4(); private survey: Survey | null = null; private look_: () => Survey; private lamp = 0;
   /** `skin`: a surface of the garden. `near`, `wide`: what throws a shadow, the first without the ground and the second with it. */
   constructor(gl: WebGLRenderer, skin: (kind: string, own?: Record<string, { value: unknown }>) => ShaderMaterial, near: Scene, wide: Scene) {
-    const face = { uFace: { value: faces() }, uNeedle: this.needle }, made = new Map<string, ShaderMaterial>(), all = assembleDrone();
+    const face = { uFace: { value: faces() }, uNeedle: this.needle }, made = new Map<string, ShaderMaterial>(), all = assembled();
     const of = (kind: string) => { let m = made.get(kind); if (!m) { made.set(kind, (m = skin(kind, kind === "dial" ? face : undefined))); if (["lacquer", "leather", "visor", "whirl", "oak"].includes(kind)) m.side = DoubleSide; if (kind === "visor" || kind === "whirl") Object.assign(m, { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }); } return m; };
     const hang = (k: Kit, times = 1) => Object.entries(k).flatMap(([kind, part]) => { const g = part.geometry(); return Array.from({ length: times }, () => { const q = put(g, of(kind), scene, OUTSIDE); if (kind === "visor" || kind === "whirl") q.renderOrder = 4; return q; }); });
     this.meshes = { still: hang(all.still), left: hang(all.left, 2), right: hang(all.right, 2) }; this.blades = [...this.meshes.left, ...this.meshes.right].filter((q) => (q.material as ShaderMaterial).name !== "whirl");

@@ -153,12 +153,13 @@ export class Part {
   }
 
   geometry() {
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute("normal", new BufferAttribute(new Float32Array(this.n), 3));
-    g.setAttribute("uv", new BufferAttribute(new Float32Array(this.u), 2));
-    g.setAttribute("data", new BufferAttribute(new Float32Array(this.d), 4));
-    g.setIndex(new BufferAttribute(new Uint32Array(this.i), 1));
+    // Parts that come out of the file of finished shapes (shapes.ts) have their numbers ready for the graphics card.
+    const g = new BufferGeometry(), real = (a: number[] | Float32Array) => (a instanceof Float32Array ? a : new Float32Array(a)), whole = this.i as number[] | Uint32Array;
+    g.setAttribute("position", new BufferAttribute(real(this.p), 3));
+    g.setAttribute("normal", new BufferAttribute(real(this.n), 3));
+    g.setAttribute("uv", new BufferAttribute(real(this.u), 2));
+    g.setAttribute("data", new BufferAttribute(real(this.d), 4));
+    g.setIndex(new BufferAttribute(whole instanceof Uint32Array ? whole : new Uint32Array(whole), 1));
     return g;
   }
 }

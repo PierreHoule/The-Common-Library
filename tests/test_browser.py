@@ -286,6 +286,21 @@ def test_the_room(room, outside):
     tab.close()
 
 
+def test_the_room_opens_from_its_file_of_finished_shapes_and_without_it(room):
+    open_tab, url = room
+    for there in (True, False):
+        tab, said = open_tab(), []
+        tab.on("console", lambda m, said=said: said.append(m.text))
+        if not there:
+            tab.route("**/shapes.gz", lambda r: r.fulfill(status=404, body="{}", content_type="application/json"))
+        with tab.expect_response("**/shapes.gz") as file:
+            tab.goto(url)
+        until(tab, "!!window.room", 60)
+        assert file.value.ok == there
+        assert any("worked out again" in s for s in said) != there
+        tab.close()
+
+
 def test_without_3d_the_plain_catalogue_is_offered(room):
     open_tab, url = room
     tab = open_tab()

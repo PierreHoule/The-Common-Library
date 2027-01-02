@@ -6,17 +6,22 @@ import { border, COURT, lakeAt, land, OUT, PATHS, TEMPLE, TREES, WATER } from ".
 import { ARMS, whitebed } from "./hillgarden.ts";
 import { AIR, SUNLIGHT } from "./outshade.ts";
 import { NOISE, SURFACE } from "./shaders.ts";
+import { kept } from "./shapes.ts";
 
 /** The picture from above: so many metres to either side of the house. Red: how far to the edge of a path. Green: a bed. Blue: how much falls from trees. Alpha: how much of the sky is open. */
 export const PLAN = { half: 180, n: 1024 };
 const REACH = 5;                                    // metres from a path at which it no longer counts
-export function groundPlan() {
+const mapped = kept("ground plan", () => {
   const { half, n } = PLAN, d = new Uint8Array(n * n * 4), off = new Float32Array(n * n).fill(REACH), litter = new Float32Array(n * n), shade = new Float32Array(n * n), k = n / (2 * half), at = (v: number) => (v + half) * k - 0.5, metre = (i: number) => (i + 0.5) / k - half;
   const stamp = (x: number, z: number, r: number, each: (i: number, d: number) => void) => { for (let j = Math.max(0, Math.ceil(at(z - r))); j <= Math.min(n - 1, at(z + r)); j++) for (let i = Math.max(0, Math.ceil(at(x - r))); i <= Math.min(n - 1, at(x + r)); i++) { const q = Math.hypot(metre(i) - x, metre(j) - z); if (q < r) each(j * n + i, q); } };
   for (const { w, p } of PATHS) for (let s = 0; s < p.length; s++) { const [x, z] = p[s], [a, b] = p[Math.min(s + 1, p.length - 1)]; for (const t of [0, 0.5]) stamp(x + (a - x) * t, z + (b - z) * t, w / 2 + REACH, (i, q) => { off[i] = Math.min(off[i], q - w / 2); }); }
   stamp(COURT.x, COURT.z, 14, (i) => { const x = metre(i % n), z = metre(Math.floor(i / n)); off[i] = Math.min(off[i], (Math.hypot((x - COURT.x) / COURT.a, (z - COURT.z) / COURT.b) - 1) * COURT.a); });
   for (const t of TREES) { if (Math.max(Math.abs(t.x), Math.abs(t.z)) > half + 8) continue; const r = t.kind === "shrub" ? t.h * 0.75 : t.h * (t.kind === "cedar" ? 0.55 : t.kind === "birch" ? 0.22 : 0.4); stamp(t.x, t.z, r * 1.5, (i, q) => { const f = Math.max(0, 1 - (q / (r * 1.5)) ** 2); litter[i] = Math.min(1, litter[i] + f * f * 0.75); shade[i] = 1 - (1 - shade[i]) * (1 - f * 0.62); }); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, x = metre(i), z = metre(j), r = Math.hypot(x, z), bed = r < 32 ? border(x, z) : whitebed(x, z), wall = r < 60 ? Math.min(1, Math.max(0, (r - OUT) / 16)) : 1; d[o * 4] = Math.max(0, Math.min(255, ((off[o] + 2) / (REACH + 2)) * 255)); d[o * 4 + 1] = bed > -0.5 ? 255 : 0; d[o * 4 + 2] = litter[o] * 255; d[o * 4 + 3] = 255 * (1 - shade[o]) * (0.7 + 0.3 * wall); }
+  return { d, off, litter };
+});
+export function groundPlan() {
+  const { half, n } = PLAN, { d, off, litter } = mapped(), k = n / (2 * half), at = (v: number) => (v + half) * k - 0.5;
   const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType); Object.assign(t, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
   return { texture: t, off: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? REACH : off[j * n + i]; }, litter: (x: number, z: number) => { const i = Math.round(at(x)), j = Math.round(at(z)); return i < 0 || j < 0 || i >= n || j >= n ? 0.4 : litter[j * n + i]; } };
 }
@@ -24,19 +29,19 @@ export const READ_PLAN = /* glsl */ `
 uniform sampler2D uPlan; vec4 plan(vec2 p){ vec4 c = texture(uPlan, p/${(2 * PLAN.half).toFixed(1)}+.5); float far = smoothstep(${(PLAN.half - 25).toFixed(1)}, ${PLAN.half.toFixed(1)}, max(abs(p.x),abs(p.y))); c = mix(c, vec4(1.,0.,.45,.8), far); c.x = c.x*${(REACH + 2).toFixed(1)}-2.; return c; }`;
 
 /** The ground, in rings that lie further apart the further they are from the house. */
-export function groundMesh() {
+export const groundMesh = kept("ground", () => {
   const rs: number[] = []; let r = OUT - 1; while (r < 470) { rs.push(r); r += Math.max(0.55, 0.45 + (r - OUT) * 0.021); } const n = 420, p: number[] = [], nn: number[] = [], index: number[] = [], e = 0.4;
   for (const q of rs) for (let k = 0; k <= n; k++) { const a = (k / n) * Math.PI * 2, x = Math.cos(a) * q, z = Math.sin(a) * q; p.push(x, land(x, z), z); const dx = (land(x + e, z) - land(x - e, z)) / (2 * e), dz = (land(x, z + e) - land(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); nn.push(-dx / l, 1 / l, -dz / l); }
   for (let j = 0; j < rs.length - 1; j++) for (let k = 0; k < n; k++) { const o = j * (n + 1) + k, u = o + n + 1; index.push(o, o + 1, u, o + 1, u + 1, u); }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nn), 3)); g.setIndex(index); return g;
-}
+});
 /** The lake, with the depth of the water at every corner. */
-export function waterMesh() {
+export const waterMesh = kept("lake", () => {
   const x0 = -134, x1 = -38, z0 = -92, z1 = 66, s = 1.25, nx = Math.round((x1 - x0) / s), nz = Math.round((z1 - z0) / s), p: number[] = [], d: number[] = [], index: number[] = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * s, z = z0 + j * s; p.push(x, WATER, z); d.push(WATER - land(x, z)); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const o = j * (nx + 1) + i, u = o + nx + 1; if (Math.max(d[o], d[o + 1], d[u], d[u + 1]) > -0.05) index.push(o, u, o + 1, o + 1, u, u + 1); }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("deep", new BufferAttribute(new Float32Array(d), 1)); g.setIndex(index); return g;
-}
+});
 void lakeAt; void TEMPLE;
 
 /** Turf and gravel, as repeating pictures of height, tone and roughness. See RECIPES in shaders.ts. */

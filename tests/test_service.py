@@ -1,3 +1,4 @@
+import gzip
 from types import SimpleNamespace
 
 import pytest
@@ -29,6 +30,16 @@ def client():
 
 def ask(client, address="a.org", **headers):
     return client.post("/api/volume", json={"address": address}, headers=headers)
+
+
+def test_the_file_of_finished_shapes_is_unpacked_on_the_way(tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("the room")
+    (tmp_path / "shapes.gz").write_bytes(gzip.compress(b"corners" * 1000))
+    monkeypatch.setattr(service, "ROOM", tmp_path)
+    c = TestClient(create_app(Stub(), 8765, SimpleNamespace(shut=None, visits=0)), base_url=ORIGIN)
+    r = c.get("/shapes.gz")
+    assert r.content == b"corners" * 1000 and r.headers["content-type"] == "application/octet-stream"
+    assert c.get("/").text == "the room" and "content-encoding" not in c.get("/index.html").headers
 
 
 def test_own_page_is_answered_with_a_strict_policy(client):

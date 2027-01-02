@@ -19,6 +19,8 @@ They talk over HTTP on this computer only (`/api/…`, port 8765). The service a
     npm --prefix web run build
     .venv\Scripts\python -m commonlibrary.service
 
+The build also works out the shapes of house and garden and keeps them in `.cache/shapes` (about 95 MB).
+
 **Other systems.** It was only ever run on Windows. `onnxruntime-directml` in `requirements.txt` exists for Windows only; elsewhere put `onnxruntime` in its place. Nothing else is known to stand in the way, but nobody has tried.
 
 **The graphics card.** It was made on an RTX 2060 Super with 8 GB, where most views take 7 to 17 ms at 2560 by 1440. The room uses a little over 1 GB of graphics memory. For slower cards there is "picture quality" under Settings.
@@ -81,6 +83,8 @@ Most files begin with a few lines that say what they are for. Each part of the h
 `main.ts` joins it all. `stage.ts` holds what every part shares, and `build.ts` the small tools that shapes are made with. The files with measures are plain arithmetic without drawing, so they are tested without a browser.
 
 **When the page opens,** the letters on the spines and the stained glass are drawn in two threads (`ahead.ts`, `letterer.ts`), and what cannot be seen from the Rotunda is left for later: `rest` in `main.ts` lists it, and `catchUp` does one small step of it before a picture, once the graphics card is done with the last. Whatever you add that only shows in another room belongs there too.
+
+**Finished shapes.** Working out every corner of house and garden takes about seven seconds, so it is done while the room is built (`bake/shapes.ts`) and the page reads the result from one file, `shapes.gz`. A builder takes part if it is wrapped in `kept("a name", ...)`, see `shapes.ts`. It must come out the same every time and may hold only numbers, words, lists, parts and geometries. What is added to the building itself goes into `house.ts`. The file is made again by itself when anything in `web/src` has changed. If it is missing or does not belong to the page, the page builds everything itself and says so in the console.
 
 **Moving about.** `walk.ts` says where one can stand in the Rotunda and `ring.ts` where in the ring and the garden. `visitor.ts` moves the visitor, `route.ts` and `trek.ts` find ways, `ways.ts` holds the stairs, `lift.ts` the lift. `zoom.ts` has the steps of the wheel's lens. Whatever is drawn more simply from afar measures its distance times `uLens`, so that a long lens shows as much detail as walking up.
 

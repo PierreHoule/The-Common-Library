@@ -33,7 +33,8 @@ SCREENSHOTS = ROOT / "screenshots"
 LARGEST = 150_000_000                      # bytes of one screenshot: more than any screen gives
 FILES = {"/plain": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
 
-TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css"}
+TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
+         ".gz": "application/octet-stream"}
 
 # The page may load only its own script and style and talk only to this service. No images, fonts,
 # frames, forms or plugins from anywhere, so even a mistake in rendering could not call out.
@@ -214,7 +215,9 @@ def create_app(library, port, works=None):
 
     built = [f for f in ROOM.rglob("*") if f.is_file()] if ROOM.is_dir() else []
     for file in built:                          # a fixed list, so no request can name any other file
-        app.add_api_route("/" + file.relative_to(ROOM).as_posix(), lambda file=file: FileResponse(file, media_type=TYPES.get(file.suffix)),
+        packed = {"Content-Encoding": "gzip"} if file.suffix == ".gz" else None     # the browser unpacks it on the way
+        app.add_api_route("/" + file.relative_to(ROOM).as_posix(),
+                          lambda file=file, packed=packed: FileResponse(file, media_type=TYPES.get(file.suffix), headers=packed),
                           include_in_schema=False, response_class=FileResponse)
     front = ROOM / "index.html" if built else WEB / "index.html"
     app.add_api_route("/", lambda: FileResponse(front), include_in_schema=False, response_class=FileResponse)

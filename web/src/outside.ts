@@ -9,26 +9,23 @@ import { Drone } from "./drone.ts";
 import { Beds, Grass } from "./garden.ts";
 import { LOBBY, TREES } from "./ring.ts";
 import { ROOM_VERTEX } from "./shaders.ts";
-import { buildShell, kit as parted, lights, type Kit } from "./shell.ts";
+import { lights, type Kit } from "./shell.ts";
 import * as stage from "./stage.ts";
 import { put, scene, surface, tex, U } from "./stage.ts";
-import { buildGrounds } from "./grounds.ts";
+import { house } from "./house.ts";
 import { Maze } from "./maze.ts";
 import { posted } from "./waymarks.ts";
 import { halos } from "./halo.ts";
-import { buildWings, SIGNS, WORDS } from "./wings.ts";
-import { furnish, hallAt } from "./lobby.ts";
-import { inModel, modelAt, modelLand } from "./model.ts";
-import { plant } from "./cabinet.ts";
+import { SIGNS, WORDS } from "./wings.ts";
+import { hallAt } from "./lobby.ts";
+import { inModel, modelAt } from "./model.ts";
 import { winterNeeds } from "./specimens.ts";
 import { woven } from "./carpet.ts";
 import { Greenery } from "./greenery.ts";
 import { Pond } from "./pondlife.ts";
-import { sort } from "./sorting.ts";
 import { painted } from "./sortpaint.ts";
 import { Engine } from "./engine.ts";
 import { drawn } from "./enginepaint.ts";
-import { instruments } from "./instruments.ts";
 import { kept } from "./keeppaint.ts";
 import { storied } from "./friezepaint.ts";
 import { filed } from "./filingpaint.ts";
@@ -36,9 +33,8 @@ import { planted } from "./grovepaint.ts";
 import { WAY } from "./metro.ts";
 import { lettered } from "./metropaint.ts";
 import { charted } from "./skypaint.ts";
-import { assemble } from "./machine.ts";
 import { Stars } from "./starlife.ts";
-import { dwell, SPOUT } from "./villa.ts";
+import { SPOUT } from "./villa.ts";
 import { VILLA } from "./villaplan.ts";
 import { FLAME, flameVertex, jetVertex } from "./villashade.ts";
 import { Villa } from "./villalife.ts";
@@ -93,8 +89,8 @@ export class Outside {
   constructor(gl: WebGLRenderer, taps: number, blank: ShaderMaterial, inner: Scene, reach = 1) {
     this.gl = gl; this.taps = taps; this.blank = blank;
     U.uPlan.value = this.plan.texture;
-    const { facade, crown } = buildShell(); this.posted = { uArt: { value: posted() } }; this.charted = { uArt: { value: charted(instruments(crown)) } }; this.kit(buildGrounds(), "garden", stage.OUTSIDE); this.kit(facade, "garden", stage.OUTSIDE, undefined, true); this.kit(crown, "crown", stage.CROWN, inner); for (const [kind, part] of Object.entries(modelLand())) this.little(kind, part.geometry()); { const { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = parted(); this.art = { uArt: { value: painted(sort(sorting, den)) } }; this.kept = { uArt: { value: kept(furnish(hall)) } }; plant(winter, bay); const { pictures, statues } = dwell(villa, north, panels); this.villa = new Villa(gl, taps, pictures, statues, panels, { near: this.near, blank }); this.kit(villa, "villa", stage.WITHIN); this.kit(wings, "within", stage.WITHIN); this.kit(hall, "hall", stage.WITHIN); this.kit(winter, "winter", stage.WITHIN); this.kit(sorting, "sorting", stage.WITHIN); this.kit(den, "den", stage.WITHIN); }
-    { const { still, moving, labels } = assemble(); this.plates = { uArt: { value: drawn(labels) } }; this.kit(still, "works", stage.WITHIN); this.engine = new Engine(moving, (kind, own) => Object.assign(this.skin(kind, "works", kind === "inked" ? this.plates : own), kind === "sheet" ? { side: DoubleSide } : {}), scene); this.owned.works.push(...this.engine.meshes); }
+    const h = house(); this.posted = { uArt: { value: posted() } }; this.charted = { uArt: { value: charted(h.charts) } }; this.kit(h.grounds, "garden", stage.OUTSIDE); this.kit(h.facade, "garden", stage.OUTSIDE, undefined, true); this.kit(h.crown, "crown", stage.CROWN, inner); for (const [kind, part] of Object.entries(h.land)) this.little(kind, part.geometry()); this.art = { uArt: { value: painted(h.art) } }; this.kept = { uArt: { value: kept(h.keepsakes) } }; this.villa = new Villa(gl, taps, h.pictures, h.statues, h.panels, { near: this.near, blank }); this.kit(h.villa, "villa", stage.WITHIN); this.kit(h.wings, "within", stage.WITHIN); this.kit(h.hall, "hall", stage.WITHIN); this.kit(h.winter, "winter", stage.WITHIN); this.kit(h.sorting, "sorting", stage.WITHIN); this.kit(h.den, "den", stage.WITHIN);
+    { const { still, moving, labels } = h.works; this.plates = { uArt: { value: drawn(labels) } }; this.kit(still, "works", stage.WITHIN); this.engine = new Engine(moving, (kind, own) => Object.assign(this.skin(kind, "works", kind === "inked" ? this.plates : own), kind === "sheet" ? { side: DoubleSide } : {}), scene); this.owned.works.push(...this.engine.meshes); }
     const all = lights().filter((l) => !l.clear), o = new Vector3(), at = new Vector3(); if (all.length > LIGHTS_MAX) throw new Error("Too many windows.");
     U.uLightCount.value = all.length; U.uLights.value = Array.from({ length: LIGHTS_MAX }, (_, k) => { const l = all[k]; if (!l) return new Vector4(); at.set(l.h.x ?? 0, l.h.sill, -0.34).applyMatrix4(l.m); return new Vector4(at.x, at.y, at.z, l.design); });
     U.uLightWay.value = Array.from({ length: LIGHTS_MAX }, (_, k) => { const l = all[k]; if (!l) return new Vector4(1, 0, 0, 0); o.set(0, 0, 1).transformDirection(l.m); return new Vector4(o.x, o.z, l.h.w / 2, l.h.spring + l.h.w / 2 - l.h.sill); });
