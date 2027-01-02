@@ -12,7 +12,7 @@ from .storage import ROOT
 PATHS = ROOT / "paths"
 LARGEST = 1 << 20
 HOURS = ("morning", "overcast", "dusk", "night")
-LINES = {"eye": 4, "look": 4, "turn": 3, "fly": 4, "fov": 2, "gain": 2}         # what moves, and how many numbers each moment of it has
+LINES = {"eye": 4, "look": 4, "turn": 3, "fly": 4, "fov": 2, "gain": 2, "lantern": 2}         # what moves, and how many numbers each moment of it has
 
 
 def _files():

@@ -228,6 +228,8 @@ export class Automaton {
   /** What they are doing, and what they are moving towards. */
   pose: Pose = { ...REST }; want: Pose = { ...REST };
   shown = true;
+  /** How much brighter the lantern burns while its bearer speaks: 0.07 for seven hundredths. It shows in the lens alone, and not in what the lantern lights. */
+  spoken = 0;
   /** The loupe: 0 is folded up, 1 is before the lens. */
   loupe = 0;
   /** With nothing to carry there is no tray, and this is where the wrists are, measured from the waist: out to the side, up, and forward. */
@@ -317,7 +319,7 @@ export class Automaton {
       place(s < 0 ? parts.upperLeft : parts.upperRight, limb(a, elbow)); place(s < 0 ? parts.foreLeft : parts.foreRight, limb(elbow, b)); if (this.parts.palm0) this.pinch(s < 0 ? 0 : 1, b, b.clone().sub(elbow).normalize(), side.clone().multiplyScalar(-s), stand);
     }
     const p = U.uPower.value as number, light = pose.light * (motion.still ? 1 : 1 + 0.02 * Math.sin((U.uTime.value as number) * 1.7) + 0.012 * Math.sin((U.uTime.value as number) * 4.3));
-    this.look.set(light * mix(0.85, 1, p), pose.iris, 0, 0);
+    this.look.set(light * mix(0.85, 1, p) * (1 + this.spoken), pose.iris, 0, 0);
     const beam = new Vector3(0, 0, 1).transformDirection(lantern), eye = new Vector3(0, 0, 0.075).applyMatrix4(lantern);
     const k = this.index;
     U.uBeam.value[k].set(eye.x, eye.y, eye.z, this.shown ? light * p * mix(0.35, 1, pose.iris) * 1.15 : 0); U.uBeamWay.value[k].set(beam.x, beam.y, beam.z, 0.62);

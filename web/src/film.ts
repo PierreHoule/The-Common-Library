@@ -26,7 +26,7 @@ export interface Rig {
   /** Put the teleportals up or away, or as the visitor has them. */ portals(on: boolean | null): void; /** Have ready what every one of them shows. */ views(): void; /** Write a few more titles on the spines that are near. */ letter(): void;
   hour(name: string): Promise<void>; /** Whether the eye flies, and whether Aquinas has left his post. */ flying(on: boolean): void; out(on: boolean): void;
   /** Put whatever is only brought in for visitors into the rooms: the fish of the aquarium, the volumes of the lobby. */ furnish(): Promise<void>;
-  /** The eye is that of somebody who stands there, so doors open for it. */ stand(eye: Vector3): void; /** If this place is in the lift between the passage and the sun room, have it wait there. */ hail(eye: number[]): boolean; /** Put away what somebody was told to fetch. */ tidy(): void; /** Have somebody do something. */ act(what: string, how: number): void;
+  /** The eye is that of somebody who stands there, so doors open for it. */ stand(eye: Vector3): void; /** If this place is in the lift between the passage and the sun room, have it wait there. */ hail(eye: number[]): boolean; /** Put away what somebody was told to fetch. */ tidy(): void; /** Have somebody do something. */ act(what: string, how: number): void; /** How much brighter Catalina's lantern burns. */ lantern(more: number): void;
   /** Go down to the Closed Stacks, or come back up from them. */ under(on: boolean): Promise<Depths | null>;
 }
 /** What the film has in its hands down there: the lift's car, how clear the air is, and a way to wait until every volume in view has its title. */
@@ -75,7 +75,7 @@ export class Film {
   }
   /** Give the room back its clock. */
   end() {
-    if (this.plan?.shot.acts) this.rig.tidy();
+    this.rig.lantern(0); if (this.plan?.shot.acts) this.rig.tidy();
     if (this.real) { delete (performance as { now?: unknown }).now; Math.random = this.real; this.real = null; } cut.on = false; U.uShuffle.value = 0; if (this.fire) { this.rig.veil(null); this.rig.ground(false); this.fire.dispose(); this.fire = null; } this.rig.camera.clearViewOffset(); this.rig.flying(false); this.rig.portals(null); this.rig.aquinas.free = null; this.dismiss(); this.ivy?.(1e9); this.ivy = null; this.depths?.release(); this.depths = null; this.rig.outside.middle.set(0, 6, 0); this.sheet?.away(); this.sheet = null; this.plan = null; this.now = -2;
   }
   /** Aquinas comes out of doors: the garden's light falls on him, and he throws a shadow in it that goes where he goes. */
@@ -92,7 +92,7 @@ export class Film {
   private move(dt: number) { this.rig.aquinas.update(dt); for (const { mesh, shade } of this.cast!) { shade.visible = mesh.visible; shade.matrix.copy(mesh.matrix); shade.matrixWorldNeedsUpdate = true; } this.rig.outside.recast(this.round); }
   /** Everybody to their places for a moment of the shot. */
   private act(t: number) {
-    this.sheet?.open(this.plan!.sheet(t)); const p = this.plan!, d = p.drone(t), { outside: { drone }, aquinas } = this.rig, his = p.aquinas(t), eye = p.eye(t), flying = !!d && !eye;
+    this.sheet?.open(this.plan!.sheet(t)); this.rig.lantern(this.plan!.lantern(t)); const p = this.plan!, d = p.drone(t), { outside: { drone }, aquinas } = this.rig, his = p.aquinas(t), eye = p.eye(t), flying = !!d && !eye;
     if (this.depths) { const c = p.car(t)!; this.depths.car(c.y, c.open, p.shot.stacks!.doors); this.depths.spread(c.bays); this.depths.clear(c.clear, c.light); const v = p.shot.stacks!.volume; if (v) this.depths.draw(...v.at, c.drawn); }
     if (d) { Object.assign(drone.at, d); drone.aboard = !d.landed; } this.rig.flying(flying);
     if (his) { Object.assign(aquinas, { shown: his.here, x: his.x, z: his.z, heading: his.heading }); const a = aquinas.aim(new Vector3(...his.look)); Object.assign(aquinas.want, { yaw: a.yaw, pitch: a.pitch, light: his.light, iris: 0.6, grip: his.grip }); }
