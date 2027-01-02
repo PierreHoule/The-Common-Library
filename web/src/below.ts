@@ -74,6 +74,8 @@ export class Below {
   keen = false;
   /** How many bays on either side show every volume. Farther off they are painted, and at a run one sees them change from the one to the other, so a film may want more. */
   spread = OWN;
+  /** The most of them there are volumes for: fewer where six aisles meet. Farther out the shelves would stand empty. Only for a film there are always enough. */
+  get enough() { return this.far ? Infinity : this.origin.step < 0 ? OWN : 24; }
   /** Through a long lens the visitor sees volumes as large as if they stood so many times nearer, so what is near reaches farther, but only where they look. `cone`: how far to the side of the middle still counts. */
   private lens = { zoom: 1, cone: 0.4, look: new Vector3(0, 0, -1) };
   through(zoom: number, cone: number, look: Vector3) { this.lens.zoom = zoom; this.lens.cone = cone; this.lens.look.copy(look); }

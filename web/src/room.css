@@ -282,3 +282,6 @@ button { cursor: pointer; }
 :is(#player, #recording, #recorded) button { font: inherit; font-size: .95rem; color: var(--ink); background: none; border: 1px solid var(--faint); border-radius: 3px; padding: .2rem .8rem; cursor: pointer; }
 :is(#player, #recording, #recorded) button:hover { background: rgb(183 168 141 / .18); }
 #player .quiet { color: var(--faint); font-size: .88rem; }
+/* Words in a sentence that can be clicked. */
+:is(#talk, #settings) .link { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: inherit; text-decoration: underline; text-decoration-color: #b98a45; text-underline-offset: .18em; cursor: pointer; }
+:is(#talk, #settings) .link:hover { background: none; text-decoration-color: currentColor; text-decoration-thickness: 2px; }

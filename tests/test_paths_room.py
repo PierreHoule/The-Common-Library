@@ -52,13 +52,16 @@ def test_the_librarian_plays_a_path_which_can_be_halted_wound_and_left(tab, fold
     folder.mkdir()
     path = {"hour": "night", "seconds": 30, "seed": 1, "portals": False, "eye": [[0, -50, 3, 20], [30, -30, 12, 50]], "look": [[0, 0, 6, 0]]}
     (folder / "From the lake.json").write_text(json.dumps(path), "utf-8")
-    (folder / "Unfinished.json").write_text('{"hour": "night"', "utf-8")
+    for name in ("Unfinished", "2-Later", "10-Last"):
+        (folder / f"{name}.json").write_text('{"hour": "night"', "utf-8")
     there = tab.evaluate(WHERE)
     tab.keyboard.press("l")
-    tab.fill("#t-words", "Show me the camera paths")
-    tab.keyboard.press("Enter")
+    tab.click("#t-help")
+    tab.wait_for_selector("#t-log .link")
+    assert [e.inner_text() for e in tab.query_selector_all("#t-log .link")] == ["“Show me the camera paths”", "“record a path”"]
+    tab.click("#t-log .link")                            # a request that can be clicked
     tab.wait_for_selector("#t-log .paths li")
-    assert [e.inner_text() for e in tab.query_selector_all("#t-log .paths h3")] == ["From the lake", "Unfinished"] and len(tab.query_selector_all("#t-log .paths button")) == 1
+    assert [e.inner_text() for e in tab.query_selector_all("#t-log .paths h3")] == ["2-Later", "10-Last", "From the lake", "Unfinished"] and len(tab.query_selector_all("#t-log .paths button")) == 1
     tab.click("#t-log .paths button")
     until(tab, "room.film.at > 0.2", 40)
     tab.keyboard.press("Space")
@@ -75,3 +78,7 @@ def test_the_librarian_plays_a_path_which_can_be_halted_wound_and_left(tab, fold
     tab.keyboard.press("Escape")
     until(tab, AWAY, 20)
     assert tab.evaluate(WHERE) == there and tab.evaluate("!Object.hasOwn(performance, 'now') && room.talk.open")
+    tab.click("#open")
+    tab.click("#flights")                                # and the same from the settings
+    until(tab, "document.querySelectorAll('#t-log .paths').length === 2", 10)
+    assert not tab.is_visible("#settings") and tab.is_visible("#talk")

@@ -72,6 +72,10 @@ export class Talk {
     await this.answer(a, text);
     this.follow(mine);
   }
+  /** What they can do. Two of the requests can be clicked, since they stand for themselves: the others need something to refer to. */
+  private help() { this.tell("").firstElementChild!.append(...this.voice.help().split(/[[\]]/).map((words, k) => (k % 2 ? button(words, () => void this.hear(words.replace(/[“”«»]/g, "").trim()), { className: "link" }) : words))); }
+  /** Have them lay out the paths for the camera. */
+  flights() { this.show(); void this.hear(this.tongue === "fr" ? "Montrez-moi les trajets de caméra" : "Show me the camera paths"); }
   private async answer(a: Answer, text: string) {
     const v = this.voice;
     switch (a.intent) {
@@ -83,7 +87,8 @@ export class Talk {
       case "lost": this.room.wonder(); return void this.tell(v.lost(a.why ?? ""));
       case "summary": return this.summary(a.volume!, a.opening!, a.by, text);
       case "chat": { const line = make("div", { className: "theirs" }); this.add(line); if (!await this.compose(line, "chat", [], text)) line.replaceChildren(make("p", { textContent: v.lost("") })); return; }
-      case "help": case "who": case "well": case "thanks": case "bye": return void this.tell(v[a.intent]());
+      case "help": return this.help();
+      case "who": case "well": case "thanks": case "bye": return void this.tell(v[a.intent]());
       case "paths": return this.paths(a.paths!, a.play);
       case "record": return void this.tell(v.record(), make("p", { className: "row" }, this.recording));
       case "refuse": return void this.tell(v.refuse(), make("p", { className: "row" }, button(this.tongue === "fr" ? "Voir Catalina" : "See the cataloguer", () => this.room.catalogue())));
@@ -131,6 +136,7 @@ export class Talk {
     const v = this.voice, fly = (p: Path) => void this.room.play(p.file, p.file).catch((e) => this.tell((e as Error).message)), one = all.find((p) => p.file === play);
     if (one) { this.tell(one.wrong ? v.crooked(one.file, one.wrong) : v.flying(one.file)); if (!one.wrong) fly(one); return; }
     const long = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+    all.sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));          // 2 before 10
     this.tell(v.paths(all.length), make("ul", { className: "paths" }, ...all.map((p) => make("li", { className: "indexcard" }, make("h3", { textContent: p.file, dir: "auto" }), make("p", { className: p.wrong ? "warning" : "facts", textContent: p.wrong ?? `${long(p.seconds!)} · ${v.hour(p.hour!)}` }), ...(p.about ? [make("p", { textContent: p.about, dir: "auto" })] : []), ...(p.wrong ? [] : [make("p", { className: "row" }, button(this.tongue === "fr" ? "Lancer" : "Play", () => fly(p)))])))), make("p", { className: "row" }, this.recording));
   }
 
