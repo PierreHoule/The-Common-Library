@@ -45,6 +45,10 @@ abstract class Clerk extends Mover {
 
   /** Out of the house, and led by somebody else: see film.ts. */
   away = false;
+  /** So many seconds more they look up from their work, at whoever is there. */
+  protected up = 0;
+  /** Look up for a moment, with the head alone, and go on with the work. */
+  look(seconds: number) { this.up = seconds; }
 
   update(dt: number, who: Visitor) {
     if (this.away) return; const { body } = this, now = performance.now() / 1000, t = this.trip, { met } = this;
@@ -52,12 +56,13 @@ abstract class Clerk extends Mover {
     this.advance(dt);
     if (!t && !this.busy) { const to = met ? wrap(Math.atan2(who.x - body.x, who.z - body.z) - this.front) : 0; this.face = this.front + Math.max(-1.1, Math.min(1.1, to)); }
     this.turn(dt);
-    let at = this.gaze;
+    const gaze = (this.up = Math.max(0, this.up - dt)) > 0 ? null : this.gaze;
+    let at = gaze ?? (this.up > 0 ? who.eye : null);
     if (!at && t && t.way.length > 25) { const p = t.way[Math.min(t.way.length - 1, Math.floor(t.at) + 45)]; at = new Vector3(p[0], 1.05, p[2]); }
     if (!at && met) at = who.eye;
     if (!at) { if (now > this.glance.next) { this.glance.next = now + 4 + Math.random() * 8; this.glance.at.copy(this.work()); } at = this.glance.at; }
     const aim = body.aim(at);
-    body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; body.want.light = this.gaze ? 1.05 : met ? 0.46 : 0.75; body.want.iris = this.gaze ? 0.6 : met ? 0.78 : 0.55;
+    body.want.yaw = aim.yaw; body.want.pitch = aim.pitch + this.bob.pitch; body.want.light = gaze ? 1.05 : met ? 0.46 : 0.75; body.want.iris = gaze ? 0.6 : met ? 0.78 : 0.55;
     body.want.dial = met && !this.mood ? 1 : this.mood;
     body.update(dt);
     Object.assign(this.place, { x: body.x, y: 0, z: body.z });
@@ -188,7 +193,7 @@ export class Cataloguer extends Clerk {
   update(dt: number, who: Visitor) {
     super.update(dt, who);
     const work = !this.met && !this.trip && !this.busy;
-    this.body.loupe += ((work || this.tending ? 1 : 0) - this.body.loupe) * (motion.still ? 1 : 1 - Math.exp(-dt * 3.5));
+    this.body.loupe += ((work || (this.tending && !this.up) ? 1 : 0) - this.body.loupe) * (motion.still ? 1 : 1 - Math.exp(-dt * 3.5));
     if (work && !motion.still && (this.next -= dt) < 0) { this.next = 45 + Math.random() * 60; void this.round(); }
   }
 }
