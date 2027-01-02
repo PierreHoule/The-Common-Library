@@ -167,7 +167,7 @@ The round temple by the lake is a memorial to lost books: a column with eight si
 Six teleportals save long walks: round stone rings by the front door, on the terrace, before the observatory, by the temple, on the far shore of the lake and before the maze. Each shows the place it leads to. Walk through it, or click it. To go elsewhere, click a line on the board beside it. In the Rotunda, a round window in the floor before the desk leads to all six: click a name in its brass rim.
 What is kept off the shelves (adult content and spam) is listed in the Cellar's ledger on Catalina's table.
 Settings holds the hour (morning, overcast, dusk or night), picture quality, mouse capture,
-walking speed and reduced motion. They are remembered, except for the hour: every visit begins in the morning.
+walking speed, reduced motion, and whether the teleportals are shown. They are remembered, except for the hour: every visit begins in the morning.
 
 The code is in `web`. Its indirect light is calculated in advance: after changing the room or its lamps, run
 

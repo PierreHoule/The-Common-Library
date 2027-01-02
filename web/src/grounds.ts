@@ -7,7 +7,6 @@ import { placeObservatory } from "./observatory.ts";
 import { move } from "./room.ts";
 import { SEATS } from "./hillgarden.ts";
 import { placeMaze } from "./maze.ts";
-import { placePortals } from "./portals.ts";
 import { placeMarks } from "./waymarks.ts";
 import { named } from "./words.ts";
 import { placeLost } from "./lostbooks.ts";
@@ -79,5 +78,5 @@ export function buildGrounds(): Kit {
   const P = kit(), r = dice(1753);
   const later = dice(1610); BENCHES.forEach((b, k) => bench(P, outward(b.look, 0).setPosition(b.x, b.y, b.z), k < BENCHES.length - SEATS.length ? r : later));
   for (const p of POSTS) post(P, move(p.x, p.y, p.z).multiply(rotY(r() * TAU)), r, p.hue);
-  temple(P, r); pads(P); placeObservatory(P); placeMarks(P); placePortals(P); placeMaze(P); placeLost(P); return P;
+  temple(P, r); pads(P); placeObservatory(P); placeMarks(P); placeMaze(P); placeLost(P); return P;
 }

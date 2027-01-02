@@ -5,7 +5,7 @@
 import { CanvasTexture, CircleGeometry, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RGBFormat, ShaderMaterial, SRGBColorSpace, UnsignedInt101111Type, Vector3, WebGLRenderTarget, DoubleSide, type Texture, type WebGLRenderer } from "three";
 import { Part } from "./build.ts";
 import { joiner, Labels, V, type Stuff } from "./joiner.ts";
-import { BOARD, boardAt, choices, FIRST, PASS, type Portal, PORTALS, RINGS, ROTUNDA as HOME, WINDOW } from "./portalplan.ts";
+import { BOARD, boardAt, choices, FIRST, PASS, type Portal, PORTALS, PRESENT, RINGS, ROTUNDA as HOME, WINDOW } from "./portalplan.ts";
 import { DECK, land } from "./ring.ts";
 import type { Kit } from "./shell.ts";
 import { OUTSIDE, put, ROTUNDA, scene, surface, tex, U } from "./stage.ts";
@@ -79,21 +79,23 @@ interface View { target: WebGLRenderTarget; hour: string; bright: number; white:
 export type Taker = (at: Vector3, look: Vector3, fov: number, to: WebGLRenderTarget) => { bright: number; white: Vector3 };
 export class Portals {
   /** Where each leads, and last what the window shows. */ readonly to = [...FIRST]; private views: (View | null)[] = PORTALS.map(() => null); private films: { mesh: Mesh; mist: number; next: number }[] = []; private boards: { pen: Pen; texture: CanvasTexture }[] = [];
-  private gl: WebGLRenderer; private take: Taker; private size: number; private copy = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ glslVersion: GLSL3, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: "out vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }", fragmentShader: "precision highp float; in vec2 u; out vec4 o; uniform sampler2D uA; void main(){ o = texture(uA,u); }", uniforms: { uA: { value: null as Texture | null } } })); private flat = new OrthographicCamera();
-  constructor(gl: WebGLRenderer, skin: (kind: string, own: Record<string, { value: unknown }>) => ShaderMaterial, take: Taker, size: number) {
-    this.gl = gl; this.take = take; this.size = size; this.copy.frustumCulled = false;
+  private gl: WebGLRenderer; private take: Taker; private size: number; /** All that is there of them. */ private parts: Mesh[]; private copy = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ glslVersion: GLSL3, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: "out vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }", fragmentShader: "precision highp float; in vec2 u; out vec4 o; uniform sampler2D uA; void main(){ o = texture(uA,u); }", uniforms: { uA: { value: null as Texture | null } } })); private flat = new OrthographicCamera();
+  constructor(gl: WebGLRenderer, skin: (kind: string, own: Record<string, { value: unknown }>) => ShaderMaterial, take: Taker, size: number, stones: Mesh[]) {
+    this.gl = gl; this.take = take; this.size = size; this.parts = [...stones]; this.copy.frustumCulled = false;
     const film = (fragmentShader: string) => new ShaderMaterial({ name: "film", glslVersion: GLSL3, side: DoubleSide, vertexShader: FILM_VERTEX, fragmentShader, uniforms: { ...U, uView: { value: null }, uThere: { value: new Vector3(1, 1, 1) }, uBright: { value: 1 }, uMist: { value: 1 }, uDeep: { value: 9 } } });
     PORTALS.forEach((_, k) => {
-      const home = k === HOME, mesh = put(new CircleGeometry(home ? WINDOW.glass : PASS.r - 0.004, 72), film(home ? POOL : FILM), scene, home ? ROTUNDA : OUTSIDE); if (!home) { const q = mesh.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, Math.max(q.getY(i), 0.03 - PASS.up)); } mesh.matrix.copy(home ? WINDOW_AT : RINGS_AT[k]); mesh.matrixWorldNeedsUpdate = true; this.films.push({ mesh, mist: 1, next: this.to[k] }); if (home) return;
+      const home = k === HOME, mesh = put(new CircleGeometry(home ? WINDOW.glass : PASS.r - 0.004, 72), film(home ? POOL : FILM), scene, home ? ROTUNDA : OUTSIDE); if (!home) { const q = mesh.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, Math.max(q.getY(i), 0.03 - PASS.up)); } mesh.matrix.copy(home ? WINDOW_AT : RINGS_AT[k]); mesh.matrixWorldNeedsUpdate = true; this.films.push({ mesh, mist: 1, next: this.to[k] }); this.parts.push(mesh); if (home) return;
       const pen = Object.assign(document.createElement("canvas"), { width: 512, height: 512 }).getContext("2d")!, texture = Object.assign(new CanvasTexture(pen.canvas), { colorSpace: SRGBColorSpace, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8 }); write(pen, k, this.to[k]); this.boards.push({ pen, texture });
       // The sheet of a board is a part of its own, in the measure of the garden.
       const part = new Part(), o = [[-1, -1], [1, -1], [1, 1], [-1, 1]], m = BOARDS_AT[k], up = new Vector3(0, 0, 1).transformDirection(m); for (const [i, j] of o) { const v = new Vector3((i * BOARD.size) / 2, (j * BOARD.size) / 2, 0).applyMatrix4(m); part.vertex([v.x, v.y, v.z], [up.x, up.y, up.z], [(i + 1) / 2, (j + 1) / 2], { seed: 0.5, extra: [1, 0] }, [1, 0]); } part.i.push(0, 1, 2, 0, 2, 3);
-      put(part.geometry(), skin("inked", { uArt: { value: texture } }), scene, OUTSIDE);
+      this.parts.push(put(part.geometry(), skin("inked", { uArt: { value: texture } }), scene, OUTSIDE));
     });
     // The brass round the window.
     const part = new Part(), n = 96, h = PORTALS[HOME]; for (let i = 0; i <= n; i++) for (const r of [WINDOW.glass, WINDOW.r]) { const a = (i / n) * PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; part.vertex([h.x + x, 0.005, h.z + z], [0, 1, 0], [x, z], { ao: 0, seed: 0.5 }, [x / WINDOW.r / 2 + 0.5, 0.5 - z / WINDOW.r / 2]); if (i < n && r === WINDOW.glass) { const o = i * 2; part.i.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }
-    put(part.geometry(), surface("plate", [tex.stone, names()]), scene, ROTUNDA);
+    this.parts.push(put(part.geometry(), surface("plate", [tex.stone, names()]), scene, ROTUNDA));
   }
+  /** Put them all up, or away. The shadows and the views from the windows have to be taken again afterwards. */
+  stand(on: boolean) { PRESENT.rings = on; for (const m of this.parts) m.visible = on; }
   /** Let a ring lead somewhere else, or the window show it. */
   lead(k: number, to: number) { const f = this.films[k]; if (k === to || f.next === to) return; f.next = to; this.to[k] = to; if (k === HOME) return; const b = this.boards[k]; write(b.pen, k, to); b.texture.needsUpdate = true; }
   /** Take the picture of a place, if there is none of this hour. */
@@ -104,7 +106,7 @@ export class Portals {
   }
   /** Before every picture: whatever can be seen from here needs its view of the other place. No more than one is taken at a time. */
   ready(at: Vector3, room: boolean, hour: string) {
-    if (!hour) return;
+    if (!hour || !PRESENT.rings) return;
     for (const [k, f] of this.films.entries()) {
       const p = PORTALS[k], far = Math.hypot(at.x - p.x, at.z - p.z); if (k === HOME ? !room || at.y > 5 : far > 45 || room) continue; if (this.look(f.next, hour)) return;
     }
@@ -118,12 +120,13 @@ export class Portals {
   }
   /** What of a ring lies in a direction: its film, or a line of its board. */
   pointed(k: number, p: Vector3, d: Vector3): { far: number; line: number | null } | null {
+    if (!PRESENT.rings) return null;
     const b = pointedOn(BOARDS_AT[k], BOARD.size, BOARD.size, p, d, true); if (b && b.far < 5 && b.y > TITLE) { const list = choices(k); return { far: b.far, line: list[Math.min(list.length - 1, Math.floor(((b.y - TITLE) / (1 - TITLE)) * list.length))] }; }
     const f = pointedOn(RINGS_AT[k], 2 * PASS.r, 2 * PASS.r, p, d, true); return f && f.far < 30 && Math.hypot(f.x - 0.5, f.y - 0.5) < 0.5 && p.y + d.y * f.far > footing(k) ? { far: f.far, line: null } : null;
   }
   /** What of the window in the floor lies there: one of its names, or the place it shows. */
   under(p: Vector3, d: Vector3): { far: number; to: number } | null {
-    const f = pointedOn(WINDOW_AT, 2 * WINDOW.r, 2 * WINDOW.r, p, d, true); if (!f || f.far > 9) return null; const x = (f.x - 0.5) * 2 * WINDOW.r, y = (f.y - 0.5) * 2 * WINDOW.r, r = Math.hypot(x, y); if (r > WINDOW.r) return null; if (r < WINDOW.glass) return { far: f.far, to: this.to[HOME] };
+    if (!PRESENT.rings) return null; const f = pointedOn(WINDOW_AT, 2 * WINDOW.r, 2 * WINDOW.r, p, d, true); if (!f || f.far > 9) return null; const x = (f.x - 0.5) * 2 * WINDOW.r, y = (f.y - 0.5) * 2 * WINDOW.r, r = Math.hypot(x, y); if (r > WINDOW.r) return null; if (r < WINDOW.glass) return { far: f.far, to: this.to[HOME] };
     const a = Math.atan2(y, x); let best = 0, least = 9; for (let k = 0; k < RINGS; k++) { const q = Math.abs(Math.atan2(Math.sin(a - ROOM[k].mid), Math.cos(a - ROOM[k].mid))) / ROOM[k].half; if (q < least) { least = q; best = k; } } return { far: f.far, to: best };
   }
 }

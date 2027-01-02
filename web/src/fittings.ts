@@ -1,7 +1,7 @@
 // What moves or changes in the Sorting Hall: the doors of the passages, the hatch with its gate and its platform, the cart, the dial
 // for the disk, slips in their trays, the carrier in the message tubes, and the slings on the rail. Each shows something that is really so.
 
-import { Box3, CanvasTexture, ExtrudeGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshBasicMaterial, type Material, NoColorSpace, Quaternion, Shape, Vector3, Vector4, type InstancedBufferAttribute, type InstancedBufferGeometry, type BufferGeometry, type Mesh, type WebGLRenderer } from "three";
+import { Box3, CanvasTexture, ConstantAlphaFactor, CustomBlending, ExtrudeGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshBasicMaterial, type Material, NoColorSpace, OneMinusConstantAlphaFactor, Quaternion, Shape, Vector3, Vector4, type InstancedBufferAttribute, type InstancedBufferGeometry, type BufferGeometry, type Mesh, type WebGLRenderer } from "three";
 import { instances, pick, setDown, Titles, type Book, type Placed } from "./books.ts";
 import { dice, Part, type Finish } from "./build.ts";
 import { CART, WING } from "./plan.ts";
@@ -66,17 +66,21 @@ export class Doors {
 function calm(p: Part, all = false) { const n = p.n; for (let k = 0; k < n.length; k += 3) if (Math.abs(n[k + 2]) < 0.5) { const l = Math.hypot(n[k] * 0.9, n[k + 1] * 0.9, 1); n[k] *= 0.9 / l; n[k + 1] *= 0.9 / l; n[k + 2] = (all || p.p[k + 2] < 0 ? -1 : 1) / l; } return p.geometry(); }
 /** The doors of the turrets: on the ground one to the garden and one to a wing, which swing in for whoever comes near, and one to the terrace, which swings out. Otherwise they are shut. */
 export class TurretDoors {
-  private all: { open: number; at: Matrix4; x: number; y: number; z: number; near: number; /** How far they turn. */ turn: number; turret: number; leaf: Mesh[]; box: Box3 | null }[] = []; private moved: (box: Box3) => void;
+  private all: { open: number; at: Matrix4; x: number; y: number; z: number; near: number; /** How far they turn. */ turn: number; turret: number; leaf: Mesh[]; /** The same in the light of the garden, if it has another side. */ out: Mesh[]; box: Box3 | null }[] = []; private moved: (box: Box3) => void;
   /** `casts`: put a shape that moves within a box, in a wall that faces some way, among what throws a shadow. `moved`: it has moved. Only the doors on the roof do this: the others are in the shade. */
   constructor(skin: (kind: string, place?: "garden") => Material, casts: (g: BufferGeometry, box: Box3, faces: Vector3) => Mesh, moved: (box: Box3) => void) {
     const r = dice(41), skins = { oak: skin("oak"), brass: skin("brass") }, open = { oak: skin("oak", "garden"), brass: skin("brass", "garden") }, shapes = [[0, 0.98, 1], [3, 0.82, 1], [4, 0.998, -1]].map(([k, w, side]) => { const P = kit(); door(P, I, w, 1.75, side, r); const look = k === 4 ? open : skins; return { k, w, side, parts: [[k === 4 ? calm(P.oak) : P.oak.geometry(), look.oak], [P.brass.geometry(), look.brass]] as const }; }); this.moved = moved;
     TURRETS.forEach((t, turret) => { for (const { k, w, side, parts } of shapes) {
       const top = k === 4, m = turretSide(t.a, k, top ? TURRET.outer : TURRET.inner), x = TURRET_DOORS[k][0].x ?? 0, y = top ? DECK : 0, q = new Vector3(x, y, 0.1).applyMatrix4(m), box = top ? new Box3(new Vector3(-1.05, DECK, -0.2), new Vector3(0.6, DECK + 2.3, 1.1)).applyMatrix4(m) : null;
       const leaf: Mesh[] = parts.map(([g, s]) => put(g, s, undefined, WITHIN)); if (box) leaf.push(casts(parts[0][0], box, new Vector3(-Math.cos(t.a), 0, -Math.sin(t.a))));
-      this.all.push({ open: 0, at: m.multiply(move(x + (side * (top ? 1 : w)) / 2, y, top ? 0.06 : 0.03)), x: q.x, y, z: q.z, near: top ? 2.9 : 1.9, turn: top ? (side * 112 * Math.PI) / 180 : -side * opens(turret, k), turret, leaf, box }); } });
+      // Towards the garden a leaf is drawn a second time over the first, in the light out there: wholly while it is shut, and less and less as it swings in, so that nothing jumps when one steps over the threshold.
+      const out = k ? [] : (["oak", "brass"] as const).map((n, j) => put(parts[j][0], Object.assign(skin(n, "garden"), { transparent: true, blending: CustomBlending, blendSrc: ConstantAlphaFactor, blendDst: OneMinusConstantAlphaFactor, blendAlpha: 1 }), undefined, WITHIN));
+      this.all.push({ open: 0, at: m.multiply(move(x + (side * (top ? 1 : w)) / 2, y, top ? 0.06 : 0.03)), x: q.x, y, z: q.z, near: top ? 2.9 : 1.9, turn: top ? (side * 112 * Math.PI) / 180 : -side * opens(turret, k), turret, leaf, out, box }); } });
     for (const d of this.all) this.settle(d);
   }
-  private settle(d: TurretDoors["all"][number]) { const m = d.at.clone().multiply(turnY(d.turn * smooth(d.open))); for (const l of d.leaf) place(l, m); }
+  private settle(d: TurretDoors["all"][number]) { const m = d.at.clone().multiply(turnY(d.turn * smooth(d.open))); for (const l of [...d.leaf, ...d.out]) place(l, m); for (const l of d.out) (l.material as Material).blendAlpha = 1 - smooth(d.open); }
+  /** Whether they are seen from within. Those to the garden stand in its light for everybody else, as long as they are shut. */
+  from(within: boolean) { for (const d of this.all) for (const m of d.out) m.visible = !within && d.open < 1; }
   /** Whether one can see through a turret, by both of its doors on the ground. */
   through(turret: number) { return this.all.every((d) => d.turret !== turret || d.y > 0 || d.open > 0); }
   update(dt: number, who: { x: number; y: number; z: number }) {

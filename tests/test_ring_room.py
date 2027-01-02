@@ -310,6 +310,27 @@ def test_the_wheel_brings_things_nearer_in_steps_and_shows_more_of_them(tab):
     until(tab, f"Math.abs({zoom} * 1.5 - 1) < 1e-6", 6)
 
 
+def test_the_teleportals_can_be_put_away_and_come_back(tab):
+    under = "(() => { const V = room.visitor.sunk.constructor; return room.portals.under(new V(0, 1.6, 4), new V(0, -1, 0)); })()"
+    there = "(() => { let n = 0; room.stage.scene.traverse((m) => { if (m.visible && m.material?.name === 'film') n++; }); return n; })()"
+    assert tab.evaluate(there) == 7 and tab.evaluate(under)
+    tab.click("#open")
+    tab.uncheck("[name=portals]")
+    until(tab, f"{there} === 0", 10)
+    assert tab.evaluate(under) is None and tab.evaluate("JSON.parse(localStorage.room).portals") is False
+    # One walks across the place where a ring stood, and stays there.
+    tab.click("#open")
+    tab.evaluate("() => room.before(0, 1)")
+    walk(tab, 1.2)
+    assert tab.evaluate("Math.hypot(room.visitor.x + 43, room.visitor.z + 9)") < 3
+    # Whoever stands where a ring comes up is moved out of its way.
+    tab.evaluate("() => room.before(0, 0.01)")
+    tab.click("#open")
+    tab.check("[name=portals]")
+    until(tab, f"{there} === 7", 10)
+    assert 1 < tab.evaluate("Math.hypot(room.visitor.x + 43, room.visitor.z + 9)") < 1.3
+
+
 def test_a_screenshot_is_the_view_alone_as_large_as_on_the_screen(tab, tmp_path, monkeypatch):
     monkeypatch.setattr(service, "SCREENSHOTS", tmp_path / "screenshots")
     tab.focus("#scene")

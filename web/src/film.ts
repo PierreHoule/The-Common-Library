@@ -23,6 +23,7 @@ export interface Rig {
   /** Look from where the film's camera is; and grow used to the light there. */ aim(): void; adapt(dt: number): void;
   /** Draw the finished picture into something. */ draw(to: WebGLRenderTarget): void;
   /** The wing in which the eruption takes place, and who draws its smoke over the room. */ ground(on: boolean): Place; veil(e: Eruption | null): void;
+  /** Put the teleportals up or away, or as the visitor has them. */ portals(on: boolean | null): void;
   hour(name: string): Promise<void>; /** Whether the eye flies, and whether Aquinas has left his post. */ flying(on: boolean): void; out(on: boolean): void;
   /** Put whatever is only brought in for visitors into the rooms: the fish of the aquarium, the volumes of the lobby. */ furnish(): Promise<void>;
   /** The eye is that of somebody who stands there, so doors open for it. */ stand(eye: Vector3): void; /** Have somebody do something. */ act(what: string, how: number): void;
@@ -65,13 +66,13 @@ export class Film {
     this.real = Math.random; this.now = -2; U.uTime.value = (shot.start ?? 100) - 2; Object.defineProperty(performance, "now", { value: () => (this.now + 1000) * 1000, configurable: true, writable: true }); Math.random = dice(shot.seed);
     // Whoever flies the drone, or stands in the garden, is not at his desk.
     const out = !!(shot.fly || shot.aquinas); rig.out(out); if (shot.aquinas) this.call(shot.aquinas); cut.on = true; this.act(0); if (shot.aquinas) this.move(0);
-    const [x, z] = shot.shadows ?? [0, 0]; rig.outside.middle.set(x, 6, z); if (!shot.stacks) await rig.hour(shot.hour); if (out) { rig.aquinas.shown = false; this.act(0); rig.aquinas.set(); }
+    const [x, z] = shot.shadows ?? [0, 0]; rig.outside.middle.set(x, 6, z); rig.portals(shot.portals !== false); if (!shot.stacks) await rig.hour(shot.hour); if (out) { rig.aquinas.shown = false; this.act(0); rig.aquinas.set(); }
     // Two seconds that nobody sees, for springs to settle and doors to fall shut.
     for (let k = 0; k < 120; k++) { this.act(0); this.pass(1 / 60, 0); rig.aim(); rig.adapt(k ? 1 / 60 : 1e3); } this.now = 0; if (shot.eruption) { this.fire = new Eruption(rig.gl, rig.ground(true)); rig.veil(this.fire); await this.fire.reach(shot.eruption.clock); } await this.depths?.ready(shot.stacks!.read === false);
   }
   /** Give the room back its clock. */
   end() {
-    if (this.real) { delete (performance as { now?: unknown }).now; Math.random = this.real; this.real = null; } cut.on = false; U.uShuffle.value = 0; if (this.fire) { this.rig.veil(null); this.rig.ground(false); this.fire.dispose(); this.fire = null; } this.rig.camera.clearViewOffset(); this.rig.flying(false); this.rig.aquinas.free = null; this.rig.outside.middle.set(0, 6, 0); this.sheet?.away(); this.sheet = null; this.plan = null;
+    if (this.real) { delete (performance as { now?: unknown }).now; Math.random = this.real; this.real = null; } cut.on = false; U.uShuffle.value = 0; if (this.fire) { this.rig.veil(null); this.rig.ground(false); this.fire.dispose(); this.fire = null; } this.rig.camera.clearViewOffset(); this.rig.flying(false); this.rig.portals(null); this.rig.aquinas.free = null; this.rig.outside.middle.set(0, 6, 0); this.sheet?.away(); this.sheet = null; this.plan = null;
   }
   /** Aquinas comes out of doors: the garden's light falls on him, and he throws a shadow in it that goes where he goes. */
   private call(at: NonNullable<Shot["aquinas"]>) {

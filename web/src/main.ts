@@ -57,7 +57,7 @@ import { GB, share, under, Wire, type Status } from "./wire.ts";
 import { advance, direction, eyes, face, follow, glide, keys, KEYS, leave, look, seat, steady, steer, TURNS, visitor, unturned } from "./visitor.ts";
 import { ask as gaze_, GOES, peered } from "./starask.ts";
 import { marks } from "./waymarks.ts";
-import { beforeIt, carried, entering, PORTALS, RINGS, ROTUNDA as HOME } from "./portalplan.ts";
+import { barred, beforeIt, carried, entering, PORTALS, RINGS, ROTUNDA as HOME } from "./portalplan.ts";
 import { footing, Portals } from "./portals.ts";
 import { chamber, starry as domed, stepped } from "./observatoryplan.ts";
 import { Eyepiece } from "./eyepiece.ts";
@@ -85,7 +85,7 @@ import "./room.css";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("scene"), hash = new URLSearchParams(location.hash.slice(1)), posing = hash.has("view");
 const saved = (() => { try { return JSON.parse(localStorage.getItem("room") ?? "{}"); } catch { return {}; } })();
-const settings = { quality: "high", look: "drag", speed: 1.9, text: 38, still: matchMedia("(prefers-reduced-motion: reduce)").matches, ...saved,
+const settings = { quality: "high", look: "drag", speed: 1.9, text: 38, portals: true, still: matchMedia("(prefers-reduced-motion: reduce)").matches, ...saved,
   // Every visit begins in the morning. Only the tab remembers another hour, as it does the place.
   hour: sessionStorage.getItem("hour") ?? "morning",
   ...{} as { bend?: boolean }, ...(hash.get("hour") && { hour: hash.get("hour")! }), ...(hash.get("quality") && { quality: hash.get("quality")! }) };
@@ -619,8 +619,8 @@ function look_() {
     if (seen.intersectsBox(pane.box)) camera.layers.enable(stage.ROTUNDA); if (ajar_) for (const l of [stage.OUTSIDE, stage.CROWN, stage.SKY]) camera.layers.enable(l); return;
   }
   // The observatory: from within one sees the garden by its open doors and by the slit of the dome, and from the garden its hall by the same.
-  const stars = down ? null : outside.stars.sees(c, seen); if (stars?.within) { outside.see([false, false, false, false, false]); outside.wet = false; outside.slit = true; for (const g of gates) g.from(true); front.from(false); pane.dark = true; camera.layers.enable(stage.STARS); if (stars.out) for (const l of [stage.OUTSIDE, stage.CROWN, stage.SKY]) camera.layers.enable(l); return; } if (stars?.into) camera.layers.enable(stage.STARS);
-  const p = whither(camera.position.x, camera.position.z, camera.position.y - EYE), through = (g: Doors) => g.open > 0 && seen.intersectsBox(g.box), on = (...l: number[]) => { for (const k of l) camera.layers.enable(k); }, ajar = gates.some(through); for (const g of gates) g.from(p === "wing" || p === "garden" || p === "turret"); front.from(p === "wing");
+  const stars = down ? null : outside.stars.sees(c, seen); if (stars?.within) { outside.see([false, false, false, false, false]); outside.wet = false; outside.slit = true; for (const g of gates) g.from(true); front.from(false); turrets.from(false); pane.dark = true; camera.layers.enable(stage.STARS); if (stars.out) for (const l of [stage.OUTSIDE, stage.CROWN, stage.SKY]) camera.layers.enable(l); return; } if (stars?.into) camera.layers.enable(stage.STARS);
+  const p = whither(camera.position.x, camera.position.z, camera.position.y - EYE), through = (g: Doors) => g.open > 0 && seen.intersectsBox(g.box), on = (...l: number[]) => { for (const k of l) camera.layers.enable(k); }, ajar = gates.some(through); for (const g of gates) g.from(p === "wing" || p === "garden" || p === "turret"); front.from(p === "wing"); turrets.from(p === "wing" || p === "turret");
   // From within a wing the garden can be seen through its doors only.
   const views = p === "wing" ? outlook(camera.position.x, camera.position.y, camera.position.z).filter((o) => (o.turret === undefined ? front.open > 0 : turrets.through(o.turret)) && seen.intersectsBox(new Box3(new Vector3(...o.lo), new Vector3(...o.hi)))) : null, out = !views || views.length > 0; outside.wet = !views || views.some((o) => o.lake); outside.slit = !!views && views.reduce((s, o) => s + o.wide, 0) < 0.11;
   const shaft = p === "room" && !ajar && (inLift(c.x, c.z) || (Math.abs(c.x) < 1.35 && c.z > 7.4)) && c.y < DECK && seen.intersectsBox(pane.box); pane.dark = !shaft && !(p === "room" && ajar);
@@ -1051,6 +1051,11 @@ let portals!: Portals, arrived = false;
 function emerge(k: number, x: number, z: number, turn: number) {
   const y = floor(x, z, footing(k)) ?? footing(k), c = Math.cos(turn), s = Math.sin(turn), { vx, vz } = visitor; leave(); visitor.goal = null; visitor.eye += y - visitor.y; visitor.x = x; visitor.z = z; visitor.y = y; visitor.yaw += turn; visitor.vx = vx * c - vz * s; visitor.vz = vx * s + vz * c; arrived = true;
 }
+/** Put the teleportals up or away. Whoever stands where a ring comes up is moved to just before it. */
+function pitch(on: boolean) {
+  portals.stand(on); const deck = visitor.y > DECK - 1; if (down || visitor.flying || !barred(visitor.x, visitor.z, deck)) return;
+  const k = PORTALS.findIndex((p) => !!p.deck === deck && Math.hypot(p.x - visitor.x, p.z - visitor.z) < 2.8), [x, z] = beforeIt(PORTALS[k]); leave(); visitor.goal = null; visitor.x = x; visitor.z = z; visitor.y = floor(x, z, footing(k)) ?? footing(k);
+}
 /** Whoever walks into a ring comes out of the one it leads to, which from then on leads back. */
 function through() {
   if (down || visitor.flying || visitor.air || visitor.rail || visitor.rest) return; const e = entering(visitor.x, visitor.z, visitor.y > DECK - 1, visitor.vx, visitor.vz); if (!e) return;
@@ -1165,7 +1170,7 @@ function controls() {
     if (!f.name) return;                     // the language model's are kept by the service
     (settings as Record<string, unknown>)[f.name] = f.type === "checkbox" ? f.checked : f.type === "range" ? Number(f.value) : f.value;
     motion.still = Boolean(settings.still); if (f.name === "still") { settings.bend = !settings.still; (form.elements.namedItem("bend") as HTMLInputElement).checked = settings.bend; } visitor.stoops = Boolean(settings.bend); keep();
-    if (f.name === "hour") setHour(f.value).then(() => { if (down) hush(); entrance.settle(); }).catch(fail);
+    if (f.name === "portals") pitch(f.checked); if (f.name === "hour" || f.name === "portals") setHour(settings.hour).then(() => { if (down) hush(); entrance.settle(); }).catch(fail);
     if (f.name === "quality") { remember(); location.reload(); }
   });
   form.addEventListener("submit", (e) => e.preventDefault());
@@ -1203,7 +1208,7 @@ async function open() {
     if (!["glass", "glow", "shade", "floor"].includes(kind)) put(g, plainDepth, casters);
   }
   outside = new Outside(gl, grade.taps, plainDepth, casters, Number(hash.get("reach")) || 1); outside.pond.pages = settle(volumes(stock)); void rolled(volumes(stock)); void outside.villa.decorate(() => { if (owed) dull = true; else outside.polish(); });
-  portals = new Portals(gl, (kind, own) => outside.skin(kind, "garden", own), glimpse, 2048);
+  portals = new Portals(gl, (kind, own) => outside.skin(kind, "garden", own), glimpse, 2048, outside.stones); portals.stand(Boolean(settings.portals));
   const g = instances(placed);
   titles = new Titles(gl, placed, g.getAttribute("iSlot") as InstancedBufferAttribute, 8, 256, null);
   stocked.spines = put(g, surface("book", [tex.leather, tex.cloth], { uFar: { value: titles.far }, uNear: { value: titles.near } }, BOOK_VERTEX));
@@ -1290,7 +1295,7 @@ async function open() {
   if (!posing) { requestAnimationFrame(loop); wire.start(); }
   else { aim(); while (titles.update(camera.position, facing, 40)); draw(); draw(); }
   /** The film, once one is wanted: see film.ts. */
-  let film: Film | null = null, ordered: Book[] = []; const filming = () => (film ??= new Film({ gl, camera, outside, veil(e) { picture.veil = e; }, ground: () => ({ villa: true, lamps: VILLA.lamps.map(([t, r]) => { const [x, z] = northward(t, r); return [x, VILLA.stand + 0.1, z]; }) }), aquinas: registrar.body, size: () => picture.size, world, aim, adapt, draw, hour: setHour, flying(on) { visitor.flying = on; }, out(on) { registrar.away = on; },
+  let film: Film | null = null, ordered: Book[] = []; const filming = () => (film ??= new Film({ gl, camera, outside, veil(e) { picture.veil = e; }, portals(on) { portals.stand(on ?? Boolean(settings.portals)); }, ground: () => ({ villa: true, lamps: VILLA.lamps.map(([t, r]) => { const [x, z] = northward(t, r); return [x, VILLA.stand + 0.1, z]; }) }), aquinas: registrar.body, size: () => picture.size, world, aim, adapt, draw, hour: setHour, flying(on) { visitor.flying = on; }, out(on) { registrar.away = on; },
     async furnish() { ordered = volumes(await (await fetch("/api/shelves")).json() as Stock, "cart"); await Promise.all([fill_(), shelveTomes()]); }, stand(at) { visitor.air = null; visitor.x = at.x; visitor.z = at.z; visitor.y = at.y - EYE; }, act(what, how) { if (what === "lift") dispatch(how); else if (what === "fetch") { const b = shelves.find(how)!; void librarian.bring(b, binding({ ...b, url: "", languages: b.language }, b)); } else if (what === "lay") void librarian.lay(); else if (what === "stamp") void registrar.stamp(); else if (what === "tend") void cataloguer.tend(how); else if (what === "cart") { cart.here = false; cart.set(); void registrar.bring(() => cart.load(ordered)); } else throw new Error(`Nobody can do this: ${what}`); },
     async under(on) { if (!on) { if (down) await swap(false); return null; } await dig(); await starry; if (!down) await swap(true); below!.rushing = false; below!.keen = true; return { car: (y, open, end) => lift.hold(y, open, end), clear(far, light) { depth_.uClear.value = far; dusk = light; }, draw: (floor, aisle, row, out) => below!.mark({ floor: floor - 1, aisle: aisle - 1, row: row - 1 }, out), foresee: (floor) => below!.foresee(floor), spread(bays) { below!.spread = bays; }, async ready(fast) { below!.hasty = fast; for (let k = 0; k < 40000; k++) { const more = below!.update(eye, facing, 1e9); if (!more && !below!.busy) return; await new Promise((f) => setTimeout(f, 3)); } throw new Error("The volumes of the stacks did not come."); } }; } }));
   // For looking at the work and timing it: see scripts/look.py.

@@ -7,6 +7,7 @@ import { instruments } from "./instruments.ts";
 import { furnish } from "./lobby.ts";
 import { assemble } from "./machine.ts";
 import { modelLand } from "./model.ts";
+import { placePortals } from "./portals.ts";
 import { buildRoom } from "./room.ts";
 import { kept } from "./shapes.ts";
 import { buildShell, kit } from "./shell.ts";
@@ -15,9 +16,9 @@ import { dwell, EMBLEMS } from "./villa.ts";
 import { buildWings } from "./wings.ts";
 
 const whole = kept("house", () => {
-  const { facade, crown } = buildShell(), charts = instruments(crown), grounds = buildGrounds(), land = modelLand(), { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); pipes.length = 0;
+  const { facade, crown } = buildShell(), charts = instruments(crown), grounds = buildGrounds(), stones = kit(), land = modelLand(), { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = kit(); pipes.length = 0; placePortals(stones);
   const art = sort(sorting, den), keepsakes = furnish(hall); plant(winter, bay); const { pictures, statues } = dwell(villa, north, panels), works = assemble();
-  return { facade, crown, charts, grounds, land, wings, hall, winter, villa, sorting, den, panels, art, keepsakes, pictures, statues, works, emblems: [...EMBLEMS], pipes: [...pipes] };
+  return { facade, crown, charts, grounds, stones, land, wings, hall, winter, villa, sorting, den, panels, art, keepsakes, pictures, statues, works, emblems: [...EMBLEMS], pipes: [...pipes] };
 });
 /** The building, with the two lists that others look things up in. */
 export function house() { const h = whole(); EMBLEMS.splice(0, EMBLEMS.length, ...h.emblems); pipes.splice(0, pipes.length, ...h.pipes); return h; }

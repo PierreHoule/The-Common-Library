@@ -33,6 +33,7 @@ export interface Shot {
   leave?: { at: number; eye: Key[]; look: Key[] };
   /** Aquinas, if he is out of doors: how high the ground is, his way over it (x and z), which way he faces, and what he looks at. Before `from` he is not there: it must be a moment at which nobody sees him come. */ aquinas?: { from?: number; y: number; way: Key[]; heading: Key[]; look: Key[]; light?: Key[]; /** How far his pincers are open, from 0 to 1. */ grip?: Key[]; /** Whether he has his writing board with him. Outside his work he has not. */ tray?: boolean };
   /** The middle of the 94 metres that have fine shadows, east and south of the house's own middle, if something slim stands far from the house. */ shadows?: [number, number];
+  /** Whether the teleportals are there: they are, unless this is `false`. */ portals?: boolean;
   /** The ivy in the winter garden grows from nothing: see `Growth` in ivy.ts. */ ivy?: { first: [number, number]; from: number; rest: number; rate: number; spread: number };
   /** A drawing on a table in the Sorting Hall: the picture (a file, which is handed over whole), its middle, how many degrees it is turned, how wide and high it is, and how far it is unrolled, from 0 to 1. */ sheet?: { picture: string; at: [number, number, number]; turn: number; size: [number, number]; out: Key[] };
   /** How much more light the eye takes in than a visitor's, above ground: 1 if nothing is said. */ gain?: Key[];

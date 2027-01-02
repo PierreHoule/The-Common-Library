@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { beforeIt, boardAt, carried, choices, entering, FIRST, PORTALS, RINGS, ROTUNDA, seenBy } from "../src/portalplan.ts";
+import { beforeIt, boardAt, carried, choices, entering, FIRST, PORTALS, PRESENT, RINGS, ROTUNDA, seenBy } from "../src/portalplan.ts";
 import { DECK, land, TREES } from "../src/ring.ts";
 import { trek } from "../src/trek.ts";
 import { floor } from "../src/walk.ts";
@@ -38,3 +38,10 @@ test("only who walks at a film is taken through, and coming out does not send on
 });
 
 test("each leads somewhere else, and its board names all the others", () => { PORTALS.forEach((_, k) => { assert.notEqual(FIRST[k], k); assert.equal(choices(k).length, PORTALS.length - 1); assert.ok(choices(k).includes(FIRST[k])); }); });
+
+test("once they are put away nobody is stopped or taken through where they stood", () => {
+  PRESENT.rings = false; try {
+    for (let k = 0; k < RINGS; k++) { const p = PORTALS[k], [x, z] = beforeIt(p, 0.12), [bx, bz] = boardAt(p); assert.equal(entering(x, z, !!p.deck, -Math.cos(p.look) * 1.5, -Math.sin(p.look) * 1.5), null); for (const [a, b] of [[p.x, p.z], [bx, bz], [p.x + Math.sin(p.look) * 1.45, p.z - Math.cos(p.look) * 1.45]]) assert.equal(typeof floor(a, b, high(k)), "number", p.name); }
+  } finally { PRESENT.rings = true; }
+  assert.equal(floor(PORTALS[0].x, PORTALS[0].z, high(0)), null);
+});
