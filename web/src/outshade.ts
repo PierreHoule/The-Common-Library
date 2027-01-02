@@ -16,7 +16,8 @@ import { BARK, GROVE, GROVE_NEEDS } from "./grove.ts";
 import { CHART, METRO, METRO_NEEDS, ROUTE } from "./metro.ts";
 import { LEADS, PIPE, SMALL, SORT, SORT_NEEDS } from "./sortshade.ts";
 import { ENGINE, ENGINE_NEEDS, HIDDEN } from "./engineshade.ts";
-import { STAR, STAR_LIGHT, STAR_NEEDS, STAR_WHOLE } from "./starshade.ts";
+import { PAINTED } from "./nebula.ts";
+import { SPECKS, STAR, STAR_LIGHT, STAR_NEEDS, STAR_WHOLE } from "./starshade.ts";
 import { FLICKER, JET, LATTICE, MIRRORED, STILL, VILLA, VILLA_NEEDS } from "./villashade.ts";
 
 /** Half the breadth of the ground that the two pictures of the sun's shadows cover, how deep they are, and how far they reach beyond the middle, away from the sun. As far towards the sun they serve what is lit; whatever stands farther that way only throws its shadow. */
@@ -169,8 +170,8 @@ export const OUT: Record<string, string> = {
   terra: /* glsl */ ` vec4 t = texture(uTex, vU*1.3); float salt = smoothstep(.5,.75,texture(uTex, vU*vec2(.7,2.)+vD.y).z); albedo = mix(vec3(.4,.165,.085), vec3(.5,.36,.26), salt*.45)*(.7+.6*t.z); rough = .85; n = bumped(n, vU, (t.xy*2.-1.)*.4);`,
   // Copper that the rain has turned green, in sheets with standing seams: streaked on its way down, and brown where the rain does not wash it.
   patina: /* glsl */ ` vec4 t = texture(uTex, vU*.6); float run_ = texture(uTex, vec2(vU.y*1.1+vD.y*7., vU.x*.09)).z, big = texture(uTex, vU*.13+.3).z; albedo = mix(vec3(.10,.235,.185), vec3(.235,.43,.345), smoothstep(.25,.8,t.z*.35+run_*.5+big*.3)); albedo = mix(albedo, vec3(.085,.07,.045), smoothstep(.62,.86,run_*.6+big*.5)*.55); rough = .62+.2*(t.z-.5); metal = .1; n = bumped(n, vU, (t.xy*2.-1.)*.3); ao = vD.x;`,
-  // Blue glass with gold stars, lit from within when it is dark.
-  night: /* glsl */ ` vec2 q = vU*vec2(max(vD.z,.3),max(vD.w,.3))*7.; vec2 id = floor(q), e = fract(q)-.5-(vec2(hash(id+vD.x*3.1),hash(id+7.+vD.x))-.5)*.6; float sz = hash(id+19.+vD.x), s_ = step(.45,sz)*smoothstep(.02,0.,length(e)-.035-.09*pow(sz,4.)); albedo = mix(vec3(.006,.014,.05), vec3(.9,.62,.25), s_); metal = s_; rough = mix(.08,.3,s_); glow = mix(vec3(.006,.022,.11)*(.6+.8*texture(uTex,vU*.7+vD.x).z), vec3(1.,.72,.36)*.9, s_)*uDark;`,
+  // The blind windows of the observatory: see nebula.ts.
+  night: /* glsl */ `${PAINTED} albedo = c*.42*(1.-.72*uDark); rough = .24; ao = .9;`,
   white: /* glsl */ ` float t = texture(uTex, vU*1.4).z, rust = smoothstep(.68,.82,texture(uTex, vU*.6+vP.y*.2).z); albedo = mix(vec3(.66,.67,.61)*(.88+.2*t), vec3(.26,.13,.06), rust*.35); rough = .38+.2*t; ao = vD.x;`,
   gilt: /* glsl */ ` float t = texture(uTex, vU*2.1).z; albedo = mix(vec3(.95,.66,.25), vec3(.62,.38,.13), smoothstep(.45,.8,t)); metal = 1.; rough = .26+.16*t;`,
   brass: BODY.brass, iron: BODY.iron, oak: BODY.oak,
@@ -299,7 +300,7 @@ const WHIRL = /* glsl */ `float r = length(vU), g = atan(vU.y,vU.x), run = smoot
 /** What only the turrets have, each of which is a world of its own: grove.ts, metro.ts, filing.ts. */
 const TOWERS: Record<string, string> = { globe: SORT.globe, timber: SORT.timber, grove: GROVE, bark: BARK, metro: METRO, route: ROUTE, chart: CHART, drawers: DRAWERS, filed: FILED_, thread: STRAND, knob: SORT.metal };
 const TOWERS_NEED: Record<string, string> = { grove: GROVE_NEEDS, ...METRO_NEEDS, ...FILING_NEEDS, knob: SORT_NEEDS.metal };
-const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [{ ...FLIER, timber: SORT.timber, metal: SORT.metal, inked: SORT.inked }, { ...FLIER_NEEDS, metal: SORT_NEEDS.metal, inked: SORT_NEEDS.inked }], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], stars: [STAR, STAR_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [{ ...Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), ...(p === "within" && TOWERS) }, { ...SORT_NEEDS, ...(p === "within" && TOWERS_NEED) }]])) };
+const OWN: Partial<Record<Place, [Record<string, string>, Record<string, string>]>> = { garden: [{ ...FLIER, timber: SORT.timber, metal: SORT.metal, inked: SORT.inked, night: `${OUT.night}` }, { ...FLIER_NEEDS, metal: SORT_NEEDS.metal, inked: SORT_NEEDS.inked, night: SPECKS }], winter: [WINTER, WINTER_NEEDS], villa: [VILLA, VILLA_NEEDS], sorting: [SORT, SORT_NEEDS], den: [SORT, SORT_NEEDS], works: [ENGINE, ENGINE_NEEDS], stars: [STAR, STAR_NEEDS], ...Object.fromEntries(((["hall", "within", "crown"] as Place[])).map((p) => [p, [{ ...Object.fromEntries(SMALL.map((k) => [k, SORT[k]])), ...(p === "within" && TOWERS) }, { ...SORT_NEEDS, ...(p === "within" && TOWERS_NEED) }]])) };
 /** `little`: for the model of the house, which has the same surfaces: see model.ts. */
 export function openFragment(kind: string, place: Place, taps: number, little = false) {
   const within = place !== "garden" && place !== "crown", stars = place === "stars", lamps: Shine["part"][] = place === "hall" || place === "winter" || place === "villa" || place === "sorting" || place === "den" || place === "works" ? [place] : within ? ["wing"] : place === "crown" ? ["sun"] : ["garden"];

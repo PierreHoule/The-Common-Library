@@ -3,7 +3,7 @@
 // The Selected Collection's side (-z) is north, so the lobby is to the west, with the lake, and the sun goes round by the south.
 
 import { ADDED, HERE, LABEL, SEATS, whitebed } from "./hillgarden.ts";
-import { chamber, hill, outOf, starry } from "./observatoryplan.ts";
+import { HILL, chamber, hill, outOf, starry } from "./observatoryplan.ts";
 import { crossing, grown } from "./cabinetplan.ts";
 import { ARCHES, CASE, GALLERY, STEP, WING } from "./plan.ts";
 import { GRAVEL, grownIn, MAZE, SIGN } from "./forkplan.ts";
@@ -179,6 +179,14 @@ export const TREES: Tree[] = (() => {
   for (const s of [-1, 1]) for (const [x, z, h] of [[-31.9, 8.7, 1.7], [-33.6, 10.4, 2.1], [-31.2, 11.2, 1.4]]) put("shrub", x + 0.4 * r(), s * (z + 0.4 * r()), h);
   return out;
 })();
+/**
+ * The flowers on the observatory's hill are laid out as a galaxy, and one should see all of it from the air. So the copper beech has been
+ * moved to the other side of the walk, no shrub grows there any more, and a tree whose crown would hang over it is lower, or gone.
+ */
+{
+  const d = (t: Tree) => Math.hypot(t.x - HILL.x, t.z - HILL.z), broad = (t: Tree) => (t.kind === "birch" ? 0.22 : t.kind === "cedar" ? 0.55 : 0.4), copper = TREES.find((t) => t.kind === "copper")!; copper.x = 14; copper.z = -51; copper.y = land(copper.x, copper.z) - 0.12;
+  for (let k = TREES.length - 1; k >= 0; k--) { const t = TREES[k], far = d(t); if (far > 50) continue; if (t.kind === "shrub") { if (far < 42) TREES.splice(k, 1); continue; } const h = Math.min(t.h, (far - 36.5) / broad(t)); if (h < 9) TREES.splice(k, 1); else t.h = h; }
+}
 /** So many of them were there before the observatory; the rest was planted for its garden. */
 export const PLANTED = TREES.length;
 ADDED.forEach(({ kind, x, z, h }, k) => { TREES.push({ kind, x, z, y: land(x, z) - 0.12, h, yaw: k * 2.4, tint: (k * 0.382 + 0.1) % 1 }); });

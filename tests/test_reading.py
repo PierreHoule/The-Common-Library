@@ -92,7 +92,7 @@ def tab(browser, shelves, outside):
     t.on("download", lambda d: wrong.append("download"))
     t.on("request", lambda r: asked.append(r.url))
     t.goto(url)
-    until(t, "!!window.room")
+    until(t, "!!window.room?.whole", 60)
     yield t
     assert t.url == url                                              # never left the scene
     assert outside.hits == [] and not wrong and t.evaluate("window.pwned") is None

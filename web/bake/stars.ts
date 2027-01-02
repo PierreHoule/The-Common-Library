@@ -15,8 +15,8 @@ import { DOME_LIGHTS, HALL_LIGHTS, OBSERVATORY as O, STAR_LAYERS, STAR_PROBES, S
 import { rotY, rotZ, type Kit } from "../src/shell.ts";
 
 const H = HOURS.length, { nu, nv } = G, up = [0, 1, 2], D = Math.PI / 180;
-/** The light that the wall with the oldest light gives on the average, and the small blue windows by day: see starshade.ts. */
-const WALL = [0.062, 0.047, 0.039], WINDOW = [0.016, 0.055, 0.19];
+/** The light that the wall with the oldest light gives on the average, and the small painted windows by day: see starshade.ts. */
+const WALL = [0.062, 0.047, 0.039], WINDOW = [0.02, 0.012, 0.025];
 
 if (isMainThread) {
   const started = performance.now(), passes = [48, 64, Number(process.argv[2]) || 384], make = () => new Float32Array(new SharedArrayBuffer(STAR_PROBES * 12 * H * 4)); let before = make(), after = make(); const valid = new Uint8Array(new SharedArrayBuffer(STAR_PROBES)), size = 12 * H;
@@ -36,7 +36,7 @@ if (isMainThread) {
 } else {
   const position: number[] = [], index: number[] = [], tint: number[][] = [], shines: number[] = [], MANY = ["hue", "sheet", "metal"], V = new Vector3(), q = Math.SQRT1_2;
   const lay = (kit: Kit, m = rotY(0), not = ["bulb", "starglass", "hole"]) => { for (const [name, part] of Object.entries(kit)) { if (!part.p.length || not.includes(name)) continue; const base = position.length / 3; for (let k = 0; k < part.p.length; k += 3) { V.set(part.p[k], part.p[k + 1], part.p[k + 2]).applyMatrix4(m); position.push(V.x, V.y, V.z); } for (const v of part.i) index.push(v + base);
-    for (let k = 0; k < part.i.length / 3; k++) { const c = Math.round(part.d[part.i[k * 3] * 4 + 2]), own = name === "starfloor" ? [0.02, 0.026, 0.05] : name === "starroof" ? [0.014, 0.026, 0.062] : name === "oldest" ? [0.02, 0.02, 0.02] : name === "night" ? [0.02, 0.03, 0.08] : name === "inked" ? [0.5, 0.42, 0.28] : MANY.includes(name) ? [Math.floor(c / 2048) / 31, (Math.floor(c / 32) % 64) / 63, (c % 32) / 31].map((v) => v * v * (0.3 * v + 0.7) * 0.94) : (BOUNCE as Record<string, number[]>)[name] ?? [0.3, 0.25, 0.2]; tint.push(own); shines.push(name === "oldest" ? 1 : name === "night" ? 2 : 0); } } };
+    for (let k = 0; k < part.i.length / 3; k++) { const c = Math.round(part.d[part.i[k * 3] * 4 + 2]), own = name === "starfloor" ? [0.02, 0.026, 0.05] : name === "starroof" ? [0.014, 0.026, 0.062] : name === "oldest" ? [0.02, 0.02, 0.02] : name === "stairtile" ? [0.38, 0.36, 0.3] : name === "night" ? [0.06, 0.035, 0.07] : name === "inked" ? [0.5, 0.42, 0.28] : MANY.includes(name) ? [Math.floor(c / 2048) / 31, (Math.floor(c / 32) % 64) / 63, (c % 32) / 31].map((v) => v * v * (0.3 * v + 0.7) * 0.94) : (BOUNCE as Record<string, number[]>)[name] ?? [0.3, 0.25, 0.2]; tint.push(own); shines.push(name === "oldest" ? 1 : name === "night" ? 2 : 0); } } };
   lay(insideObservatory()); const turned = rotY(62 * D); for (const { name, kit, at } of movers()) if (["inner", "fork", "tube", "door0", "door1", "upper", "hatch"].includes(name)) lay(kit, at.clone().multiply(name === "inner" || name === "fork" ? turned : name === "tube" ? turned.clone().multiply(rotZ(40 * D)) : rotY(0)));
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3)); g.setIndex(new BufferAttribute(new Uint32Array(index), 1)); const bvh = new MeshBVH(g, { indirect: true }), ray = new Ray(), test = new Ray(), P = new Vector3(), N = new Vector3(), L = new Vector3(), suns = HOURS.map((h) => new Vector3(q * (h.sun[2] - h.sun[0]), h.sun[1], -q * (h.sun[0] + h.sun[2])));
   const free = (from: Vector3, to: Vector3, far: number) => { test.origin.copy(from); test.direction.copy(to); return !bvh.raycastFirst(test, DoubleSide, 0, far); };

@@ -1,5 +1,5 @@
 import { Box3,
-  AdditiveBlending, BufferAttribute, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, BufferGeometry, CubeCamera, Data3DTexture, DepthTexture, DoubleSide, FloatType, Frustum, GLSL3, HalfFloatType,
+  AdditiveBlending, BufferAttribute, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, BufferGeometry, CubeCamera, Data3DTexture, DataArrayTexture, DepthTexture, DoubleSide, FloatType, Frustum, GLSL3, HalfFloatType,
   LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, NoToneMapping, Mesh, OrthographicCamera, Points, Quaternion, RGBAFormat,
   Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type InstancedBufferAttribute, type Texture,
 } from "three";
@@ -63,7 +63,9 @@ import { Eyepiece } from "./eyepiece.ts";
 import { onStair, pointed, toLift, toShelf, under as deepPlan, wholeWay, Way } from "./ways.ts";
 import { floor, world } from "./walk.ts";
 import { Outside } from "./outside.ts";
+import { ahead } from "./ahead.ts";
 import { gaze } from "./flora.ts";
+import { glazing } from "./stained.ts";
 import type { Told } from "./climb.ts";
 import { filingTold } from "./filing.ts";
 import { groveTold } from "./grove.ts";
@@ -457,8 +459,54 @@ async function probes(hour: Hour) {
 
 /** The hour whose light is all there, or nothing while it changes. */
 let settled = "", settling = 0;
-async function setHour(name: string) {
-  settled = ""; const mine = ++settling;
+/** What moves cannot be in a reflection that does not. */
+function alone_(take: () => void) { const bodies = [librarian.body, registrar.body, cataloguer.body], was = bodies.map((b) => b.shown), wheeled = cart.here; for (const b of bodies) { b.shown = false; b.set(); } cart.here = false; cart.set(); take(); bodies.forEach((b, k) => { b.shown = was[k]; b.set(); }); cart.here = wheeled; cart.set(); }
+/** Work in small steps. A step that says `true` has given the graphics card enough for one picture. */
+type Steps = Generator<true | void, void>;
+/** One side of a reflection after the other. Nothing is polished while they are taken. */
+function* faces(cube: CubeCamera, to: WebGLCubeRenderTarget, within: (take: () => void) => void): Steps {
+  const mips = to.texture.generateMipmaps, slots = [U.uEnv, U.uEnv2, U.uEnv3]; if (cube.coordinateSystem !== gl.coordinateSystem) { cube.coordinateSystem = gl.coordinateSystem; cube.updateCoordinateSystem(); cube.updateMatrixWorld(); }
+  for (const [k, side] of cube.children.entries()) {
+    const was = gl.getRenderTarget(), env = slots.map((u) => u.value), on = U.uEnvOn.value; U.uEnvOn.value = 0; for (const u of slots) u.value = null; U.uEye.value.copy(cube.position);
+    within(() => { to.texture.generateMipmaps = mips && k === 5; gl.setRenderTarget(to, k); gl.render(scene, side as unknown as typeof camera); }); to.texture.generateMipmaps = mips;
+    slots.forEach((u, i) => (u.value = env[i])); U.uEnvOn.value = on; gl.setRenderTarget(was); yield true;
+  }
+}
+function* lobbyMirror(): Steps { const two = new CubeCamera(0.05, 60, reflections2); for (const l of [stage.WITHIN, stage.CROWN, stage.SKY]) two.layers.enable(l); two.layers.disable(stage.ROTUNDA); two.position.set(0, 2.3, 19.4); two.updateMatrixWorld(); yield* faces(two, reflections2, alone_); }
+/** And the machine room of the lift, for its steel, its brass and its tiles. */
+function* worksMirror(): Steps { const three = new CubeCamera(0.05, 30, reflections3); three.layers.set(stage.WITHIN); three.position.set(...sorted(47, 11.6), 0).set(three.position.x, 2.1, three.position.y); three.updateMatrixWorld(); yield* faces(three, reflections3, (take) => { outside.see([false, false, false, false, true]); take(); outside.see(); }); }
+/**
+ * What the page leaves for later when it opens, because none of it can be seen from the middle of the Rotunda: to make the programs of the
+ * graphics card ready for use, one by one, and the pictures of the garden and of two rooms that lie in windows and on polished things.
+ */
+let owed: Steps | null = null;
+/** The paintings of the villa came while that was going on, and its water has yet to show them. */
+let dull = false;
+/** Hand over every picture that some surface needs and that the graphics card has not got yet, so that no doorway has to wait for a dozen. */
+function* hung(): Steps {
+  const all = new Set<Texture>(); scene.traverse((o) => { const m = (o as Mesh).material; for (const one of Array.isArray(m) ? m : m ? [m] : []) for (const u of Object.values((one as ShaderMaterial).uniforms ?? {})) { const t = u?.value as Texture | null; if (t?.isTexture && !t.isRenderTargetTexture && t.version > 0 && t.image) all.add(t); } });
+  for (const t of all) if ((gl.properties.get(t) as { __version?: number }).__version !== t.version) { gl.initTexture(t); yield true; }
+}
+/** Hand the layers of a large picture to the graphics card one at a time, from one of them on. */
+function* layered(t: DataArrayTexture, from: number): Steps { for (let k = from; k < t.image.depth; k++) { t.addLayerUpdate(k); t.needsUpdate = true; gl.initTexture(t); yield true; } }
+function* rest(): Steps {
+  for (const t of [titles.far, U.uStained.value as DataArrayTexture]) yield* layered(t, 1);
+  yield* hung();
+  for (const p of [...(gl.info.programs ?? [])] as unknown as { getUniforms(): unknown }[]) { p.getUniforms(); yield; } while (outside.owes) { outside.settle(); yield true; }
+  yield* hung();                                          // the volumes of the lobby may have come meanwhile
+  yield* lobbyMirror(); U.uEnv2.value = reflections2.texture; yield* worksMirror(); U.uEnv3.value = reflections3.texture;
+  if (dull) { dull = false; outside.polish(); }
+}
+/** A little of it before every picture, once the graphics card is done with the last of it; or all at once for a photograph. */
+let busy: WebGLSync | null = null;
+function catchUp(all: boolean) {
+  const mine = owed, c = gl.getContext() as WebGL2RenderingContext; if (!mine) return; if (busy) { if (!all && c.getSyncParameter(busy, c.SYNC_STATUS) !== c.SIGNALED) return; c.deleteSync(busy); busy = null; }
+  const was = gl.getRenderTarget(), eye_ = (U.uEye.value as Vector3).clone(), from = performance.now(), seen = outside.seen_; outside.see();
+  for (;;) { const { done, value } = mine.next(); if (done) { owed = null; break; } if (!all && (value || performance.now() - from > 4)) break; }
+  outside.see(seen); U.uEye.value.copy(eye_); gl.setRenderTarget(was); if (owed) { busy = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0); c.flush(); }
+}
+async function setHour(name: string, later = false) {
+  if (owed) catchUp(true); settled = ""; const mine = ++settling;
   const hour = HOURS.find((h) => h.name === name) ?? HOURS[0];
   [U.uR.value, U.uG.value, U.uB.value] = await probes(hour);
   U.uSun.value.set(...hour.sun); U.uSunColour.value.set(...hour.sunColour); U.uZenith.value.set(...hour.zenith); U.uHorizon.value.set(...hour.horizon);
@@ -469,18 +517,14 @@ async function setHour(name: string) {
   const size = 12.6, sun = new OrthographicCamera(-size, size, size, -size, 1, 45);
   sun.position.copy(U.uSun.value).multiplyScalar(22).add(new Vector3(0, 6.6, 0)); sun.lookAt(0, 6.6, 0); sun.updateMatrixWorld();
   U.uSunMatrix.value.makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5).multiply(sun.projectionMatrix).multiply(sun.matrixWorldInverse);
-  gaze.whole = true; gaze.half = 0; try { await outside.hour(hour); } finally { gaze.whole = false; }
+  gaze.whole = true; gaze.half = 0; try { await outside.hour(hour, later); } finally { gaze.whole = false; }
   U.uShadow.value = null; gl.setRenderTarget(shadow); gl.clear(); gl.render(casters, sun); U.uShadow.value = shadow.depthTexture;
   U.uEnvOn.value = 0; U.uEnv.value = U.uEnv2.value = U.uEnv3.value = null;
   const eye = new CubeCamera(0.05, 60, reflections);
   eye.layers.enable(stage.CROWN); eye.layers.enable(stage.SKY); eye.position.set(0, 2.6, 0); eye.updateMatrixWorld(); U.uEye.value.copy(eye.position);
-  const bodies = [librarian.body, registrar.body, cataloguer.body], wheeled = cart.here, show = (on: boolean) => { for (const b of bodies) { b.shown = on; b.set(); } cart.here = on && wheeled; cart.set(); };
-  show(false); eye.update(gl, scene);                    // what moves cannot be in a reflection that does not
-  const two = new CubeCamera(0.05, 60, reflections2);
-  for (const l of [stage.WITHIN, stage.CROWN, stage.SKY]) two.layers.enable(l); two.layers.disable(stage.ROTUNDA); two.position.set(0, 2.3, 19.4); two.updateMatrixWorld(); U.uEye.value.copy(two.position); two.update(gl, scene); show(true);
-  // And the machine room of the lift, for its steel, its brass and its tiles.
-  outside.see([false, false, false, false, true]); const three = new CubeCamera(0.05, 30, reflections3); three.layers.set(stage.WITHIN); three.position.set(...sorted(47, 11.6), 0).set(three.position.x, 2.1, three.position.y); three.updateMatrixWorld(); U.uEye.value.copy(three.position); three.update(gl, scene); outside.see();
-  U.uEnv.value = reflections.texture; U.uEnv2.value = reflections2.texture; U.uEnv3.value = reflections3.texture; U.uEnvOn.value = 1;
+  alone_(() => eye.update(gl, scene)); owed = null;
+  if (later) { U.uEnv2.value = U.uEnv3.value = reflections.texture; owed = rest(); } else { for (const _ of lobbyMirror()); for (const _ of worksMirror()); U.uEnv2.value = reflections2.texture; U.uEnv3.value = reflections3.texture; }
+  U.uEnv.value = reflections.texture; U.uEnvOn.value = 1;
   if (mine === settling) settled = hour.name;
 }
 
@@ -1139,16 +1183,16 @@ let tank: Tank | null = null, swum = 0, filling: Promise<void> | null = null, no
 const fill_ = () => (filling ??= (async () => { const t = await Tank.fill(gl, picture.colour, outside.pond.around, settings.quality === "high" ? 1 : settings.quality === "medium" ? 0.7 : 0.4); t.hour(now_.name, now_.exposure * now_.outside[4]); tank = t; })());
 /** How much more light the film's camera takes in than a visitor's eyes, in the stacks. */
 let dusk = 1;
-function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { if (!cut.on) portals.ready(camera.position, whither(camera.position.x, camera.position.z, camera.position.y - EYE) === "room", settled); outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
+function draw(to: WebGLRenderTarget | null = null) { if (down) { U.uExposure.value = 1.4 * dusk; U.uWhite.value.setScalar(1); } else if (pose && !cut.on) adapt(1e3); if (!down) { catchUp(cut.on || !!pose); if (!cut.on && !owed) portals.ready(camera.position, whither(camera.position.x, camera.position.z, camera.position.y - EYE) === "room", settled); outside.update(camera.position.x, camera.position.y, camera.position.z); outside.reflect(camera); outside.stars.ready(camera.position.x, camera.position.z); tank?.prepare(camera, camera.layers.isEnabled(stage.WITHIN) && camera.position.x > -8, U.uTime.value - swum, picture.colour.height); swum = U.uTime.value; } gl.setRenderTarget(picture.colour); gl.clear(); if (!down) tank?.first(); gl.render(down ? below!.scene : scene, camera); if (!down) tank?.last(); if (hand.here && !reader.seated) gl.render(hand.scene, hand.camera); picture.develop(gl, camera, to); }
 
 async function open() {
   try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false }); }
   catch { throw new Error("This browser cannot draw the room. The plain catalogue has the same books."); }
   gl.toneMapping = NoToneMapping; gl.autoClear = false; gl.info.autoReset = false;
-  const reply = await fetch("/api/shelves"), stock = await reply.json() as Stock, shelving = shelve(volumes(stock));
+  const ahead_ = ahead(), reply = await fetch("/api/shelves"), stock = await reply.json() as Stock, shelving = shelve(volumes(stock));
   placed = shelving.books; stocked.left = shelving.left; stockNote(stock, shelving.left);
   $("stock").textContent = `${placed.length.toLocaleString("en")} books on these shelves, every one a page from the crawl. The Selected Collection is on the ground floor; the Cabinet of the Ordinary Web is in the gallery.` + (shelving.left ? ` ${shelving.left} more did not fit.` : "");
-  stage.prepare(gl, grade.taps);
+  const threads = await ahead_, spines = threads.spines(placed); await Promise.all([threads.glass.ready, spines.ready]); stage.prepare(gl, grade.taps);
   const parts = buildRoom(), use: Record<string, Texture[]> = { oak: [tex.oak], leather: [tex.leather], stone: [tex.stone], floor: [tex.stone], brass: [tex.stone], iron: [tex.stone], paint: [tex.stone], glass: [], glow: [], shade: [] };
   const depthOnly = (vertexShader: string) => new ShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, vertexShader, fragmentShader: "precision highp float; out vec4 o; void main(){ o = vec4(1.); }" });
   const plainDepth = depthOnly(ROOM_VERTEX), bookDepth = depthOnly(BOOK_VERTEX);
@@ -1157,10 +1201,10 @@ async function open() {
     if (kind !== "shell") { const m = surface(kind, use[kind]), mesh = put(g, m); if (kind === "glass") { Object.assign(m, { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }); mesh.renderOrder = 3; } }
     if (!["glass", "glow", "shade", "floor"].includes(kind)) put(g, plainDepth, casters);
   }
-  outside = new Outside(gl, grade.taps, plainDepth, casters, Number(hash.get("reach")) || 1); outside.pond.pages = settle(volumes(stock)); void rolled(volumes(stock)); void outside.villa.decorate(() => outside.polish());
+  outside = new Outside(gl, grade.taps, plainDepth, casters, Number(hash.get("reach")) || 1); outside.pond.pages = settle(volumes(stock)); void rolled(volumes(stock)); void outside.villa.decorate(() => { if (owed) dull = true; else outside.polish(); });
   portals = new Portals(gl, (kind, own) => outside.skin(kind, "garden", own), glimpse, 2048);
   const g = instances(placed);
-  titles = new Titles(gl, placed, g.getAttribute("iSlot") as InstancedBufferAttribute, 8);
+  titles = new Titles(gl, placed, g.getAttribute("iSlot") as InstancedBufferAttribute, 8, 256, null);
   stocked.spines = put(g, surface("book", [tex.leather, tex.cloth], { uFar: { value: titles.far }, uNear: { value: titles.near } }, BOOK_VERTEX));
   stocked.shade = put(g, bookDepth, casters);
   shelves = new Shelves(placed, g);
@@ -1197,9 +1241,11 @@ async function open() {
   resize();
   new ResizeObserver(resize).observe(canvas);
   camera.layers.enableAll(); gl.setRenderTarget(picture.colour); await gl.compileAsync(scene, camera); gl.setRenderTarget(null);                 // the book and the lamps too, so that nothing stops the room when they first appear
-  await setHour(settings.hour);
-  controls();
+  U.uStained.value = glazing(await threads.glass.made); (stocked.spines.material as ShaderMaterial).uniforms.uFar.value = titles.fill(await spines.made);
+  if (!posing) for (const t of [titles.far, U.uStained.value as DataArrayTexture]) { t.addLayerUpdate(0); gl.initTexture(t); }
   const place = JSON.parse(sessionStorage.getItem("place") ?? "null") as number[] | null;
+  await setHour(settings.hour, !posing && (!place || whither(place[0], place[2], place[1]) === "room"));       // whoever begins somewhere else needs it all at once
+  controls();
   if (place && floor(place[0], place[2], place[1]) !== null) [visitor.x, visitor.y, visitor.z, visitor.yaw, visitor.pitch] = place;
   visitor.eye = visitor.y + EYE;
   U.uFade.value = posing ? 1 : 0;
@@ -1216,7 +1262,7 @@ async function open() {
     librarian.update(dt, who); registrar.update(dt, who); cataloguer.update(dt, who); for (const g of gates) g.update(dt, who); turrets.update(dt, who); portals.update(dt, motion.still); glimmer(dt, motion.still); front.update(dt, who); outside.stars.update(dt, who); hatchway.update(dt, who); goods.update(dt, U.uTime.value); slings.update(dt); gauge.update(dt); entrance.update(dt, who); outside.engine.update(dt, entrance.sunk, outside.near_.works); seat.aside += ((talk.open && !reader.flat.open ? 1.2 : seat.wantAside) * seat.amount - seat.aside) * (motion.still ? 1 : 1 - Math.exp(-dt * 6));
   };
   const loop = (now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));       // the browser's time of the first picture lies before `last`, and the doors would open backwards
     last = now;
     if (!settings.still) U.uTime.value += dt;
     if (!digging && !posing && visitor.z > 7.4 && visitor.y < 1 && !far()) void dig().catch(() => {});          // on the way to the lift, so that it need not be waited for
@@ -1288,6 +1334,7 @@ async function open() {
     spot(page: number, u: number, v: number) { const p = lectern.point(page, u, v).project(camera); return [(p.x + 1) / 2 * canvas.clientWidth, (1 - p.y) / 2 * canvas.clientHeight]; },
     /** And of a place in the room. */
     on(x: number, y: number, z: number) { const p = new Vector3(x, y, z).project(camera); return [(p.x + 1) / 2 * canvas.clientWidth, (1 - p.y) / 2 * canvas.clientHeight]; },
+    /** Whether nothing is left of what was put off when the page opened. */ get whole() { return !owed; },
     get frames() { return gl.info.render.frame; },
     visitor, settings, lectern, librarian, registrar, cataloguer, cart, goods, trays, carrier, slings, gauge, stage, bring: (id: number) => bring(shelves.find(id)!), seat, reader, cards, talk, consult, guide, lead: (id: number) => lead(shelves.find(id)!), whisk: (id: number) => whisk(shelves.find(id)!), approach } });
 }

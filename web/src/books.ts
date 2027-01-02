@@ -183,7 +183,7 @@ export function instances(books: Placed[], lettered = books.length) {
 
 export const SERIF = '"Palatino Linotype","Iowan Old Style",Palatino,"Yu Mincho","MS Mincho","SimSun","Malgun Gothic","Segoe UI",Georgia,serif';
 export const context = (w: number, h: number) => {
-  const c = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true })!;
+  const c = Object.assign(typeof document === "undefined" ? (new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement) : document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true })!;
   c.textBaseline = "middle"; c.fillStyle = "#fff";
   return c;
 };
@@ -205,7 +205,7 @@ function wrap(words: string[], widths: number[], space: number, width: number) {
 }
 
 /** Letter one spine into a w by h box. Works in tenths of a millimetre, so letters keep their shape on any spine. */
-function letter(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, b: Placed) {
+function letter(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, b: Spine) {
   const L = b.h * (b.hard ? 0.66 : 0.84) * 1e4, T = b.w * 0.86 * 1e4, fine = h > 40;
   c.save();
   c.beginPath(); c.rect(x, y, w, h); c.clip();
@@ -230,9 +230,11 @@ function letter(c: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   c.restore();
 }
 
-interface Lettered { data: Uint8Array; high: number; pages: number }
+/** What its lettering needs to know of a book. */
+export type Spine = Pick<Placed, "title" | "site" | "w" | "h" | "hard">;
+export interface Lettered { data: Uint8Array; high: number; pages: number }
 /** Letters every spine small, for reading from afar, in steps so that a room in use never has to wait for them all. */
-export function* lettering(books: Placed[]): Generator<void, Lettered> {
+export function* lettering(books: Spine[]): Generator<void, Lettered> {
   const size = 4096, per = 3400, pages = Math.max(1, Math.ceil(books.length / per)), high = pages > 1 ? size : 2 ** Math.ceil(Math.log2(Math.max(1, Math.ceil(books.length / 20)) * 24)), data = new Uint8Array(size * high * pages);
   for (let page = 0; page < pages; page++) {
     const c = context(size, high), some = books.slice(page * per, (page + 1) * per);
@@ -241,7 +243,7 @@ export function* lettering(books: Placed[]): Generator<void, Lettered> {
   }
   return { data, high, pages };
 }
-function atOnce<T>(steps: Generator<void, T>) { for (;;) { const s = steps.next(); if (s.done) return s.value; } }
+export function inOne<T>(steps: Generator<void, T>) { for (;;) { const s = steps.next(); if (s.done) return s.value; } }
 
 export class Titles {
   far: DataArrayTexture; near: DataArrayTexture;
@@ -251,13 +253,16 @@ export class Titles {
 
   private gl: WebGLRenderer;
 
-  /** `near`: how many spines can have a sharp title at once. */
-  constructor(gl: WebGLRenderer, books: Placed[], slotsAttribute: InstancedBufferAttribute, anisotropy: number, near = 256, sheet = atOnce(lettering(books))) {
+  /** `near`: how many spines can have a sharp title at once. `sheet`: all of them small, or nothing if that comes later: see `fill`. */
+  constructor(gl: WebGLRenderer, books: Placed[], slotsAttribute: InstancedBufferAttribute, anisotropy: number, near = 256, sheet: Lettered | null = inOne(lettering(books))) {
     this.gl = gl; this.books = books; this.slots = slotsAttribute; this.count = near; this.free = Array.from({ length: near }, (_, k) => k);
-    this.far = this.texture(sheet.data, 4096, sheet.high, sheet.pages, 4);
+    this.far = sheet ? this.sheet(sheet) : this.texture(new Uint8Array(1), 1, 1, 1, 1);
     this.near = this.texture(new Uint8Array(Titles.W * Titles.H * near), Titles.W, Titles.H, near, anisotropy);
     gl.initTexture(this.near);
   }
+  private sheet(s: Lettered) { return this.texture(s.data, 4096, s.high, s.pages, 4); }
+  /** The small titles have been lettered. */
+  fill(s: Lettered) { this.far.dispose(); this.far = this.sheet(s); return this.far; }
   dispose() { this.far.dispose(); this.near.dispose(); }
   private texture(data: Uint8Array, w: number, h: number, n: number, anisotropy: number) {
     const t = new DataArrayTexture(data as Uint8Array<ArrayBuffer>, w, h, n);

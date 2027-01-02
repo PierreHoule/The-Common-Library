@@ -4,7 +4,7 @@ import { AlwaysDepth, BackSide, Box3, BoxGeometry, CanvasTexture, CubeCamera, Cu
 import { AROUND, LAYERS, openAir, type Hour } from "./light.ts";
 import { EARTH, GROUND_VERTEX, groundFragment, groundMesh, groundPlan, lakeInView, Mirror, WATER_VERTEX, waterFragment, waterMesh } from "./land.ts";
 import { GARDEN_LIGHT, LIGHTS_MAX, NEAR_SUN, openFragment, OUTLOOKS, SKY_PAINT, SKY_SHOW, SKY_VERTEX, WIDE_SUN, type Outlook, type Place } from "./outshade.ts";
-import { Flora } from "./flora.ts";
+import { Flora, gaze } from "./flora.ts";
 import { Drone } from "./drone.ts";
 import { Beds, Grass } from "./garden.ts";
 import { LOBBY, TREES } from "./ring.ts";
@@ -12,7 +12,6 @@ import { ROOM_VERTEX } from "./shaders.ts";
 import { buildShell, kit as parted, lights, type Kit } from "./shell.ts";
 import * as stage from "./stage.ts";
 import { put, scene, surface, tex, U } from "./stage.ts";
-import { glazing } from "./stained.ts";
 import { buildGrounds } from "./grounds.ts";
 import { Maze } from "./maze.ts";
 import { posted } from "./waymarks.ts";
@@ -44,7 +43,7 @@ import { VILLA } from "./villaplan.ts";
 import { FLAME, flameVertex, jetVertex } from "./villashade.ts";
 import { Villa } from "./villalife.ts";
 
-const USE: Record<string, () => Texture[]> = { oak: () => [tex.oak], leather: () => [tex.leather], deal: () => [tex.oak], teak: () => [tex.oak], velvet: () => [tex.cloth], wax: () => [tex.oak], ebony: () => [tex.oak], boards: () => [tex.oak], wood: () => [tex.oak], wool: () => [tex.cloth], timber: () => [tex.oak], herring: () => [tex.oak], boarded: () => [tex.oak], drawers: () => [tex.oak], filed: () => [tex.oak], woven: () => [tex.cloth] };
+const USE: Record<string, () => Texture[]> = { oak: () => [tex.oak], leather: () => [tex.leather], deal: () => [tex.oak], teak: () => [tex.oak], velvet: () => [tex.cloth], wax: () => [tex.oak], ebony: () => [tex.oak], boards: () => [tex.oak], wood: () => [tex.oak], wool: () => [tex.cloth], timber: () => [tex.oak], herring: () => [tex.oak], boarded: () => [tex.oak], drawers: () => [tex.oak], filed: () => [tex.oak], woven: () => [tex.cloth], night: () => [tex.nebula] };
 /** What only keeps the light out, and what throws no shadow worth drawing. */
 const UNSEEN = ["veil", "books"], NO_SHADE = ["clear", "stained", "glow", "shade", "paving", "tiles", "soil", "lit", "written", "flags", "carpet", "outlook", "encaustic", "flagstone", "pebble", "butterflies", "label", "pressed", "rings", "poolbed", "northlook", "southlook", "lattice", "still", "jet", "flame", "leads", "pipe", "bulb", "globe", "jade", "inked", "herring", "boarded", "woven", "cobalt", "band", "quarry", "opal", "chart", "route", "knob", "filed", "night"];
 /** What one sees through. */
@@ -93,7 +92,7 @@ export class Outside {
   /** `reach`: how many times farther than usual what grows keeps its fuller forms. The film has the time for it. */
   constructor(gl: WebGLRenderer, taps: number, blank: ShaderMaterial, inner: Scene, reach = 1) {
     this.gl = gl; this.taps = taps; this.blank = blank;
-    U.uPlan.value = this.plan.texture; U.uStained.value = glazing();
+    U.uPlan.value = this.plan.texture;
     const { facade, crown } = buildShell(); this.posted = { uArt: { value: posted() } }; this.charted = { uArt: { value: charted(instruments(crown)) } }; this.kit(buildGrounds(), "garden", stage.OUTSIDE); this.kit(facade, "garden", stage.OUTSIDE, undefined, true); this.kit(crown, "crown", stage.CROWN, inner); for (const [kind, part] of Object.entries(modelLand())) this.little(kind, part.geometry()); { const { wings, hall, winter, villa, sorting, bay, north, panels } = buildWings(), den = parted(); this.art = { uArt: { value: painted(sort(sorting, den)) } }; this.kept = { uArt: { value: kept(furnish(hall)) } }; plant(winter, bay); const { pictures, statues } = dwell(villa, north, panels); this.villa = new Villa(gl, taps, pictures, statues, panels, { near: this.near, blank }); this.kit(villa, "villa", stage.WITHIN); this.kit(wings, "within", stage.WITHIN); this.kit(hall, "hall", stage.WITHIN); this.kit(winter, "winter", stage.WITHIN); this.kit(sorting, "sorting", stage.WITHIN); this.kit(den, "den", stage.WITHIN); }
     { const { still, moving, labels } = assemble(); this.plates = { uArt: { value: drawn(labels) } }; this.kit(still, "works", stage.WITHIN); this.engine = new Engine(moving, (kind, own) => Object.assign(this.skin(kind, "works", kind === "inked" ? this.plates : own), kind === "sheet" ? { side: DoubleSide } : {}), scene); this.owned.works.push(...this.engine.meshes); }
     const all = lights().filter((l) => !l.clear), o = new Vector3(), at = new Vector3(); if (all.length > LIGHTS_MAX) throw new Error("Too many windows.");
@@ -148,12 +147,13 @@ export class Outside {
   /** The middle of what throws fine shadows. It is the house, unless the film needs them elsewhere. */
   readonly middle = new Vector3(0, 6, 0);
   /** The sky, the shadows and the light of an hour. The shared values of the sun must have been set. */
-  async hour(hour: Hour) {
+  /** `later`: leave what `take` does for the pictures that follow, a little before each: see `settle`. */
+  async hour(hour: Hour, later = false) {
     const gl = this.gl, [probes] = await Promise.all([this.lightOf(hour), this.villa.load(), this.stars.hour(hour)]), air = openAir(hour); U.uBaked.value = probes ? 1 : 0; if (probes) [U.uR2.value, U.uG2.value, U.uB2.value] = probes;
     U.uAir.value = [0, 1, 2].map((c) => new Vector4(...(air.slice(c * 4, c * 4 + 4) as [number, number, number, number]))); U.uDark.value = hour.dark; U.uClouded.value = hour.clouded ? 1 : 0; U.uOverhead.value.set(...hour.air[0]); U.uSkirt.value.set(...hour.air[1]); U.uThick.value = hour.name === "morning" || hour.clouded ? 0.0015 : hour.name === "dusk" ? 0.0021 : 0.0024;
     new CubeCamera(0.01, 10, this.sky).update(gl, this.paint);
     this.shadow(0); this.shadow(1);
-    this.see(); this.take(hour); gl.setRenderTarget(null); this.lit = true; this.mirrored = false;
+    this.see(); this.owed = this.take(hour); if (!later) { for (const _ of this.owed); this.owed = null; } gl.setRenderTarget(null); this.lit = true; this.mirrored = false;
   }
   /** Take one of the two pictures of the sun's shadows: near the house, or in the whole park. */
   private shadow(k: 0 | 1) {
@@ -193,17 +193,25 @@ export class Outside {
   /** Show the wings that are in sight: all four of them, unless one stands in one. The fifth is the lift's machine room. */
   see(on: boolean[] = [true, true, true, true, true]) { for (const [k, w] of [[0, "winter"], [1, "sorting"], [1, "den"], [2, "hall"], [3, "villa"], [4, "works"]] as const) if (on[k] !== this.near_[w]) { this.near_[w] = on[k]; for (const m of w === "villa" ? [...this.owned.villa, ...this.villa.walls] : this.owned[w]) m.visible = on[k]; } }
   /** Take the pictures of the garden for the clear windows, strip by strip, and then those that lie on water and polished stone. */
-  private take(hour: Hour) {
-    for (const [k, name] of (["outlook", "northlook", "southlook"] as const).entries()) this.look(hour, OUTLOOKS[name], this.views[k], this[name], hour.outside[k + 4]);
-    this.pond.mirror(this.gl, [stage.WITHIN, stage.CROWN, stage.SKY]); this.villa.mirror(this.gl, [stage.WITHIN, stage.CROWN, stage.SKY]);
+  private *take(hour: Hour): Generator<void, void> {
+    for (const [k, name] of (["outlook", "northlook", "southlook"] as const).entries()) yield* this.look(hour, OUTLOOKS[name], this.views[k], this[name], hour.outside[k + 4]);
+    this.pond.mirror(this.gl, [stage.WITHIN, stage.CROWN, stage.SKY]); yield; this.villa.mirror(this.gl, [stage.WITHIN, stage.CROWN, stage.SKY]);
   }
+  private owed: Generator<void, void> | null = null;
+  get owes() { return !!this.owed; }
+  /** Which wings are drawn, as `see` takes them. */
+  get seen_() { const n = this.near_; return [n.winter, n.sorting, n.hall, n.villa, n.works]; }
+  /** Do a little of what was left for later, with all wings in sight. */
+  settle() { const whole = gaze.whole; gaze.whole = true; if (this.owed?.next().done) this.owed = null; gaze.whole = whole; }
   /** The rooms of the villa as they are now lie on its water and its bronzes. */
   polish() { this.see(); if (this.lit) this.villa.mirror(this.gl, [stage.WITHIN, stage.CROWN, stage.SKY]); this.gl.setRenderTarget(null); }
-  private look(hour: Hour, { x, y, z, way, half, strips, low, high }: Outlook, view: WebGLRenderTarget, uniforms: { uThrough: { value: number } }, eyes: number) {
-    const gl = this.gl, was = (U.uEye.value as Vector3).clone(), n = 3.2, eye = new PerspectiveCamera(), a = half / strips, t = n * Math.tan(a), wide = view.width / strips; U.uEye.value.set(x, y, z); this.update(x, y, z); eye.position.set(x, y, z); eye.layers.set(stage.OUTSIDE); eye.layers.enable(stage.CROWN); eye.layers.enable(stage.SKY);
-    uniforms.uThrough.value = (hour.name === "night" ? 1 : 1.7) * hour.outside[0] / eyes; this.water.visible = false; for (const m of this.panes) m.visible = false; const auto = gl.autoClear; gl.autoClear = false; gl.setRenderTarget(view); gl.clear();
-    for (let k = 0; k < strips; k++) { const g = way - half + (2 * k + 1) * a; eye.lookAt(x + Math.cos(g), y, z + Math.sin(g)); eye.updateMatrixWorld(); eye.projectionMatrix.makePerspective(-t, t, high * n, low * n, n, 900); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); view.viewport.set(k * wide, 0, wide, view.height); view.scissor.set(k * wide, 0, wide, view.height); view.scissorTest = true; gl.setRenderTarget(view); gl.render(scene, eye); }
-    view.viewport.set(0, 0, view.width, view.height); view.scissorTest = false; gl.autoClear = auto; this.water.visible = true; for (const m of this.panes) m.visible = true; U.uEye.value.copy(was);
+  private *look(hour: Hour, { x, y, z, way, half, strips, low, high }: Outlook, view: WebGLRenderTarget, uniforms: { uThrough: { value: number } }, eyes: number) {
+    const gl = this.gl, n = 3.2, eye = new PerspectiveCamera(), a = half / strips, t = n * Math.tan(a), wide = view.width / strips; eye.position.set(x, y, z); eye.layers.set(stage.OUTSIDE); eye.layers.enable(stage.CROWN); eye.layers.enable(stage.SKY); uniforms.uThrough.value = (hour.name === "night" ? 1 : 1.7) * hour.outside[0] / eyes;
+    for (let k = 0; k < strips; k++) {
+      const was = (U.uEye.value as Vector3).clone(), auto = gl.autoClear; U.uEye.value.set(x, y, z); this.update(x, y, z); this.water.visible = false; for (const m of this.panes) m.visible = false; gl.autoClear = false; if (!k) { view.viewport.set(0, 0, view.width, view.height); view.scissorTest = false; gl.setRenderTarget(view); gl.clear(); }
+      const g = way - half + (2 * k + 1) * a; eye.lookAt(x + Math.cos(g), y, z + Math.sin(g)); eye.updateMatrixWorld(); eye.projectionMatrix.makePerspective(-t, t, high * n, low * n, n, 900); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); view.viewport.set(k * wide, 0, wide, view.height); view.scissor.set(k * wide, 0, wide, view.height); view.scissorTest = true; gl.setRenderTarget(view); gl.render(scene, eye);
+      view.viewport.set(0, 0, view.width, view.height); view.scissorTest = false; gl.autoClear = auto; this.water.visible = true; for (const m of this.panes) m.visible = true; U.uEye.value.copy(was); yield;
+    }
   }
   /** What stands near is drawn whole, and what is far off more simply. */
   update(x: number, y: number, z: number) { this.flora.update(x, z); this.beds.update(x, z); this.maze.update(x, z); const r = Math.hypot(x, z), near = r < 13 || (x > 0 && (Math.abs(z) < x * 1.7 || r > 26)); this.greenery.show(near && this.near_.winter); this.pond.show(near && this.near_.winter); if (near && this.near_.winter) { this.greenery.update(x, z); this.pond.update(x, y, z); } this.villa.show(this.near_.villa && (r < 13 || (z < 0 && (Math.abs(x) < -z * 1.7 || r > 26)))); this.villa.update(x, y, z); this.grass.update(y, this.slit); }

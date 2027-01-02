@@ -3,6 +3,7 @@
 
 import { DOME_LIGHTS, HALL_LIGHTS, OBSERVATORY as O, round, STARGRID as G, STAR_LAYERS, type StarLamp } from "./observatoryplan.ts";
 import { SMALL, SORT, SORT_NEEDS } from "./sortshade.ts";
+import { PAINTED } from "./nebula.ts";
 import { FLOOR } from "./starpaint.ts";
 
 const f = (v: number) => v.toFixed(4), v2 = (p: number[]) => `vec2(${p.map(f).join(",")})`, all = [...HALL_LIGHTS, ...DOME_LIGHTS];
@@ -60,7 +61,7 @@ vec3 shade(vec3 p, vec3 n, vec3 geo, vec3 albedo, float rough, float metal, floa
   return (gDiffuse*mix(1.,ao,.35) + soft*ao)*albedo*(1.-metal) + gSpec*mix(1.,ao,.5) + around*F*hide*(1.-.4*rough); }`;
 
 /** Small stars of gold, one here and there in a field of squares: how much of one there is at a place. */
-const SPECKS = /* glsl */ `float specks(vec2 q, float often){ vec2 id = floor(q), e = fract(q)-.5-(vec2(hash(id+3.1),hash(id+7.7))-.5)*.6; float s = hash(id+19.), w = length(fwidth(q))*.6+.01; return step(1.-often,s)*smoothstep(w,-w,length(e)-.03-.1*pow(hash(id+41.),5.))*min(1.,.05/w); }`;
+export const SPECKS = /* glsl */ `float specks(vec2 q, float often){ vec2 id = floor(q), e = fract(q)-.5-(vec2(hash(id+3.1),hash(id+7.7))-.5)*.6; float s = hash(id+19.), w = length(fwidth(q))*.6+.01; return step(1.-often,s)*smoothstep(w,-w,length(e)-.03-.1*pow(hash(id+41.),5.))*min(1.,.05/w); }`;
 export const STAR_NEEDS: Record<string, string> = { ...Object.fromEntries(SMALL.map((k) => [k, SORT_NEEDS[k] ?? ""])), starfloor: "uniform sampler2D uBrass; uniform vec4 uPlanet[7]; uniform vec3 uPlanetTint[7];", starroof: `uniform sampler2D uGold; ${SPECKS}`, starglass: "uniform sampler2D uArt;", night: SPECKS, hole: "uniform float uGas;" };
 export const STAR: Record<string, string> = {
   ...Object.fromEntries([...SMALL, "timber", "corbel"].map((k) => [k, SORT[k]])),
@@ -75,8 +76,16 @@ export const STAR: Record<string, string> = {
     float v = clamp(.5+n*.80,0.,1.)*4.; vec3 c = mix(vec3(.006,.016,.075), vec3(.014,.060,.20), smoothstep(0.,1.1,v)); c = mix(c, vec3(.20,.215,.205), smoothstep(.95,2.05,v)); c = mix(c, vec3(.56,.37,.145), smoothstep(1.95,2.95,v)); c = mix(c, vec3(.50,.155,.036), smoothstep(2.9,3.9,v)); float edge = min(q.y-.55, 3.75-q.y); glow = c*.28*(.45+.55*smoothstep(0.,.7,edge)); albedo = c*.1; rough = .2;`,
   // The ceiling: the figures of the zodiac in gold, and small stars between them.
   starroof: /* glsl */ ` vec3 q = own(vP); vec4 t = texture(uTex, q.xz*.8), big = texture(uTex, q.xz*.13); albedo = mix(vec3(.0065,.0145,.046), vec3(.0125,.028,.082), big.z*.7+t.z*.3); rough = .82; float gold = q.y < 5. ? max(smoothstep(.25,.6,texture(uGold, q.xz/${f(FLOOR.wide)}+.5).r), specks(q.xz*6.5,.22)*.8) : specks(q.xz*7.,.5); albedo = mix(albedo, vec3(.95,.68,.3), gold); metal = gold*.85; rough = mix(rough,.36,gold); glow = vec3(.9,.6,.24)*gold*.05;`,
-  // The small blue windows of the stair and of the room under the dome, seen from within.
-  night: /* glsl */ ` float s = specks(vU*vec2(max(vD.z,.5),max(vD.w,.5))*15.+vD.x*31., .7), deep = texture(uTex, vU*.7+vD.x).z, day = (1.-uDark)*.8; albedo = mix(vec3(.004,.010,.04), vec3(.7,.45,.16), s); rough = .1; glow = mix(mix(vec3(.006,.028,.16),vec3(.02,.085,.30),smoothstep(.0,1.,vU.y))*(.45+1.1*deep), vec3(1.,.8,.5), s)*day;`,
+  // The blind windows of the stair and of the room under the dome: by day a little light comes through the painting.
+  night: /* glsl */ `${PAINTED} albedo = c*.45; rough = .22; glow = c*.16*(1.-uDark);`,
+  // The tiles of the stair. On the floor eight-sided ones with small blue ones between them; on the wall lozenges that climb with the steps, under a blue border, and plaster above it.
+  stairtile: /* glsl */ ` vec3 q = own(vP); vec2 w = q.xz-vec2(${f(O.tower.u)},0.); float away = length(fwidth(vP)), joint = 0., seam_ = .0016+away*.6, h_; vec4 t = texture(uTex, vU*.9); const vec3 CREAM = vec3(.60,.55,.44), BLUE = vec3(.022,.060,.150), GREY = vec3(.27,.36,.40); rough = .68;
+    if(abs(geo.y) > .5){ const float S = .29; vec2 g = w/S+.5, id = floor(g), e = abs(fract(g)-.5); float corner = 1.-e.x-e.y, r = length(w); h_ = hash(id+3.); albedo = mix(CREAM, GREY, mod(id.x+id.y,2.)); joint = max(smoothstep(seam_,0.,(.5-max(e.x,e.y))*S), smoothstep(seam_,0.,abs(corner-.27)*S*.707)); if(corner < .27) albedo = BLUE; if(r > 1.38){ albedo = BLUE; joint = 0.; h_ = .5; } joint = max(joint, smoothstep(seam_,0.,abs(r-1.38))); }
+    else { float a = atan(w.y,w.x), g_ = mod(a-${f(O.tower.foot)}, 6.283185), rise = ${f(O.deck / O.tower.climb)}, one = g_*rise, two = min(${f(O.deck)}, (g_+6.283185)*rise), base = q.y > two-.02 && g_ < 5.79 ? two : q.y > one-.02 ? one : 0.; float s = q.y-base;
+      const float P = ${f((2 * Math.PI * O.tower.inner) / 62)}; if(s < 1.06){ vec2 g = vec2(a*${f(O.tower.inner)}, q.y)/P, v = vec2(g.x+g.y, g.x-g.y), id = floor(v), e = .5-abs(fract(v)-.5); h_ = hash(mod(id,62.)+5.); albedo = mod(id.x,2.) < .5 == mod(id.y,2.) < .5 ? CREAM : mod(id.x,2.) < .5 ? GREY : CREAM; joint = smoothstep(seam_,0.,min(e.x,e.y)*P*.707); }
+      else if(s < 1.17){ float x = a*${f(O.tower.inner)}/(P*2.); h_ = hash(vec2(floor(x),2.)); albedo = BLUE; joint = smoothstep(seam_,0.,min(min(s-1.06,1.17-s),(.5-abs(fract(x)-.5))*P*2.)); }
+      else { h_ = .5; albedo = vec3(.47,.40,.26)*(.9+.2*t.z); rough = .92; } }
+    albedo = mix(albedo*(.86+.28*h_)*(.92+.16*t.z), vec3(.30,.27,.22), joint*min(1.,.0022/(away*.5+.0012))*.85); ao = vD.x > 1. ? 1. : max(vD.x,.6);`,
 };
 /** The glass with the two ends of a star. */
 export const STAR_GLASS = /* glsl */ ` vec3 n = normalize(vN); if(dot(n,V) < 0.) n = -n; float nv = max(dot(n,V),0.), F = .04+.75*pow(1.-nv,5.); vec4 a = texture(uArt, vU); vec3 R = reflect(-V,n), m = (uStarEnvOn > .5 ? room(vP,R,.06) : vec3(.05)); float veil = .87+F*.12; o = vec4(min(a.rgb*a.rgb*a.a*1.25+m*F+vec3(.0025,.005,.013), vec3(14.)), max(veil, a.a));`;

@@ -80,6 +80,8 @@ Most files begin with a few lines that say what they are for. Each part of the h
 
 `main.ts` joins it all. `stage.ts` holds what every part shares, and `build.ts` the small tools that shapes are made with. The files with measures are plain arithmetic without drawing, so they are tested without a browser.
 
+**When the page opens,** the letters on the spines and the stained glass are drawn in two threads (`ahead.ts`, `letterer.ts`), and what cannot be seen from the Rotunda is left for later: `rest` in `main.ts` lists it, and `catchUp` does one small step of it before a picture, once the graphics card is done with the last. Whatever you add that only shows in another room belongs there too.
+
 **Moving about.** `walk.ts` says where one can stand in the Rotunda and `ring.ts` where in the ring and the garden. `visitor.ts` moves the visitor, `route.ts` and `trek.ts` find ways, `ways.ts` holds the stairs, `lift.ts` the lift. `zoom.ts` has the steps of the wheel's lens. Whatever is drawn more simply from afar measures its distance times `uLens`, so that a long lens shows as much detail as walking up.
 
 **Light.** Lamps and hours of the day are in `light.ts`. The sun and the lamps are added while drawing. The light that bounces from wall to wall is calculated in advance (`web/bake`). After moving walls or lamps:

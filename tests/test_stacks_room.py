@@ -91,7 +91,7 @@ def tab(browser, shelves, request):
     t.on("console", lambda m: wrong.append(m.text) if m.type in ("error", "warning") and "409" not in m.text else None)
     t.on("request", lambda r: asked.append(r.url))
     t.goto(shelves.url)
-    until(t, "!!window.room")
+    until(t, "!!window.room?.whole", 60)
     yield t
     assert not wrong and [u for u in asked if not u.startswith((shelves.url, "blob:"))] == []
     t.close()

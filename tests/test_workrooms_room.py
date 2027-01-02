@@ -58,7 +58,7 @@ def tab(browser, library):  # noqa: F811
     t.on("pageerror", lambda e: t.wrong.append(str(e)))
     t.on("request", lambda r: t.asked.append(r.url))
     t.goto(library.url)
-    until(t, "!!window.room", 60)
+    until(t, "!!window.room?.whole", 60)
     t.evaluate("() => { room.settings.still = true; room.stage.motion.still = true; }")
     yield t
     assert t.wrong == [] and all(u.startswith((library.url, "blob:", "data:")) for u in t.asked)

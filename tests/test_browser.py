@@ -214,13 +214,15 @@ def test_the_room(room, outside):
     place = lambda: tab.evaluate("[room.visitor.x, room.visitor.z, room.visitor.yaw]")
     tab.focus("#scene")
     start = place()
-    tab.keyboard.down("w"); tab.wait_for_timeout(600); tab.keyboard.up("w")
-    assert place()[1] < start[1] - 0.3
+    tab.keyboard.down("w")                                           # at once, while the rest of the house is still being made ready
+    until(tab, f"room.visitor.z < {start[1] - 0.3}", 5)
+    tab.keyboard.up("w")
     tab.keyboard.down("ArrowRight"); tab.wait_for_timeout(400); tab.keyboard.up("ArrowRight")
     turned = place()[2]
     assert turned > start[2] + 0.2
     tab.mouse.move(600, 300); tab.mouse.down(); tab.mouse.move(700, 300, steps=5); tab.mouse.up()
     assert place()[2] < turned - 0.1
+    until(tab, "room.whole", 60)                                     # the click below needs a picture drawn since the turn
     tab.wait_for_timeout(300)
     before = place()
     tab.evaluate("room.visitor.yaw = Math.PI")

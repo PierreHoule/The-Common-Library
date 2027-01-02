@@ -37,7 +37,7 @@ export function whitebed(x: number, z: number) {
 /** Two benches look out over the meadow from there. */
 export const SEATS: { x: number; z: number; look: number }[] = [1, -1].map((s) => { const a = s * WHITE.seat, [x, z] = outOf(Math.cos(a) * 12.05, Math.sin(a) * 12.05); return { x, z, look: Math.atan2(z - HILL.z, x - HILL.x) }; });
 /** What is planted beside the tower, and a few birches at the foot of the hill, which hide no star that the telescope can reach. */
-export const ADDED: { kind: "shrub" | "birch"; x: number; z: number; h: number }[] = ([["shrub", 158, 12.9, 1.6], ["shrub", -158, 12.9, 1.7], ["birch", -52, 36.5, 10.5], ["birch", -57, 39.5, 12], ["birch", -62, 37, 11], ["birch", -58, 43.5, 12.5], ["birch", -66, 41.5, 11.5]] as const).map(([kind, a, r, h]) => { const [x, z] = outOf(Math.cos(a * D) * r, Math.sin(a * D) * r); return { kind, x, z, h }; });
+export const ADDED: { kind: "shrub" | "birch"; x: number; z: number; h: number }[] = ([["shrub", 158, 12.9, 1.6], ["shrub", -158, 12.9, 1.7], ["birch", -51, 40.5, 10.5], ["birch", -57, 42, 11.5], ["birch", -62, 40, 10.5], ["birch", -57.5, 46, 12], ["birch", -66.5, 43.5, 11]] as const).map(([kind, a, r, h]) => { const [x, z] = outOf(Math.cos(a * D) * r, Math.sin(a * D) * r); return { kind, x, z, h }; });
 
 /** A plate that says what it is, at the end of the bed beside the steps. */
 export const LABEL = (() => { const a = 21.5 * D, r = 12.3, [x, z] = outOf(Math.cos(a) * r, Math.sin(a) * r); return { x, z }; })();

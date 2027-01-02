@@ -83,9 +83,9 @@ function vine(p: Pen, x: number, leaf: string, flowers: string[]) {
 }
 function openBook(p: Pen, x: number, y: number, r: number, page: string, cover: string) { for (const s of [-1, 1]) { piece(p, [[x, y - r * 0.5], [x + s * r * 0.95, y - r * 0.72], [x + s * r * 0.95, y + r * 0.5], [x, y + r * 0.72]], cover, 0.9); piece(p, [[x, y - r * 0.42], [x + s * r * 0.5, y - r * 0.66], [x + s * r * 0.85, y - r * 0.6], [x + s * r * 0.85, y + r * 0.36], [x + s * r * 0.5, y + r * 0.32], [x, y + r * 0.58]], page, 0.7); } }
 
-/** All of them, as the layers of one picture. Transparent where the lead is. */
-export function glazing() {
-  const n = designs.length, data = new Uint8Array(W * H * 4 * n), canvas = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c.getContext("2d", { willReadFrequently: true })!; }, glass = canvas(), lead = canvas();
+/** All of them, one after another. Transparent where the lead is. */
+export function leadedGlass(): Uint8Array {
+  const n = designs.length, data = new Uint8Array(W * H * 4 * n), canvas = () => { const c = typeof document === "undefined" ? (new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement) : document.createElement("canvas"); c.width = W; c.height = H; return c.getContext("2d", { willReadFrequently: true })!; }, glass = canvas(), lead = canvas();
   designs.forEach((draw, d) => {
     const bay = d % 3 === 2 && d > 2 && d < 12, tall = d === 8 ? 2.625 / 1.25 : bay ? (BAYS.spring + 0.9 - BAYS.sill) / 1.8 : (WINDOW.spring + WINDOW.w / 2 - WINDOW.sill) / WINDOW.w, w = 512, h = w * tall, real = d === 8 ? 1.25 : bay ? 1.8 : WINDOW.w;
     for (const c of [glass, lead]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === glass ? "#d8cfa8" : "#fff"; c.fillRect(0, 0, W, H); c.setTransform(W / w, 0, 0, H / h, 0, 0); }
@@ -93,7 +93,11 @@ export function glazing() {
     const a = glass.getImageData(0, 0, W, H).data, b = lead.getImageData(0, 0, W, H).data;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, o = (d * W * H + (H - 1 - y) * W + x) * 4; data[o] = a[i]; data[o + 1] = a[i + 1]; data[o + 2] = a[i + 2]; data[o + 3] = b[i]; }
   });
-  const t = new DataArrayTexture(data, W, H, n);
+  return data;
+}
+/** The same as a picture for the graphics card. */
+export function glazing(data: Uint8Array) {
+  const t = new DataArrayTexture(data as Uint8Array<ArrayBuffer>, W, H, designs.length);
   Object.assign(t, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); void SRGBColorSpace;
   return t;
 }

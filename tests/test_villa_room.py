@@ -73,7 +73,7 @@ def tab(browser, villa):  # noqa: F811
     t.on("console", lambda m: wrong.append(m.text) if m.type in ("error", "warning") else None)
     t.on("request", lambda r: asked.append(r.url))
     t.goto(villa[1])
-    until(t, "!!window.room", 40)
+    until(t, "!!window.room?.whole", 60)
     assert t.evaluate("Promise.race([room.villa.ready.then(() => 'ready'), new Promise((f) => setTimeout(() => f('late'), 30000))])") == "ready"
     yield t
     assert not wrong and [u for u in asked if not u.startswith((villa[1], "blob:"))] == [] and t.evaluate("window.pwned") is None

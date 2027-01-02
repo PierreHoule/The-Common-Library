@@ -4,6 +4,7 @@ import {
   DoubleSide, FrontSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderTarget,
   type BufferGeometry, type IUniform, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
+import { NEBULA } from "./nebula.ts";
 import { rank } from "./rank.ts";
 import { MAKE_TEXTURE, QUAD, ROOM_VERTEX, roomFragment, STAFF, WAY } from "./shaders.ts";
 
@@ -24,7 +25,7 @@ export const U: Record<string, IUniform> = {
   uWayCount: { value: 0 }, uWay: { value: Array.from({ length: WAY }, () => new Vector4()) },
 };
 export const scene = new Scene(), camera = new PerspectiveCamera(62, 1, 0.05, 1100);
-export const tex = {} as Record<"oak" | "stone" | "leather" | "cloth", Texture>;
+export const tex = {} as Record<"oak" | "stone" | "leather" | "cloth" | "nebula", Texture>;
 const TWO_SIDED = ["glass", "shade", "plate", "page", "pane", "stained", "clear", "drawn"];
 let taps = 12;
 
@@ -37,7 +38,7 @@ export function recipe(gl: WebGLRenderer, name: string, bump: number, size = 102
 }
 export function prepare(gl: WebGLRenderer, sunTaps: number) {
   taps = sunTaps;
-  Object.assign(tex, { oak: recipe(gl, "oak", 0.55, 2048), stone: recipe(gl, "stone", 1.2), leather: recipe(gl, "leather", 0.3), cloth: recipe(gl, "cloth", 0.7) });
+  Object.assign(tex, { oak: recipe(gl, "oak", 0.55, 2048), stone: recipe(gl, "stone", 1.2), leather: recipe(gl, "leather", 0.3), cloth: recipe(gl, "cloth", 0.7), nebula: recipe(gl, "nebula", 0, 1024, NEBULA) });
 }
 export function surface(kind: string, textures: Texture[], more: Record<string, IUniform> = {}, vertexShader = ROOM_VERTEX, fragmentShader = roomFragment(kind, taps)) {
   return new ShaderMaterial({ name: kind, glslVersion: GLSL3, defines: { RANK: rank(kind) }, vertexShader, fragmentShader, side: TWO_SIDED.includes(kind) ? DoubleSide : FrontSide,

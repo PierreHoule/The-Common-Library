@@ -29,7 +29,7 @@ export function placePortals(K: Kit) {
     for (let i = 0; i < n; i++) { const a = 180 - low + i * e, q = i % 2 ? 0.02 : 0; sect(r, r + rim + q, a + 0.16, a + e - 0.16, -deep - q, deep + q, slab, o); }
     for (const y of [-deep * 0.45, deep * 0.45]) sect(r - 0.016, r + 0.01, 180 - low, 360 + low, y - 0.012, y + 0.012, gilt, o);
     for (const s of [-1, 1]) { box(g, s * (half + 0.29), 0.2 - up, 0, 0.58, 0.5, 0.56, slab); box(g, s * (half + 0.29), 0.48 - up, 0, 0.5, 0.07, 0.48, slab); } box(g, 0, -up - 0.06, 0, 2 * half + 0.1, 0.2, 0.9, slab);
-    const b = group(V(0, 0, 0)); b.applyMatrix4(BOARDS_AT[k]); box(b, 0, 0, -0.016, BOARD.size + 0.03, BOARD.size + 0.03, 0.026, gilt); const [x, z] = boardAt(p), y = footing(k); rod(V(x, y - 0.25, z), V(x, y + BOARD.high - 0.05, z), 0.021, iron); add(new CircleGeometry(0.1, 20).rotateX(-PI / 2), iron, V(x, y + 0.012, z));
+    const b = group(V(0, 0, 0)); b.applyMatrix4(BOARDS_AT[k]); box(b, 0, 0, -0.016, BOARD.size + 0.03, BOARD.size + 0.03, 0.026, gilt); const [x, z] = boardAt(p), y = footing(k); /* The post stands behind it, and a short arm reaches forward to its middle. */ const E = BOARDS_AT[k].elements, l = Math.hypot(E[8], E[10]), bx = x - (E[8] / l) * 0.085, bz = z - (E[10] / l) * 0.085; rod(V(bx, y - 0.25, bz), V(bx, y + BOARD.high + 0.02, bz), 0.021, iron); rod(V(bx, y + BOARD.high, bz), V(x - (E[8] / l) * 0.03, y + BOARD.high, z - (E[10] / l) * 0.03), 0.014, iron); add(new CircleGeometry(0.1, 20).rotateX(-PI / 2), iron, V(bx, y + 0.012, bz));
   });
   J.finish(K, new Matrix4());
 }
