@@ -55,7 +55,7 @@ All the arithmetic of the building is in `deep.ts`. `below.ts` draws only what i
 
 ## The house
 
-Everything is made by code: the walls, the furniture, the plants, the androids, the textures and the paintings. There are no model or picture files to edit. `web/public/light` holds what was calculated in advance: the light, and the bronzes of the villa.
+Everything is made by code: the walls, the furniture, the plants, the androids, the textures and the paintings. There are no picture files to edit, and only one file of models from elsewhere: the six ancient portraits in the villa, which are scans of plaster casts (`web/public/light/casts.bin`, see [CREDITS.md](CREDITS.md)). Besides them, `web/public/light` holds what was calculated in advance: the light, and the other bronzes of the villa.
 
 Most files begin with a few lines that say what they are for. Each part of the house follows the same pattern:
 

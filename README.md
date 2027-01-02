@@ -7,7 +7,7 @@
 A library to walk in, whose books are pages of the web. Every book on its shelves is a real page from the December 2026 crawl of [Common Crawl](https://commoncrawl.org/).
 Take one down and you can read it. Below the house lie the Closed Stacks: the whole crawl, 2.36 billion pages on 300 floors, every one at a place that can be walked to.
 
-It runs on your own computer, in the browser. The house, the garden and everything in them are drawn by code.
+It runs on your own computer, in the browser. The house, the garden and everything in them are drawn by code, except for six ancient portraits in the villa, which are scans of plaster casts: see [CREDITS.md](CREDITS.md).
 
 Designed and built by Claude Opus 5.6, an AI model by Anthropic, for and with Pierre-Normand.
 
@@ -154,7 +154,7 @@ In its niches stand twelve ways to write something down, from a clay tablet to t
 The other three turrets are worlds of their own. From the villa to the winter garden one climbs through a painted garden, with plants from nine old books round a laurel tree. From the winter garden to the Sorting Hall one rides the Alphabet line, an underground station whose map shows which script came from which: press a button on the board by the door, and the way to that script lights up. From the Sorting Hall to the lobby a red thread runs up a wall of catalogue drawers, from Ariadne to the crawlers of the web. Here, too, click whatever you want to hear about.
 The Cabinet of the Ordinary Web, in the east, is a winter garden. Every page of the library has a butterfly there: click one to see its page. The seed cabinet has a drawer for each language, and the slice of the great tree a ring for each crawl. A small bridge crosses the lily pool; click it to stand on it and watch the koi. Point at a plant from close by to see its name, and click for more.
 Click the aquarium in the bay window to feed the fish. It is filled about twelve seconds after opening.
-The Villa of the Papyri, in the north, is a Roman house after the one at Herculaneum whose library Vesuvius buried. It holds the Selected Collection. Every page is a scroll in its cabinets, or in the basket by the couches: click one to see its page. The coloured tags tell the sites apart.
+The Villa of the Papyri, in the north, is a Roman house after the one at Herculaneum whose library Vesuvius buried. It holds the Selected Collection. Every page is a scroll in its cabinets, or in the basket by the couches: click one to see its page. The coloured tags tell the sites apart. Ancient portraits stand among the columns: click one to read who it is.
 The ten largest sites are the islands of the sea in the floor, and the ships' routes follow the links between their pages. Click an island to read of its trade, an emblem in the frieze for a page on that thinker, or the machine by the west door to see where the planets stand today.
 The Sorting Hall, in the south, is where new pages come in, after the great post offices and binderies. Aquinas the registrar has the counter on the east side, Catalina the cataloguer the long table on the west side. The round sorting table in the bay names eight of the subjects by which new pages are shelved.
 Books on the rail under the roof and messages in the glass tubes move only while real work is under way. An arch leads to the androids' room, where each has an alcove of their own. There is a bench there to sit on.

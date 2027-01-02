@@ -12,7 +12,7 @@ import { openFragment, ROOMS } from "./outshade.ts";
 import type { Job } from "./painter.ts";
 import { move } from "./room.ts";
 import { rotX, rotY, rotZ } from "./shell.ts";
-import { skin, unpack, type Figure } from "./sculpt.ts";
+import { CASTS, skin, unpack, type Figure } from "./sculpt.ts";
 import { ROOM_VERTEX } from "./shaders.ts";
 import { egyptian, egyptianDate, julian, phase, sign, WANDERERS, wanderers, type Wanderer } from "./skies.ts";
 import type { Page } from "./specimens.ts";
@@ -52,7 +52,8 @@ function hollows({ p, n, i }: Figure) {
   let v = sum.map((s, k) => s / (many[k] || 1)); for (let pass = 0; pass < 4; pass++) { const w = v.slice(), c = new Float32Array(N).fill(1); for (let k = 0; k < i.length; k += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { w[i[k + a]] += v[i[k + b]]; c[i[k + a]]++; } v = w.map((s, k) => s / c[k]); }
   const d = new Float32Array(N * 4); for (let k = 0; k < N; k++) { d[k * 4] = Math.min(1, Math.max(0.3, 1 - 6 * v[k])); d[k * 4 + 1] = 0.5; } return d;
 }
-function cast(f: Figure) { const g = skin(f); g.setAttribute("data", new BufferAttribute(hollows(f), 4)); g.setAttribute("uv", new BufferAttribute(new Float32Array((f.p.length / 3) * 2), 2)); return g; }
+/** `scan`: from a real cast, much finer than what is carved here. Veins keep away from such a face. */
+function cast(f: Figure, scan: boolean) { const g = skin(f); g.setAttribute("data", new BufferAttribute(hollows(f), 4)); g.setAttribute("uv", new BufferAttribute(new Float32Array((f.p.length / 3) * 2).map((_, k) => (scan ? k & 1 : 0)), 2)); return g; }
 
 // ---- All of it ----
 
@@ -98,7 +99,7 @@ export class Villa {
     const walls = new Map<string, Job>(), sized = (what: string, k?: number) => this.panels.find((p) => p.what === what && (k === undefined || p.k === k)); for (const s of [0, 1]) walls.set(`window${s}`, { what: "wall", w: sized("window")!.w, kind: "window", seed: 5 + s });
     walls.set("bay", { what: "wall", w: sized("bay")!.w, kind: "none", seed: 9 }); walls.set("pier", { what: "wall", w: sized("pier")!.w, kind: "pier", seed: 11 });
     for (const p of this.panels) { const key = `${p.what}${p.k}`; if (p.what === "inner") walls.set(key, { what: "wall", w: p.w, kind: p.holes.length ? "door" : "cabinet", gap: p.holes[0]?.w, list: FRIEZE[key], seed: 20 + p.k, m: 460 }); if (p.what === "half") walls.set(key, { what: "wall", w: p.w, kind: "none", list: FRIEZE[key], seed: 30 + p.k, m: 460 }); }
-    const high = V.wall.high - V.wall.foot, jobs: [string, Job][] = [["white", { what: "white" }], ["red", { what: "red" }], ["wave", { what: "wave" }], ["cubes", { what: "cubes" }], ["pool", { what: "pool" }], ["coffer", { what: "coffer" }], ["meander", { what: "meander" }], ...walls, ["garden", { what: "garden", w: 13.7, h: high }], ["vines", { what: "vines", w: 13.7, h: high }], ["names", { what: "names", names: V.herms.map((h) => h[4]) }], ["cure", { what: "cure" }], ["label", { what: "label", names: LABEL }]];
+    const high = V.wall.high - V.wall.foot, jobs: [string, Job][] = [["white", { what: "white" }], ["red", { what: "red" }], ["wave", { what: "wave" }], ["cubes", { what: "cubes" }], ["pool", { what: "pool" }], ["coffer", { what: "coffer" }], ["meander", { what: "meander" }], ...walls, ["garden", { what: "garden", w: 13.7, h: high }], ["vines", { what: "vines", w: 13.7, h: high }], ["names", { what: "names", names: V.herms.flatMap((h) => [h.name, ...(h.back ? [h.back] : [])]) }], ["cure", { what: "cure" }], ["label", { what: "label", names: LABEL }]];
     await Promise.all([...jobs.map(([art, job]) => this.hang(art, job)), this.dial()]); after(); this.told();
   }
   private dial() { const sky = wanderers(this.now); return this.hang("dial", { what: "dial", turn: (sky.sun / 180) * PI - ((egyptian(this.now) + 0.5) / 365) * TAU }); }
@@ -137,9 +138,10 @@ export class Villa {
   private loading: Promise<void> | null = null;
   /** Fetch them, once, before the shadows are drawn. Without them the plinths stay empty. */
   load() { return (this.loading ??= (async () => {
-    const reply = await fetch("/light/bronzes.bin").catch(() => null); if (!reply?.ok || !(reply.headers.get("content-type") ?? "").includes("octet")) return; const all = unpack(await reply.arrayBuffer()), made = new Map<string, BufferGeometry>(), shape = (n: string) => { if (!made.has(n)) made.set(n, cast(all[n])); return made.get(n)!; }, bronze = this.material("bronze"), burnt = this.material("burnt");
-    for (const { figure, m } of this.statues) {
-      const one = (n: string) => { const mesh = put(shape(n), n === "charred" ? burnt : bronze, scene, WITHIN); place(mesh, m); mesh.visible = this.shown; return mesh; }, near = one(figure), far = figure.replace("head", "far"); if (figure.startsWith("head")) this.heads.push({ near, far: one(far), at: new Vector3().applyMatrix4(m) }); else this.extras.push(near);
+    const [bronzes, casts] = await Promise.all(["bronzes", "casts"].map(async (n) => { const reply = await fetch(`/light/${n}.bin`).catch(() => null); return reply?.ok && (reply.headers.get("content-type") ?? "").includes("octet") ? reply.arrayBuffer() : null; }));
+    const all = { ...(bronzes && unpack(bronzes)), ...(casts && unpack(casts, CASTS)) }, made = new Map<string, BufferGeometry>(), shape = (n: string) => { if (!made.has(n)) made.set(n, cast(all[n], CASTS.includes(n))); return made.get(n)!; }, bronze = this.material("bronze"), marble = this.material("marble"), burnt = this.material("burnt");
+    for (const { figure, stone, m } of this.statues) if (all[figure]) {
+      const one = (n: string) => { const mesh = put(shape(n), n === "charred" ? burnt : stone ? marble : bronze, scene, WITHIN); place(mesh, m); mesh.visible = this.shown; return mesh; }, near = one(figure), far = figure.replace("head", "far"); if (figure.startsWith("head")) this.heads.push({ near, far: one(far), at: new Vector3().applyMatrix4(m) }); else this.extras.push(near);
       if (figure !== "charred") place(put(shape(far), this.casters.blank, this.casters.near), m);
     }
   })()); }

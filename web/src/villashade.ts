@@ -21,6 +21,8 @@ export const TAGS = 10;
 const SOLID = /* glsl */ `
 uniform highp sampler3D uGrain;
 float h3(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+/** How rough a surface looks whose turns are finer than a dot of the picture. Without it the curls of a scanned head glitter. */
+float finer(float rough, vec3 n){ vec3 x = dFdx(n), y = dFdy(n); return min(.85, sqrt(rough*rough+min(.3, .7*(dot(x,x)+dot(y,y))))); }
 float n3(vec3 p){ vec3 i = floor(p), q = fract(p); return texture(uGrain, (i+q*q*(3.-2.*q)+.5)/64.).r; }
 float f3(vec3 p){ return n3(p)*.53+n3(p*2.03+7.)*.27+n3(p*4.1+3.)*.13+n3(p*8.3)*.07; }`;
 const AGED = /* glsl */ `
@@ -54,12 +56,12 @@ export const VILLA: Record<string, string> = {
   stucco: /* glsl */ ` vec2 q = abs(geo.y) > .7 ? vP.xz : vec2(vP.x*.83+vP.z*.71, vP.y); vec4 a = texture(uTex, q*.21+vD.y), b = texture(uTex, q*1.3); albedo = ${c("#e9dcc0")}*(.86+.17*a.z+.11*b.z); float low = smoothstep(.75,.55,abs(geo.y))*smoothstep(1.2,.0,vP.y); albedo *= 1.-.12*low; rough = .8+.12*(b.w-.6); n = bumped(n, q, (a.xy*2.-1.)*.12+(b.xy*2.-1.)*.1); ao = vD.x;`,
   // vX.x: 0 white, 1 green with pale splinters, 2 porphyry.
   marble: /* glsl */ `
-    vec3 w = vP*vec3(1.,.8,1.)+vD.y*23.; float a = f3(w*2.3), away = length(fwidth(vP)); if(vX.x < .5){ float b = f3(w*1.7+a*2.1+5.), v = 1.-abs(2.*b-1.), z = f3(w*4.6+b*3.), v2 = 1.-abs(2.*z-1.); albedo = ${c("#e6dfd0")}*(.84+.26*a); albedo = mix(albedo, vec3(.36,.36,.37), pow(v,16.)*.55+pow(v2,26.)*.28); albedo = mix(albedo, vec3(.62,.5,.33), smoothstep(.56,.8,b)*.16); rough = .3+.24*(a-.4); }
+    vec3 w = vP*vec3(1.,.8,1.)+vD.y*23.; float a = f3(w*2.3), away = length(fwidth(vP)); if(vX.x < .5){ float b = f3(w*1.7+a*2.1+5.), v = 1.-abs(2.*b-1.), z = f3(w*4.6+b*3.), v2 = 1.-abs(2.*z-1.); albedo = ${c("#e6dfd0")}*(.84+.26*a); albedo = mix(albedo, vec3(.36,.36,.37), (pow(v,16.)*.55+pow(v2,26.)*.28)*(1.-.85*vX.y)); albedo = mix(albedo, vec3(.62,.5,.33), smoothstep(.56,.8,b)*.16); rough = .3+.24*(a-.4); }
     else if(vX.x < 1.5){ float b = f3(w*17.+a*5.), s = smoothstep(.56,.7,b), v = 1.-abs(2.*f3(w*7.+a*3.+11.)-1.); albedo = mix(vec3(.018,.048,.03), vec3(.06,.125,.082), clamp(a*1.5-.2,0.,1.)); albedo = mix(albedo, vec3(.2,.29,.22), s*.5); albedo = mix(albedo, vec3(.45,.5,.43), pow(v,30.)*.45); albedo = mix(albedo, vec3(.008,.018,.012), smoothstep(.56,.68,f3(w*13.+9.))*.75); rough = .24+.1*a; }
     else { vec3 q = w*95., i = floor(q); float s = h3(i), d = length(fract(q)-.5-(s-.5)*.4); albedo = vec3(.115,.022,.034)*(.75+.6*a); albedo = mix(albedo, vec3(.46,.33,.31), step(.86,s)*smoothstep(.42,.28,d)*smoothstep(.009,.002,away)+.05*smoothstep(.002,.009,away)); rough = .24+.12*a; }
-    float worn = f3(w*5.+2.); rough = clamp(rough+.16*(worn-.45), .14, .8); n = normalize(n+vec3(f3(w*7.)-.5,f3(w*7.+4.)-.5,f3(w*7.+8.)-.5)*.022); ao = vD.x*mix(.8,1.,smoothstep(0.,.25,vP.y));`,
+    float worn = f3(w*5.+2.); rough = clamp(rough+.16*(worn-.45), .14, .8); n = normalize(n+vec3(f3(w*7.)-.5,f3(w*7.+4.)-.5,f3(w*7.+8.)-.5)*.022*(1.-vX.y)); if(vX.y > .5) rough = finer(rough+.12, n); ao = vD.x*mix(.8,1.,smoothstep(0.,.25,vP.y));`,
   // vX.x: 0 brown and handled, 1 darker. What green there is has gathered where no hand comes.
-  bronze: /* glsl */ ` vec3 w = vP*7.+vD.y*31.; float a = f3(w), b = f3(w*4.3+a*2.); albedo = mix(vec3(.29,.165,.078), vec3(.15,.088,.046), a*1.2-.1)*(vX.x > .5 ? .65 : 1.); float green = smoothstep(.5,.72,a*.6+b*.45)*smoothstep(.55,-.5,geo.y); albedo = mix(albedo, vec3(.1,.17,.125), green*.4); metal = mix(.94,.5,green*.7); rough = clamp(.4+.2*(b-.35)+green*.25+(vX.x > .5 ? .06 : 0.),.3,.8); n = normalize(n+vec3(n3(w*9.)-.5,n3(w*9.+5.)-.5,n3(w*9.+9.)-.5)*.03); ao = vD.x;`,
+  bronze: /* glsl */ ` vec3 w = vP*7.+vD.y*31.; float a = f3(w), b = f3(w*4.3+a*2.); albedo = mix(vec3(.29,.165,.078), vec3(.15,.088,.046), a*1.2-.1)*(vX.x > .5 ? .65 : 1.); float green = smoothstep(.5,.72,a*.6+b*.45)*smoothstep(.55,-.5,geo.y); albedo = mix(albedo, vec3(.1,.17,.125), green*.4); metal = mix(.94,.5,green*.7); rough = clamp(.4+.2*(b-.35)+green*.25+(vX.x > .5 ? .06 : 0.),.3,.8); n = normalize(n+vec3(n3(w*9.)-.5,n3(w*9.+5.)-.5,n3(w*9.+9.)-.5)*.03*(1.-vX.y)); if(vX.y > .5){ albedo *= 1.25; rough = finer(rough+.2, n); } ao = vD.x;`,
   // The skin of the burnt scroll: charcoal, with a dull shine on its folds.
   burnt: /* glsl */ ` vec3 w = vP*60.; float a = f3(w), b = f3(w*3.1); albedo = mix(vec3(.009,.007,.006), vec3(.045,.034,.026), a*.9)*(.7+.7*b); rough = .5+.4*b; n = normalize(n+vec3(n3(w*5.)-.5,n3(w*5.+3.)-.5,n3(w*5.+6.)-.5)*.5); ao = mix(.35,1.,smoothstep(.25,.6,a));`,
   // vX.x: 0 oak, 1 walnut.

@@ -10,7 +10,6 @@ import { BAYS, DECK, OUT, ROOFLIGHTS, THICK, TURRET } from "./ring.ts";
 import { archivolt, move } from "./room.ts";
 import { outline, outward, PROUD, rotX, rotY, rotZ, type Hole, type Kit, type V2, type V3 } from "./shell.ts";
 import { THINKERS } from "./thinkers.ts";
-import { poised, rim } from "./sculpt.ts";
 import { couchAt, HELD, spot, VILLA } from "./villaplan.ts";
 import { ENAMEL, FLAME, WOOL } from "./villashade.ts";
 
@@ -21,7 +20,7 @@ export interface Panel { m: Matrix4; w: number; holes: Hole[]; what: "window" | 
 /** Something painted or laid in stones: what is on it, how it is drawn, and which colour it lends to the light. */
 export interface Picture { part: Part; art: string; kind: "fresco" | "tessera" | "remains"; tone: string }
 /** A bronze that was carved beforehand, and where it stands. */
-export interface Statue { figure: string; m: Matrix4 }
+export interface Statue { figure: string; /** Of marble, and not of bronze. */ stone?: boolean; m: Matrix4 }
 
 type Stuff = [kind: string, variant?: number, more?: number];
 const STUCCO: Stuff = ["stucco"], MARBLE: Stuff = ["marble"], GREEN: Stuff = ["marble", 1], PORPHYRY: Stuff = ["marble", 2], BRONZE: Stuff = ["bronze"], DARK: Stuff = ["bronze", 1], GOLD: Stuff = ["gilt"], OAK: Stuff = ["wood"], WALNUT: Stuff = ["wood", 1], RED: Stuff = ["rouge"], ink = (k: keyof typeof ENAMEL, old = 0): Stuff => ["enamel", ENAMEL[k], old], dyed = (k: keyof typeof WOOL): Stuff => ["wool", WOOL[k]];
@@ -205,16 +204,13 @@ function lamps(P: Kit, M: Mason) {
   });
 }
 const STATUES: Statue[] = [];
-const herm = (k: number) => { const [t, r, turn] = V.herms[k]; return placed(t, r, turn); };
+const herm = (k: number) => { const { at, turn } = V.herms[k]; return placed(...at, turn); };
 function bronzes(M: Mason, put: (art: string, kind: Picture["kind"], tone: string) => Part) {
-  const stand = (figure: string, m: Matrix4) => STATUES.push({ figure, m: ROOT.clone().multiply(m) }), names = put("names", "fresco", "palewall"), y = 1.12, s = 1.25; STATUES.length = 0;
-  V.herms.forEach(([, , , head], k) => {
-    const m = herm(k), n = V.herms.length; M.box(m, 0, 0.05, 0, 0.44, 0.1, 0.36, MARBLE, 0.012); M.box(m, 0, y / 2, 0, 0.34, y, 0.26, GREEN, 0.01); M.box(m, 0, y - 0.04, 0, 0.4, 0.07, 0.32, MARBLE, 0.012); const b = m.clone().multiply(move(0, y + 0.385 * s, 0)).multiply(new Matrix4().makeScale(s, s, s)); stand(`head${head}`, b);
-    // The eyes are of bone, with an iris of stone that the upper lid cuts, and sit in a casing of bronze with lashes.
-    { const h = b.clone().multiply(poised(head)), iris = (["iris", "hazel", "grey"] as const)[k % 3]; for (const s of [-1, 1]) {
-      M.ball(h, s * 0.03, 0.004, 0.0745, 0.0146, ink("bone", 1), 24); for (const [r, d, c] of [[0.0126, 0.0023, iris], [0.0062, 0.0089, "pupil"]] as const) { const v = new Vector3(s * -0.03, 0.02, 1).normalize().multiplyScalar(d); M.ball(h, s * 0.03 + v.x, 0.004 + v.y, 0.0745 + v.z, r, ink(c), 24); }
-      const edge = Array.from({ length: 25 }, (_, j) => rim(head, s, (j / 24) * TAU)); M.tube(h, edge, 0.00075, DARK, 48, 5); for (let j = 1; j < 11; j++) { const a = (j / 11) * PI, p = rim(head, s, a); M.tube(h, [p, [p[0] + s * Math.cos(a) * 0.0016, p[1], p[2] + 0.0016], [p[0] + s * Math.cos(a) * 0.0024, p[1] + 0.001, p[2] + 0.0029]], 0.0004, DARK, 4, 4); } } }
-    const g = new PlaneGeometry(0.32, 0.069), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - (k + 1 - u.getY(i)) / n); names.bring(g, ROOT.clone().multiply(m).multiply(move(0, y - 0.2, 0.132)), { seed: 0.5, extra: [0.5, 1] });
+  const stand = (figure: string, m: Matrix4, stone = false) => STATUES.push({ figure, stone, m: ROOT.clone().multiply(m) }), names = put("names", "fresco", "palewall"), y = 1.12, s = 1.25, said = V.herms.flatMap((h) => [h.name, ...(h.back ? [h.back] : [])]); STATUES.length = 0;
+  V.herms.forEach((h, k) => {
+    const m = herm(k), [w, d] = h.back ? [0.42, 0.42] : [0.35, 0.33]; M.box(m, 0, 0.05, 0, w + 0.1, 0.1, d + 0.1, MARBLE, 0.012); M.box(m, 0, (y - 0.01) / 2, 0, w, y - 0.01, d, GREEN, 0.01); M.box(m, 0, y - 0.035, 0, w + 0.08, 0.07, d + 0.08, MARBLE, 0.012);
+    stand(`head${h.head}`, m.clone().multiply(move(0, y - 0.002 + 0.385 * s, 0)).multiply(new Matrix4().makeScale(s, s, s)).multiply(move(-h.foot[0], 0, -h.foot[1])), !h.bronze);
+    for (const [n, name] of [h.name, h.back].entries()) if (name) { const g = new PlaneGeometry(0.32, 0.069), u = g.attributes.uv, row = said.indexOf(name); for (let i = 0; i < u.count; i++) u.setY(i, 1 - (row + 1 - u.getY(i)) / said.length); names.bring(g, ROOT.clone().multiply(m).multiply(rotY(n * PI)).multiply(move(0, y - 0.2, d / 2 + 0.002)), { seed: 0.5, extra: [0.5, 1] }); }
   });
   { const m = dolphin(); M.lathe(m, [[0.3, -0.24], [0.3, 0.1], [0.26, 0.13], [0.26, 0.2], [0.0, 0.2]], MARBLE, 36); stand("dolphin", m.clone().multiply(move(0, 0.2, 0))); }
   V.deer.forEach(([t, r, a], k) => { const m = move(...at3(t, r)).multiply(rotY(a)); M.box(m, 0, 0.07, 0, 0.98, 0.14, 0.42, MARBLE, 0.015); stand(`deer${k}`, m.clone().multiply(move(0.05, 0.14, 0))); if (!k) for (const s of [-1, 1]) { M.tube(m, [[0.53, 1.29, s * 0.03], [0.47, 1.42, s * 0.08], [0.5, 1.56, s * 0.1]], 0.012, BRONZE, 10); M.tube(m, [[0.47, 1.42, s * 0.08], [0.55, 1.49, s * 0.09]], 0.009, BRONZE, 8); } });

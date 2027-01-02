@@ -1018,6 +1018,7 @@ function villa(d: Vector3, add: Parameters<typeof hall>[1], on: Parameters<typeo
   });
   for (const c of COUCHES) add(c.m, c.lo, c.hi, 6, () => on(`${c.says}: sit down`, () => sit(c.at, c.look, c.deep, c.down)));
   add(hallAt(0, 0).setPosition(Math.sin((VILLA.dolphin[0] * Math.PI) / 180) * VILLA.dolphin[1], 0, -Math.cos((VILLA.dolphin[0] * Math.PI) / 180) * VILLA.dolphin[1]), [-0.35, 0, -0.35], [0.35, 1.0, 0.35], 6, () => on("A dolphin of bronze", () => whisper("A dolphin that spouts into the pool.", 4000)));
+  for (const h of VILLA.herms) { const [x, z] = northward(...h.at); add(hallAt(0, 0).setPosition(x, 0, z), [-0.26, 0, -0.26], [0.26, 1.78, 0.26], 6, () => on(h.back ? `${h.name} and ${h.back}` : h.name, () => whisper(h.says, 12000))); }
 }
 /** The Selected Collection as scrolls, and how its sites are linked. */
 let sailed: Ways = [];

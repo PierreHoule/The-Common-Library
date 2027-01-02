@@ -7,6 +7,7 @@ export type P2 = [number, number];
 /** A place in the wing, on the floor: x and z. */
 export const spot = (t: number, r: number): P2 => [Math.sin(t * D) * r, -Math.cos(t * D) * r];
 
+export interface Herm { at: P2; turn: number; head: number; foot: P2; name: string; /** Who looks the other way, if it has two faces. */ back?: string; /** Of bronze, as the one that was found at Herculaneum, and not of marble. */ bronze?: boolean; says: string }
 /** The sites in the order of the mosaic, and the colours of their tags. */
 export const VILLA = {
   /** The painted wall: how high it is, and where its bands begin: the black foot, the black line and the frieze. */
@@ -21,8 +22,18 @@ export const VILLA = {
   machine: { t: -29.5, r: 19.9, R: 0.85, turn: -1.25 },
   table: { t: 29.6, r: 20.0, R: 0.48, high: 0.605 }, /** How far each couch stands from the table, and on which side. */ couches: [[0, 1.42], [90, 1.5], [-90, 1.5]] as P2[], couch: { w: 2.0, d: 0.86, seat: 0.58 },
   basket: { t: 24.6, r: 18.75, R: 0.175 },
-  /** Heads of philosophers on squared shafts: where, how each is turned from looking outwards, which head, and who. */
-  herms: [[-9, 21.35, Math.PI + 0.5, 0, "Epicurus"], [9, 21.35, Math.PI - 0.5, 1, "Plato"], [-23.4, 14.05, 0, 2, "Zeno"], [23.4, 14.05, 0, 3, "Thales"], [-19, 24.7, Math.PI, 4, "Parmenides"], [19, 24.7, Math.PI, 5, "Epictetus"]] as [number, number, number, number, string][],
+  /**
+   * Ancient portraits on squared shafts: where, how each is turned from looking outwards, which of the scans, what its plaque says, and what one is told.
+   * `foot` is the middle of its foot, as it was scanned. Epicurus and Zeno face one another before the bay with the burnt scroll. Epicurus has his friend at his back.
+   */
+  herms: [
+    { at: [-8, 23.1], turn: -Math.PI / 2 - 8 * D, head: 0, foot: [0.001, 0], name: "Epicurus", back: "Metrodorus", says: "Epicurus, back to back with his friend Metrodorus. Zeno faces him across the floor. Both taught in Athens in the same years, and they agreed on very little. From a plaster cast in Vienna." },
+    { at: [8, 23.1], turn: Math.PI / 2 + 8 * D, head: 4, foot: [0.002, -0.044], name: "Zeno", says: "Zeno of Citium, the first of the Stoics. Epicurus faces him across the floor. Both taught in Athens in the same years, and they agreed on very little. From a plaster cast in Copenhagen." },
+    { at: [-23.4, 14.05], turn: -0.6, head: 2, foot: [0.006, -0.047], name: "Pseudo-Seneca", bronze: true, says: "For centuries he was taken for Seneca. Nobody knows who he is. A bronze of him was found in the Villa of the Papyri. From a plaster cast in Copenhagen." },
+    { at: [23.4, 14.05], turn: 0.6, head: 5, foot: [-0.014, -0.036], name: "Plato", says: "Plato. From a plaster cast in Copenhagen." },
+    { at: [-19, 24.7], turn: Math.PI, head: 1, foot: [0.004, -0.025], name: "A bearded head", bronze: true, says: "Some see Plato in him, others Dionysus or Priapus, who were gods. A bronze of him was found in the Villa of the Papyri. From a plaster cast in Copenhagen." },
+    { at: [19, 24.7], turn: Math.PI, head: 3, foot: [0.002, -0.006], name: "Homer", says: "Homer, as a sculptor imagined him. Nobody knows what he looked like. From a plaster cast in Copenhagen." },
+  ] as Herm[],
   /** Lamps of bronze, each with one flame: how high, and where. */
   stand: 1.55, /** They keep to the walls and stand close beside columns, so that no passage is narrower for them. */ lamps: [[-5.9, 13.72], [5.9, 13.72], [-27.2, 17.0], [27.2, 17.0], [-43.5, 22.0], [43.5, 22.0], [-37.2, 17.0], [37.2, 17.0], [-10.6, 25.15], [10.6, 25.15], [-27, 25.15], [27, 25.15], [-36.5, 25.15], [36.5, 25.15]] as P2[],
   /** Two deer and a piglet: where, how each is turned, and half the size of its plinth. */
@@ -35,7 +46,7 @@ export const HOLES = VILLA.cabinets.reduce((n, [, , k]) => n + k * VILLA.tiers, 
 
 const INNER = 13.36, circles: [number, number, number][] = [
   ...VILLA.spokes.flatMap((t) => VILLA.rows.map((r): [number, number, number] => [...spot(t, r), VILLA.column])),
-  ...VILLA.herms.map(([t, r]): [number, number, number] => [...spot(t, r), 0.24]), ...VILLA.lamps.map(([t, r]): [number, number, number] => [...spot(t, r), 0.12]),
+  ...VILLA.herms.map((h): [number, number, number] => [...spot(...h.at), h.back ? 0.31 : 0.26]), ...VILLA.lamps.map(([t, r]): [number, number, number] => [...spot(t, r), 0.12]),
   [...spot(...VILLA.piglet), 0.26], [...spot(VILLA.machine.t, VILLA.machine.r), VILLA.machine.R], [...spot(VILLA.table.t, VILLA.table.r), VILLA.table.R], [...spot(VILLA.basket.t, VILLA.basket.r), VILLA.basket.R],
 ];
 /** Things with corners: the middle, the direction of the long side, and half the sizes. */

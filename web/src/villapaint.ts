@@ -224,7 +224,7 @@ export function label(lines: string[], w = 2400, h = 240) {
   lines.forEach((l, i) => { k.font = `${i ? 400 : 600} ${i ? 59 : 88}px "Palatino Linotype",serif`; k.fillText(l, w / 2, i ? 192 : 108, w - 90); }); return c;
 }
 /** The names on the herms, one below another. */
-export function plaques(names: string[]) { const [c, k] = canvas(512, 110 * names.length); names.forEach((n, i) => { k.fillStyle = "#d8cfba"; k.fillRect(0, i * 110, 512, 110); k.fillStyle = "#5a1d14"; k.font = '600 58px "Palatino Linotype",serif'; k.textAlign = "center"; k.letterSpacing = "6px"; k.fillText(n.toUpperCase().replace(/U/g, "V"), 256, i * 110 + 74); }); return c; }
+export function plaques(names: string[]) { const [c, k] = canvas(512, 110 * names.length); names.forEach((n, i) => { k.fillStyle = "#d8cfba"; k.fillRect(0, i * 110, 512, 110); k.fillStyle = "#5a1d14"; k.font = '600 58px "Palatino Linotype",serif'; k.textAlign = "center"; k.letterSpacing = "6px"; k.fillText(n.toUpperCase().replace(/U/g, "V"), 256, i * 110 + 74, 470); }); return c; }
 /** A page that lies open on the table, between its two rollers: its title, and the beginning of what it says. */
 export function openPage(title: string, text: string) {
   const [c, k] = canvas(1400, 840); reseed(31); k.fillStyle = "#e3c890"; k.fillRect(0, 0, 1400, 840); for (let i = 0; i < 700; i++) { k.strokeStyle = `rgba(${pick(["120,85,45", "240,215,165"])},${rr(0.04, 0.16)})`; k.lineWidth = rr(1, 3); const y = r() * 840, x = r() * 1400; k.beginPath(); k.moveTo(x, y); k.lineTo(x + rr(100, 700), y + rr(-3, 3)); k.stroke(); }

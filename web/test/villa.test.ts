@@ -11,7 +11,7 @@ import { furnish } from "../src/lobby.ts";
 import { about, arrange, girth, islands } from "../src/papyri.ts";
 import { WINGS } from "../src/ring.ts";
 import { type Point } from "../src/route.ts";
-import { FIGURES, unpack } from "../src/sculpt.ts";
+import { CASTS, FIGURES, unpack } from "../src/sculpt.ts";
 import { buildShell } from "../src/shell.ts";
 import { egyptian, egyptianDate, julian, phase, sign, WANDERERS, wanderers } from "../src/skies.ts";
 import type { Page } from "../src/specimens.ts";
@@ -35,7 +35,7 @@ test("one can walk through it on both sides of the pools, into the bay, round th
   for (const [name, p] of [["the left cabinet", at(-15, 14.4)], ["the right cabinet", at(15, 14.4)], ["the small cabinet in the west", at(-40, 14.5)], ["the small cabinet in the east", at(40, 14.5)], ["the machine", at(-25.4, 19.4)], ["the mosaic", at(0, 19.6)], ["the piglet", at(-3.7, 22.9)]] as [string, Point][]) { assert.equal(floor(p[0], p[2], 0), 0, name); sound(trek(at(0, 15), p), `to ${name}`); }
 });
 test("nobody walks through the columns, the pools, the bronzes, the machine or the couches", () => {
-  for (const [t, r] of [...V.spokes.flatMap((s) => V.rows.map((r) => [s, r])), ...V.pools.map((t) => [t, 19.6]), ...V.herms, ...V.lamps, ...V.deer, V.piglet, [V.machine.t, V.machine.r], [V.table.t, V.table.r], [V.basket.t, V.basket.r], [0, V.glass.r]]) { const p = at(t, r); assert.equal(floor(p[0], p[2], 0), null, `${t}, ${r}`); }
+  for (const [t, r] of [...V.spokes.flatMap((s) => V.rows.map((r) => [s, r])), ...V.pools.map((t) => [t, 19.6]), ...V.herms.map((h) => h.at), ...V.lamps, ...V.deer, V.piglet, [V.machine.t, V.machine.r], [V.table.t, V.table.r], [V.basket.t, V.basket.r], [0, V.glass.r]]) { const p = at(t, r); assert.equal(floor(p[0], p[2], 0), null, `${t}, ${r}`); }
 });
 test("every couch and the bench can be reached, and left again", () => { assert.equal(COUCHES.length, 6); for (const [k, b] of COUCHES.entries()) { assert.equal(floor(b.at[0], b.at[2], 0), 0, `${b.says} ${k}`); sound(trek(at(0, 15), b.at), `to ${b.says} ${k}`); sound(homewards(b.at, BEGIN), `${b.says} ${k}, home`); } });
 
@@ -71,8 +71,16 @@ test("the bronzes are the ones that the workshop carves", () => {
   const b = readFileSync(new URL("../public/light/bronzes.bin", import.meta.url)), all = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); assert.deepEqual(Object.keys(all), Object.keys(FIGURES)); for (const [n, f] of Object.entries(all)) { assert.ok(f.p.length > 9000 && f.i.length > 9000, n); assert.ok(f.i.every((v) => v * 3 < f.p.length), n); assert.ok(f.p.every((v) => Math.abs(v) < 1.7), n); }
 });
 
+test("the scanned portraits are all there, stand on their feet, and Epicurus and Zeno look at each other", () => {
+  const b = readFileSync(new URL("../public/light/casts.bin", import.meta.url)), all = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, CASTS); assert.deepEqual(Object.keys(all), CASTS);
+  for (const [n, f] of Object.entries(all)) { assert.ok(f.i.length > 45000 && f.i.every((v) => v * 3 < f.p.length), n); let low = 9, high = -9; for (let k = 1; k < f.p.length; k += 3) { low = Math.min(low, f.p[k]); high = Math.max(high, f.p[k]); } assert.ok(Math.abs(low + 0.385) < 1e-3 && Math.abs(high - 0.135) < 1e-3, n); }
+  const who = (n: string) => V.herms.find((h) => h.name === n)!, looks = ({ at: [t], turn }: { at: [number, number]; turn: number }) => { const a = Math.PI - (t * Math.PI) / 180 + turn; return [Math.sin(a), Math.cos(a)]; }, [e, z] = [who("Epicurus"), who("Zeno")], [a, b2] = [spot(...e.at), spot(...z.at)], far = Math.hypot(b2[0] - a[0], b2[1] - a[1]);
+  for (const [h, s] of [[e, 1], [z, -1]] as const) { const [x, y] = looks(h); assert.ok((x * (b2[0] - a[0]) + y * (b2[1] - a[1])) * s / far > 0.999); }
+  assert.deepEqual([...new Set(V.herms.map((h) => h.head))].sort(), [0, 1, 2, 3, 4, 5]);
+});
+
 const built = () => { const shell = buildShell(), { wings, hall, winter, villa, bay, north, panels } = buildWings(); furnish(hall); plant(winter, bay); return { shell, wings, hall, winter, villa, ...dwell(villa, north, panels) }; };
-test("an emblem hangs for each thinker, and each statue has its plinth", () => { const { statues, pictures } = built(); assert.deepEqual(EMBLEMS.map((e) => e.name).sort(), [...THINKERS].sort()); assert.equal(statues.length, 11); for (const s of statues) assert.ok(FIGURES[s.figure], s.figure); for (const n of ["sea", "pool", "garden", "vines", "dial", "page", "cure", "label", "names", ...[-2, -1, 0, 1, 2].map((k) => `inner${k}`)]) assert.ok(pictures.some((p) => p.art === n && p.part.i.length), n); });
+test("an emblem hangs for each thinker, and each statue has its plinth", () => { const { statues, pictures } = built(); assert.deepEqual(EMBLEMS.map((e) => e.name).sort(), [...THINKERS].sort()); assert.equal(statues.length, 11); for (const s of statues) assert.ok(FIGURES[s.figure] || CASTS.includes(s.figure), s.figure); for (const n of ["sea", "pool", "garden", "vines", "dial", "page", "cure", "label", "names", ...[-2, -1, 0, 1, 2].map((k) => `inner${k}`)]) assert.ok(pictures.some((p) => p.art === n && p.part.i.length), n); });
 test("nothing of the outside of the house shows within", () => {
   const { shell, wings, hall, winter, villa, pictures } = built(), p: number[] = [], index: number[] = [], owner: string[] = [];
   for (const [n, kit] of Object.entries({ facade: shell.facade, crown: shell.crown, wings, hall, winter, villa, art: Object.fromEntries(pictures.map((q) => [q.art, q.part])) })) for (const [name, part] of Object.entries(kit)) { if (name === "lattice" || name === "still" || !part.p.length) continue; const b = p.length / 3; for (const v of part.p) p.push(v); for (const v of part.i) index.push(v + b); for (let k = 0; k < part.i.length / 3; k++) owner.push(`${n}.${name}`); }
